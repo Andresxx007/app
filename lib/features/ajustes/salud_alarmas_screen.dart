@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../../app/theme.dart';
+import '../agenda/agenda_providers.dart';
+
+class SaludAlarmasScreen extends ConsumerStatefulWidget {
+  const SaludAlarmasScreen({super.key});
+
+  @override
+  ConsumerState<SaludAlarmasScreen> createState() => _SaludAlarmasScreenState();
+}
+
+class _SaludAlarmasScreenState extends ConsumerState<SaludAlarmasScreen>
+    with WidgetsBindingObserver {
+  Map<String, bool> _perms = {
+    'notifications': false,
+    'exactAlarms': false,
+    'batteryUnrestricted': false,
+  };
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final snap =
+        await ref.read(alarmServiceProvider).permissionSnapshot();
+    if (!mounted) return;
+    setState(() {
+      _perms = snap;
+      _loading = false;
+    });
+  }
+
+  Future<void> _testAlarm() async {
+    await ref.read(alarmServiceProvider).scheduleTest(seconds: 60);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Alarma en 1 minuto. Bloquea el teléfono y cierra Bitácora desde Recientes.',
+        ),
+        duration: Duration(seconds: 5),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? AppColors.teal : AppColors.royal;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Salud de alarmas')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              children: [
+                Text(
+                  'En Xiaomi / HyperOS las alarmas fallan si la batería o el autoinicio están restringidos. Revisa esto una vez.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 16),
+                _PermTile(
+                  ok: _perms['notifications'] == true,
+                  title: 'Notificaciones',
+                  subtitle: 'Permite avisos y alarmas en pantalla',
+                  onFix: () async {
+                    await Permission.notification.request();
+                    await openAppSettings();
+                    await _refresh();
+                  },
+                ),
+                _PermTile(
+                  ok: _perms['exactAlarms'] == true,
+                  title: 'Alarmas exactas',
+                  subtitle: 'Necesario para la hora precisa',
+                  onFix: () async {
+                    await Permission.scheduleExactAlarm.request();
+                    await _refresh();
+                  },
+                ),
+                _PermTile(
+                  ok: _perms['batteryUnrestricted'] == true,
+                  title: 'Batería sin restricciones',
+                  subtitle: 'Ahorro de batería → Sin restricciones',
+                  onFix: () async {
+                    await ref.read(alarmServiceProvider).openBatterySettings();
+                    await _refresh();
+                  },
+                ),
+                const SizedBox(height: 12),
+                Text('Ajustes manuales en HyperOS',
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                for (final tip in const [
+                  'Autoinicio: Aplicaciones → Permisos → Inicio automático → Bitácora ON',
+                  'Ventanas emergentes en segundo plano: Otros permisos → activar',
+                  'Mostrar en pantalla de bloqueo: Otros permisos → activar',
+                  'Notificaciones de pantalla completa: Notificaciones → Bitácora',
+                  'Bloquear Bitácora en Recientes (candado) para que no la mate el sistema',
+                  'Permite que Bitácora interrumpa el modo No molestar',
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_circle_outline,
+                            size: 18, color: accent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tip,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: openAppSettings,
+                  child: const Text('Abrir ajustes de la app'),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _testAlarm,
+                  child: const Text('Probar alarma en 1 minuto'),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Prueba de fuego: crea la alarma, bloquea el teléfono, cierra la app desde Recientes y espera. Si suena, estás listo.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _PermTile extends StatelessWidget {
+  const _PermTile({
+    required this.ok,
+    required this.title,
+    required this.subtitle,
+    required this.onFix,
+  });
+
+  final bool ok;
+  final String title;
+  final String subtitle;
+  final VoidCallback onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      color: dark ? const Color(0xFF0A3366) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: (ok ? AppColors.income : AppColors.expense)
+              .withValues(alpha: 0.35),
+        ),
+      ),
+      child: ListTile(
+        leading: Icon(
+          ok ? Icons.check_circle : Icons.error_outline,
+          color: ok ? AppColors.income : AppColors.expense,
+        ),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: ok
+            ? null
+            : TextButton(onPressed: onFix, child: const Text('Arreglar')),
+      ),
+    );
+  }
+}

@@ -1,0 +1,6 @@
+flutter_launcher_icons:
+  android: true
+  image_path: assets/brand/logo.jpg
+  adaptive_icon_background: "#03244F"
+  adaptive_icon_foreground: assets/brand/logo.jpg
+  min_sdk_android: 24

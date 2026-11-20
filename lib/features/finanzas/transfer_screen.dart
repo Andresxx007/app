@@ -1,0 +1,358 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/theme.dart';
+import '../../core/money/money.dart';
+import '../../shared/widgets/account_picker.dart';
+import '../../shared/widgets/amount_field.dart';
+import 'data/finance_repository.dart';
+import 'providers.dart';
+
+class TransferScreen extends ConsumerStatefulWidget {
+  const TransferScreen({super.key});
+
+  @override
+  ConsumerState<TransferScreen> createState() => _TransferScreenState();
+}
+
+class _TransferScreenState extends ConsumerState<TransferScreen> {
+  int? _fromId;
+  int? _toId;
+  final _amountFrom = TextEditingController();
+  final _amountTo = TextEditingController();
+  final _note = TextEditingController();
+  bool _saving = false;
+  bool _crossAuto = true;
+
+  @override
+  void dispose() {
+    _amountFrom.dispose();
+    _amountTo.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  AccountBalance? _find(List<AccountBalance> list, int? id) {
+    if (id == null) return null;
+    for (final b in list) {
+      if (b.account.id == id) return b;
+    }
+    return null;
+  }
+
+  void _syncCrossAmount(int rateE4, String? fromCur, String? toCur) {
+    if (!_crossAuto || fromCur == null || toCur == null || fromCur == toCur) {
+      return;
+    }
+    try {
+      final from = Money.parse(_amountFrom.text);
+      if (from <= 0) return;
+      final to = Money.convert(from, fromCur, toCur, rateE4);
+      _amountTo.text = (to / 100).toStringAsFixed(2).replaceAll('.', ',');
+    } catch (_) {}
+  }
+
+  void _swap() {
+    setState(() {
+      final a = _fromId;
+      _fromId = _toId;
+      _toId = a;
+      _crossAuto = true;
+    });
+  }
+
+  Future<void> _pickFrom(List<AccountBalance> list) async {
+    final picked = await showAccountSheet(
+      context: context,
+      accounts: list,
+      title: '¿Desde qué cuenta sale?',
+      selectedId: _fromId,
+    );
+    if (picked == null) return;
+    setState(() {
+      _fromId = picked.account.id;
+      if (_toId == _fromId) {
+        for (final b in list) {
+          if (b.account.id != _fromId) {
+            _toId = b.account.id;
+            break;
+          }
+        }
+      }
+      _crossAuto = true;
+    });
+  }
+
+  Future<void> _pickTo(List<AccountBalance> list) async {
+    final picked = await showAccountSheet(
+      context: context,
+      accounts: list,
+      title: '¿A qué cuenta entra?',
+      selectedId: _toId,
+    );
+    if (picked == null) return;
+    setState(() {
+      _toId = picked.account.id;
+      _crossAuto = true;
+    });
+  }
+
+  Future<void> _save(int rateE4, String fxKind, List<AccountBalance> list) async {
+    final from = _find(list, _fromId);
+    final to = _find(list, _toId);
+    if (from == null || to == null || from.account.id == to.account.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Elige dos cuentas distintas')),
+      );
+      return;
+    }
+
+    final fromCur = from.account.currency;
+    final toCur = to.account.currency;
+    int amountFrom;
+    int amountTo;
+    try {
+      amountFrom = Money.parse(_amountFrom.text);
+      amountTo = fromCur == toCur ? amountFrom : Money.parse(_amountTo.text);
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Revisa el monto')),
+      );
+      return;
+    }
+    if (amountFrom <= 0 || amountTo <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El monto debe ser mayor a 0')),
+      );
+      return;
+    }
+    if (amountFrom > from.balance) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saldo insuficiente en ${from.account.name} '
+            '(${Money.format(from.balance, from.account.currency)})',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await ref.read(financeRepositoryProvider).transfer(
+            fromId: from.account.id,
+            toId: to.account.id,
+            amountFrom: amountFrom,
+            amountTo: amountTo,
+            date: DateTime.now(),
+            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            fxRateE4: fromCur == toCur ? null : rateE4,
+            fxKind: fromCur == toCur ? null : fxKind,
+          );
+      ref.invalidate(accountsProvider);
+      ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(monthSummaryProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Listo: ${from.account.name} → ${to.account.name}',
+          ),
+        ),
+      );
+      context.pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(accountsProvider);
+    final rates = ref.watch(fxRatesProvider);
+    final prefs = ref.watch(financePrefsProvider);
+    final rateE4 = rates.maybeWhen(
+      data: (r) => prefs.fxPreference == FxPreference.parallel
+          ? r.parallelE4
+          : r.officialE4,
+      orElse: () => 100000,
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pasar de una cuenta a otra')),
+      body: accounts.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (list) {
+          if (list.length < 2) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.account_balance_wallet_outlined,
+                        size: 48, color: AppColors.teal),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Necesitas al menos 2 cuentas para transferir.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => context.push('/cuentas/nueva'),
+                      child: const Text('Crear cuenta'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          if (_fromId == null || _toId == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              setState(() {
+                _fromId ??= list.first.account.id;
+                _toId ??=
+                    list.length > 1 ? list[1].account.id : list.first.account.id;
+              });
+            });
+          }
+          final from = _find(list, _fromId);
+          final to = _find(list, _toId);
+          final fromCur = from?.account.currency;
+          final toCur = to?.account.currency;
+          final cross = fromCur != null && toCur != null && fromCur != toCur;
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+            children: [
+              const Text(
+                'Elige de dónde sale el dinero y a dónde entra.',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.inkMutedLight,
+                ),
+              ),
+              const SizedBox(height: 16),
+              AccountPickerCard(
+                label: 'SALE DE',
+                balance: from,
+                selected: true,
+                accent: AppColors.expense,
+                onTap: () => _pickFrom(list),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Material(
+                  color: AppColors.tealWash,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _swap,
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.swap_vert_rounded,
+                        color: AppColors.teal,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              AccountPickerCard(
+                label: 'ENTRA A',
+                balance: to,
+                selected: true,
+                accent: AppColors.income,
+                onTap: () => _pickTo(list),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Monto',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AmountField(
+                controller: _amountFrom,
+                label: fromCur == 'USD' ? 'Cuánto sale (USD)' : 'Cuánto sale (Bs)',
+                currencyHint: fromCur == 'USD' ? 'USD' : 'Bs',
+                onChanged: (_) => setState(
+                  () => _syncCrossAmount(rateE4, fromCur, toCur),
+                ),
+              ),
+              if (cross) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.tealWash,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.teal.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    'Cuentas en distinta moneda.\n'
+                    'Tipo ${prefs.fxLabel}: ${Money.formatRate(rateE4)}.\n'
+                    'Puedes ajustar cuánto entra abajo.',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.navy,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                AmountField(
+                  controller: _amountTo,
+                  label: toCur == 'USD' ? 'Cuánto entra (USD)' : 'Cuánto entra (Bs)',
+                  currencyHint: toCur == 'USD' ? 'USD' : 'Bs',
+                  onChanged: (_) => setState(() => _crossAuto = false),
+                ),
+              ],
+              const SizedBox(height: 14),
+              TextField(
+                controller: _note,
+                decoration: const InputDecoration(
+                  labelText: 'Nota (opcional)',
+                  prefixIcon: Icon(Icons.notes_rounded),
+                ),
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _saving
+                    ? null
+                    : () => _save(rateE4, prefs.fxKind, list),
+                icon: const Icon(Icons.check_rounded),
+                label: Text(
+                  _saving ? 'Guardando…' : 'Confirmar transferencia',
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
