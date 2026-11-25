@@ -16,6 +16,9 @@ import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
 import '../features/dolares/dolares_screen.dart';
 import '../features/espacios/espacios_screen.dart';
+import '../features/pasanaku/pasanaku_detail_screen.dart';
+import '../features/pasanaku/pasanaku_form_screen.dart';
+import '../features/pasanaku/pasanaku_list_screen.dart';
 import '../features/cuenta/mi_cuenta_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/finanzas/compras_screen.dart';
@@ -279,6 +282,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/cuenta/espacios',
         builder: (context, state) => const EspaciosScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/pasanaku',
+        builder: (context, state) => const PasanakuListScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/pasanaku/nuevo',
+        builder: (context, state) => const PasanakuFormScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/pasanaku/:id',
+        builder: (context, state) => PasanakuDetailScreen(
+          groupId: int.parse(state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/cuenta/categorias',

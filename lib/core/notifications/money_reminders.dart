@@ -98,6 +98,33 @@ class MoneyRuleInfo {
   final bool active;
 }
 
+/// Una ronda de pasanaku con algo pendiente (cuota por pagar o cobro mío).
+class MoneyPasanakuRound {
+  const MoneyPasanakuRound({
+    required this.groupId,
+    required this.groupName,
+    required this.round,
+    required this.day,
+    required this.quotaCents,
+    required this.currency,
+    required this.quotaPending,
+    this.collectCents,
+  });
+
+  final int groupId;
+  final String groupName;
+  final int round;
+  final DateTime day;
+  final int quotaCents;
+  final String currency;
+
+  /// Falta pagar mi cuota de esta ronda.
+  final bool quotaPending;
+
+  /// Si es mi turno y no cobré: cuánto cobro. Nulo = no cobro en esta ronda.
+  final int? collectCents;
+}
+
 class MoneyCloseDay {
   const MoneyCloseDay({
     required this.hour,
@@ -114,12 +141,14 @@ class MoneyPlanInput {
   const MoneyPlanInput({
     this.loans = const [],
     this.rules = const [],
+    this.pasanaku = const [],
     this.fxFireAt,
     this.closeDay,
   });
 
   final List<MoneyLoanInfo> loans;
   final List<MoneyRuleInfo> rules;
+  final List<MoneyPasanakuRound> pasanaku;
 
   /// Cuándo avisar del cambio viejo (ver [nextFxNoticeAt]); nulo = no avisar.
   final DateTime? fxFireAt;
@@ -205,6 +234,31 @@ List<MoneyReminder> moneyCandidates(MoneyPlanInput input, DateTime now) {
       priority:
           r.income ? MoneyPriority.expectedIncome : MoneyPriority.dueTomorrow,
     ));
+  }
+
+  for (final p in input.pasanaku) {
+    final due = _day(p.day);
+    final dayBefore = DateTime(due.year, due.month, due.day - 1);
+    final name = p.groupName.trim();
+    if (p.quotaPending && p.quotaCents > 0) {
+      add(MoneyReminder(
+        key: 'pasanaku:${p.groupId}:${p.round}:quota-1d',
+        fireAt: _at(dayBefore, moneyReminderHour),
+        title: 'Mañana toca tu cuota del pasanaku «$name»: '
+            '${moneyText(p.quotaCents, p.currency)}',
+        priority: MoneyPriority.dueTomorrow,
+      ));
+    }
+    final collect = p.collectCents;
+    if (collect != null && collect > 0) {
+      add(MoneyReminder(
+        key: 'pasanaku:${p.groupId}:${p.round}:collect-1d',
+        fireAt: _at(dayBefore, moneyReminderHour),
+        title: 'Mañana te toca cobrar el pasanaku «$name»: '
+            '${moneyText(collect, p.currency)}',
+        priority: MoneyPriority.expectedIncome,
+      ));
+    }
   }
 
   final fx = input.fxFireAt;

@@ -142,8 +142,45 @@ class MoneyReminderService {
     ];
   }
 
-  Future<List<MoneyRuleInfo>> _rules() async {
-    final accounts = await _db.select(_db.accounts).get();
+  /// Rondas de pasanaku con algo pendiente en los próximos días.
+  Future<List<MoneyPasanakuRound>> _pasanaku(DateTime now) async {
+    final until =
+        DateTime(now.year, now.month, now.day + moneyPlanDays + 2).toUtc();
+    final groups = await (_db.select(_db.pasanakuGroups)
+          ..where((g) => g.archived.equals(false)))
+        .get();
+    if (groups.isEmpty) return const [];
+    final out = <MoneyPasanakuRound>[];
+    for (final g in groups) {
+      final rounds = await (_db.select(_db.pasanakuRounds)
+            ..where(
+              (r) =>
+                  r.groupId.equals(g.id) & r.date.isSmallerThanValue(until),
+            ))
+          .get();
+      for (final r in rounds) {
+        final mine = r.roundNumber == g.myTurn;
+        final collectPending = mine && !r.collected;
+        if (r.paid && !collectPending) continue;
+        out.add(
+          MoneyPasanakuRound(
+            groupId: g.id,
+            groupName: g.name,
+            round: r.roundNumber,
+            day: r.date.toLocal(),
+            quotaCents: g.quotaCents,
+            currency: g.currency,
+            quotaPending: !r.paid,
+            collectCents:
+                collectPending ? g.quotaCents * g.participants : null,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  Future<List<MoneyRuleInfo>> _rules() async {    final accounts = await _db.select(_db.accounts).get();
     final currencyOf = {for (final a in accounts) a.id: a.currency};
     final rules = await (_db.select(_db.recurringRules)
           ..where((r) => r.active.equals(true)))
@@ -215,6 +252,7 @@ SELECT COALESCE(SUM(balance), 0) AS total FROM (
     return MoneyPlanInput(
       loans: await _loans(now),
       rules: await _rules(),
+      pasanaku: await _pasanaku(now),
       fxFireAt: await _fxFireAt(p, now),
       closeDay: close.enabled
           ? MoneyCloseDay(
@@ -370,6 +408,8 @@ class MoneyReminderSync {
             _db.recurringRules,
             _db.budgets,
             _db.exchangeRates,
+            _db.pasanakuGroups,
+            _db.pasanakuRounds,
           },
         )
         .watch()

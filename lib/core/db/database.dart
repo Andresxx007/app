@@ -313,8 +313,13 @@ class PasanakuRounds extends Table {
   BoolColumn get collected => boolean().withDefault(const Constant(false))();
   DateTimeColumn get collectedAt => dateTime().nullable()();
 
-  /// Movimiento creado al confirmar el pago o el cobro (opcional).
+  /// Movimiento creado al confirmar MI PAGO de la cuota (opcional).
   IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+
+  /// Movimiento creado al confirmar MI COBRO de la ronda (opcional).
+  IntColumn get collectionTransactionId => integer()
       .nullable()
       .references(Transactions, #id, onDelete: KeyAction.setNull)();
 }

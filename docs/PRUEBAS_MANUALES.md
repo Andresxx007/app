@@ -225,3 +225,43 @@ Tiempo de guardar una foto de cámara (segundos):
 Restaurar en teléfono limpio con recibos: [ ]
 Qué falló (mensaje exacto y captura):
 ```
+
+## 1.8 — Compartir: cobrar, dividir y pasanaku (`dist/bitacora-1.8.0+29.apk`)
+
+Cobrar por WhatsApp (el menú de compartir solo se prueba en el teléfono):
+
+- [ ] Un préstamo que me deben, vencido o que vence en 7 días: sale «Recordar por WhatsApp». Uno al día, cerrado o que yo debo, no lo muestra.
+- [ ] Lo toco: el texto dice «Hola {nombre}, te escribo para recordarte los Bs {monto} que quedaron pendientes del {fecha}. ¿Cuándo puedes hacerme la transferencia? Gracias.» y lo puedo editar.
+- [ ] «Compartir» abre el menú del teléfono. Elijo WhatsApp y el texto llega tal como lo dejé. Si cierro el menú, no se envía nada.
+- [ ] En «Hoy», dentro de «Dinero que vence», un cobro vencido tiene el botón «Recordar»; uno por vencer o uno que yo debo, no.
+
+Dividir una cuenta:
+
+- [ ] Gasto nuevo de Bs 100 → «Dividir con…» → agrego a Ana y a Luis → «En partes iguales» muestra Yo 33,34 / Ana 33,33 / Luis 33,33.
+- [ ] «Por montos»: pongo 60 y 30; dice «Faltan 10,00 para llegar al total» y «Listo» queda apagado. Con 60 y 40 se habilita.
+- [ ] Guardo: el gasto queda de Bs 33,34 (mi parte), la cuenta baja Bs 100 en total, y en Préstamos aparecen Ana y Luis con Bs 33,33 cada uno («Parte de una cuenta dividida»).
+- [ ] Se abre «Detalle para compartir»; el texto lista a cada uno y pide la transferencia. No sale nada hasta tocar «Compartir».
+- [ ] Cobro el préstamo de Ana desde Préstamos: se cierra y la cuenta sube Bs 33,33.
+- [ ] Edito el gasto dividido: aviso gris con los nombres de los préstamos ligados. Lo elimino: el diálogo dice que los préstamos NO se borran. Toco «Deshacer»: el gasto vuelve.
+- [ ] En un ingreso, o al editar, no aparece «Dividir con…».
+
+Pasanaku (cuaderno opcional; no mueve dinero):
+
+- [ ] Mi cuenta → «Pasanaku»: sin nada creado muestra el aviso «Este cuaderno no mueve dinero ni garantiza que los demás paguen.» y «Anotar mi pasanaku». En el resto de la app no aparece nada de pasanaku.
+- [ ] Nuevo: nombre, 5 / 10 / 12 personas o «Otro número» (2 a 30; con 1 o 31 no deja guardar), cuota, cada semana / 15 días / mes, primera ronda y mi turno.
+- [ ] Con 8 personas, turno 3, cuota Bs 100 semanal: el resumen dice «Cobrarás Bs 800,00» y mi ronda cae 14 días después de la primera.
+- [ ] En el detalle: «Pagué mi cuota» → confirma. Sin cuenta, dice que no anota ningún movimiento. Con una cuenta elegida, la casilla «Anotar el gasto» viene marcada y, si la dejo, baja el saldo.
+- [ ] «Cobré» solo aparece en mi ronda; anota Bs 800 en la cuenta. «Deshacer» pide confirmación y borra ese movimiento.
+- [ ] «Recordar» en una ronda abre el texto editable y el menú de compartir.
+- [ ] Toco «Cobra: Participante 2» y le pongo el nombre de la persona: se guarda.
+- [ ] El día anterior a una cuota (09:00) llega «Mañana toca tu cuota del pasanaku…»; el día anterior a mi cobro, «Mañana te toca cobrar el pasanaku…». Una cuota ya marcada como pagada no avisa.
+- [ ] Eliminar el pasanaku pide confirmación y deja los movimientos que ya anoté.
+
+```
+PRUEBAS 1.8.0+29 EN POCO X8 PRO
+Instalar encima, datos intactos: [ ]
+Menú de compartir abre y WhatsApp recibe el texto: [ ]
+Dividir 100 entre 3 cuadra (33,34 / 33,33 / 33,33): [ ]
+Pasanaku: aviso del día anterior llegó: [ ]
+Qué falló (mensaje exacto y captura):
+```

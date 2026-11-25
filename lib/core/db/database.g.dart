@@ -11150,6 +11150,20 @@ class $PasanakuRoundsTable extends PasanakuRounds
       'REFERENCES transactions (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _collectionTransactionIdMeta =
+      const VerificationMeta('collectionTransactionId');
+  @override
+  late final GeneratedColumn<int> collectionTransactionId =
+      GeneratedColumn<int>(
+        'collection_transaction_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES transactions (id) ON DELETE SET NULL',
+        ),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11162,6 +11176,7 @@ class $PasanakuRoundsTable extends PasanakuRounds
     collected,
     collectedAt,
     transactionId,
+    collectionTransactionId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11250,6 +11265,15 @@ class $PasanakuRoundsTable extends PasanakuRounds
         ),
       );
     }
+    if (data.containsKey('collection_transaction_id')) {
+      context.handle(
+        _collectionTransactionIdMeta,
+        collectionTransactionId.isAcceptableOrUnknown(
+          data['collection_transaction_id']!,
+          _collectionTransactionIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11299,6 +11323,10 @@ class $PasanakuRoundsTable extends PasanakuRounds
         DriftSqlType.int,
         data['${effectivePrefix}transaction_id'],
       ),
+      collectionTransactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}collection_transaction_id'],
+      ),
     );
   }
 
@@ -11321,8 +11349,11 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
   final bool collected;
   final DateTime? collectedAt;
 
-  /// Movimiento creado al confirmar el pago o el cobro (opcional).
+  /// Movimiento creado al confirmar MI PAGO de la cuota (opcional).
   final int? transactionId;
+
+  /// Movimiento creado al confirmar MI COBRO de la ronda (opcional).
+  final int? collectionTransactionId;
   const PasanakuRound({
     required this.id,
     required this.groupId,
@@ -11334,6 +11365,7 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
     required this.collected,
     this.collectedAt,
     this.transactionId,
+    this.collectionTransactionId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11355,6 +11387,9 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
     }
     if (!nullToAbsent || transactionId != null) {
       map['transaction_id'] = Variable<int>(transactionId);
+    }
+    if (!nullToAbsent || collectionTransactionId != null) {
+      map['collection_transaction_id'] = Variable<int>(collectionTransactionId);
     }
     return map;
   }
@@ -11379,6 +11414,9 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
       transactionId: transactionId == null && nullToAbsent
           ? const Value.absent()
           : Value(transactionId),
+      collectionTransactionId: collectionTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(collectionTransactionId),
     );
   }
 
@@ -11398,6 +11436,9 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
       collected: serializer.fromJson<bool>(json['collected']),
       collectedAt: serializer.fromJson<DateTime?>(json['collectedAt']),
       transactionId: serializer.fromJson<int?>(json['transactionId']),
+      collectionTransactionId: serializer.fromJson<int?>(
+        json['collectionTransactionId'],
+      ),
     );
   }
   @override
@@ -11414,6 +11455,9 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
       'collected': serializer.toJson<bool>(collected),
       'collectedAt': serializer.toJson<DateTime?>(collectedAt),
       'transactionId': serializer.toJson<int?>(transactionId),
+      'collectionTransactionId': serializer.toJson<int?>(
+        collectionTransactionId,
+      ),
     };
   }
 
@@ -11428,6 +11472,7 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
     bool? collected,
     Value<DateTime?> collectedAt = const Value.absent(),
     Value<int?> transactionId = const Value.absent(),
+    Value<int?> collectionTransactionId = const Value.absent(),
   }) => PasanakuRound(
     id: id ?? this.id,
     groupId: groupId ?? this.groupId,
@@ -11443,6 +11488,9 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
     transactionId: transactionId.present
         ? transactionId.value
         : this.transactionId,
+    collectionTransactionId: collectionTransactionId.present
+        ? collectionTransactionId.value
+        : this.collectionTransactionId,
   );
   PasanakuRound copyWithCompanion(PasanakuRoundsCompanion data) {
     return PasanakuRound(
@@ -11464,6 +11512,9 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
       transactionId: data.transactionId.present
           ? data.transactionId.value
           : this.transactionId,
+      collectionTransactionId: data.collectionTransactionId.present
+          ? data.collectionTransactionId.value
+          : this.collectionTransactionId,
     );
   }
 
@@ -11479,7 +11530,8 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
           ..write('paidAt: $paidAt, ')
           ..write('collected: $collected, ')
           ..write('collectedAt: $collectedAt, ')
-          ..write('transactionId: $transactionId')
+          ..write('transactionId: $transactionId, ')
+          ..write('collectionTransactionId: $collectionTransactionId')
           ..write(')'))
         .toString();
   }
@@ -11496,6 +11548,7 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
     collected,
     collectedAt,
     transactionId,
+    collectionTransactionId,
   );
   @override
   bool operator ==(Object other) =>
@@ -11510,7 +11563,8 @@ class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
           other.paidAt == this.paidAt &&
           other.collected == this.collected &&
           other.collectedAt == this.collectedAt &&
-          other.transactionId == this.transactionId);
+          other.transactionId == this.transactionId &&
+          other.collectionTransactionId == this.collectionTransactionId);
 }
 
 class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
@@ -11524,6 +11578,7 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
   final Value<bool> collected;
   final Value<DateTime?> collectedAt;
   final Value<int?> transactionId;
+  final Value<int?> collectionTransactionId;
   const PasanakuRoundsCompanion({
     this.id = const Value.absent(),
     this.groupId = const Value.absent(),
@@ -11535,6 +11590,7 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
     this.collected = const Value.absent(),
     this.collectedAt = const Value.absent(),
     this.transactionId = const Value.absent(),
+    this.collectionTransactionId = const Value.absent(),
   });
   PasanakuRoundsCompanion.insert({
     this.id = const Value.absent(),
@@ -11547,6 +11603,7 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
     this.collected = const Value.absent(),
     this.collectedAt = const Value.absent(),
     this.transactionId = const Value.absent(),
+    this.collectionTransactionId = const Value.absent(),
   }) : groupId = Value(groupId),
        roundNumber = Value(roundNumber),
        date = Value(date);
@@ -11561,6 +11618,7 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
     Expression<bool>? collected,
     Expression<DateTime>? collectedAt,
     Expression<int>? transactionId,
+    Expression<int>? collectionTransactionId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -11573,6 +11631,8 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
       if (collected != null) 'collected': collected,
       if (collectedAt != null) 'collected_at': collectedAt,
       if (transactionId != null) 'transaction_id': transactionId,
+      if (collectionTransactionId != null)
+        'collection_transaction_id': collectionTransactionId,
     });
   }
 
@@ -11587,6 +11647,7 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
     Value<bool>? collected,
     Value<DateTime?>? collectedAt,
     Value<int?>? transactionId,
+    Value<int?>? collectionTransactionId,
   }) {
     return PasanakuRoundsCompanion(
       id: id ?? this.id,
@@ -11599,6 +11660,8 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
       collected: collected ?? this.collected,
       collectedAt: collectedAt ?? this.collectedAt,
       transactionId: transactionId ?? this.transactionId,
+      collectionTransactionId:
+          collectionTransactionId ?? this.collectionTransactionId,
     );
   }
 
@@ -11635,6 +11698,11 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
     if (transactionId.present) {
       map['transaction_id'] = Variable<int>(transactionId.value);
     }
+    if (collectionTransactionId.present) {
+      map['collection_transaction_id'] = Variable<int>(
+        collectionTransactionId.value,
+      );
+    }
     return map;
   }
 
@@ -11650,7 +11718,8 @@ class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
           ..write('paidAt: $paidAt, ')
           ..write('collected: $collected, ')
           ..write('collectedAt: $collectedAt, ')
-          ..write('transactionId: $transactionId')
+          ..write('transactionId: $transactionId, ')
+          ..write('collectionTransactionId: $collectionTransactionId')
           ..write(')'))
         .toString();
   }
@@ -11826,6 +11895,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('pasanaku_rounds', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pasanaku_rounds', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -14818,27 +14894,6 @@ final class $$TransactionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
-
-  static MultiTypedResultKey<$PasanakuRoundsTable, List<PasanakuRound>>
-  _pasanakuRoundsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.pasanakuRounds,
-    aliasName: $_aliasNameGenerator(
-      db.transactions.id,
-      db.pasanakuRounds.transactionId,
-    ),
-  );
-
-  $$PasanakuRoundsTableProcessedTableManager get pasanakuRoundsRefs {
-    final manager = $$PasanakuRoundsTableTableManager(
-      $_db,
-      $_db.pasanakuRounds,
-    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_pasanakuRoundsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -15028,31 +15083,6 @@ class $$TransactionsTableFilterComposer
           }) => $$AttachmentsTableFilterComposer(
             $db: $db,
             $table: $db.attachments,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> pasanakuRoundsRefs(
-    Expression<bool> Function($$PasanakuRoundsTableFilterComposer f) f,
-  ) {
-    final $$PasanakuRoundsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.pasanakuRounds,
-      getReferencedColumn: (t) => t.transactionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$PasanakuRoundsTableFilterComposer(
-            $db: $db,
-            $table: $db.pasanakuRounds,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -15390,31 +15420,6 @@ class $$TransactionsTableAnnotationComposer
     );
     return f(composer);
   }
-
-  Expression<T> pasanakuRoundsRefs<T extends Object>(
-    Expression<T> Function($$PasanakuRoundsTableAnnotationComposer a) f,
-  ) {
-    final $$PasanakuRoundsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.pasanakuRounds,
-      getReferencedColumn: (t) => t.transactionId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$PasanakuRoundsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.pasanakuRounds,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 }
 
 class $$TransactionsTableTableManager
@@ -15437,7 +15442,6 @@ class $$TransactionsTableTableManager
             bool investmentId,
             bool goalContributionsRefs,
             bool attachmentsRefs,
-            bool pasanakuRoundsRefs,
           })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -15527,14 +15531,12 @@ class $$TransactionsTableTableManager
                 investmentId = false,
                 goalContributionsRefs = false,
                 attachmentsRefs = false,
-                pasanakuRoundsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (goalContributionsRefs) db.goalContributions,
                     if (attachmentsRefs) db.attachments,
-                    if (pasanakuRoundsRefs) db.pasanakuRounds,
                   ],
                   addJoins:
                       <
@@ -15659,27 +15661,6 @@ class $$TransactionsTableTableManager
                               ),
                           typedResults: items,
                         ),
-                      if (pasanakuRoundsRefs)
-                        await $_getPrefetchedData<
-                          Transaction,
-                          $TransactionsTable,
-                          PasanakuRound
-                        >(
-                          currentTable: table,
-                          referencedTable: $$TransactionsTableReferences
-                              ._pasanakuRoundsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$TransactionsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).pasanakuRoundsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.transactionId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
                     ];
                   },
                 );
@@ -15707,7 +15688,6 @@ typedef $$TransactionsTableProcessedTableManager =
         bool investmentId,
         bool goalContributionsRefs,
         bool attachmentsRefs,
-        bool pasanakuRoundsRefs,
       })
     >;
 typedef $$LoanPaymentsTableCreateCompanionBuilder =
@@ -22133,6 +22113,7 @@ typedef $$PasanakuRoundsTableCreateCompanionBuilder =
       Value<bool> collected,
       Value<DateTime?> collectedAt,
       Value<int?> transactionId,
+      Value<int?> collectionTransactionId,
     });
 typedef $$PasanakuRoundsTableUpdateCompanionBuilder =
     PasanakuRoundsCompanion Function({
@@ -22146,6 +22127,7 @@ typedef $$PasanakuRoundsTableUpdateCompanionBuilder =
       Value<bool> collected,
       Value<DateTime?> collectedAt,
       Value<int?> transactionId,
+      Value<int?> collectionTransactionId,
     });
 
 final class $$PasanakuRoundsTableReferences
@@ -22191,6 +22173,30 @@ final class $$PasanakuRoundsTableReferences
       $_db.transactions,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _collectionTransactionIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias(
+        $_aliasNameGenerator(
+          db.pasanakuRounds.collectionTransactionId,
+          db.transactions.id,
+        ),
+      );
+
+  $$TransactionsTableProcessedTableManager? get collectionTransactionId {
+    final $_column = $_itemColumn<int>('collection_transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(
+      _collectionTransactionIdTable($_db),
+    );
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -22274,6 +22280,29 @@ class $$PasanakuRoundsTableFilterComposer
     final $$TransactionsTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get collectionTransactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.collectionTransactionId,
       referencedTable: $db.transactions,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -22388,6 +22417,29 @@ class $$PasanakuRoundsTableOrderingComposer
     );
     return composer;
   }
+
+  $$TransactionsTableOrderingComposer get collectionTransactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.collectionTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PasanakuRoundsTableAnnotationComposer
@@ -22474,6 +22526,29 @@ class $$PasanakuRoundsTableAnnotationComposer
     );
     return composer;
   }
+
+  $$TransactionsTableAnnotationComposer get collectionTransactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.collectionTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PasanakuRoundsTableTableManager
@@ -22489,7 +22564,11 @@ class $$PasanakuRoundsTableTableManager
           $$PasanakuRoundsTableUpdateCompanionBuilder,
           (PasanakuRound, $$PasanakuRoundsTableReferences),
           PasanakuRound,
-          PrefetchHooks Function({bool groupId, bool transactionId})
+          PrefetchHooks Function({
+            bool groupId,
+            bool transactionId,
+            bool collectionTransactionId,
+          })
         > {
   $$PasanakuRoundsTableTableManager(
     _$AppDatabase db,
@@ -22516,6 +22595,7 @@ class $$PasanakuRoundsTableTableManager
                 Value<bool> collected = const Value.absent(),
                 Value<DateTime?> collectedAt = const Value.absent(),
                 Value<int?> transactionId = const Value.absent(),
+                Value<int?> collectionTransactionId = const Value.absent(),
               }) => PasanakuRoundsCompanion(
                 id: id,
                 groupId: groupId,
@@ -22527,6 +22607,7 @@ class $$PasanakuRoundsTableTableManager
                 collected: collected,
                 collectedAt: collectedAt,
                 transactionId: transactionId,
+                collectionTransactionId: collectionTransactionId,
               ),
           createCompanionCallback:
               ({
@@ -22540,6 +22621,7 @@ class $$PasanakuRoundsTableTableManager
                 Value<bool> collected = const Value.absent(),
                 Value<DateTime?> collectedAt = const Value.absent(),
                 Value<int?> transactionId = const Value.absent(),
+                Value<int?> collectionTransactionId = const Value.absent(),
               }) => PasanakuRoundsCompanion.insert(
                 id: id,
                 groupId: groupId,
@@ -22551,6 +22633,7 @@ class $$PasanakuRoundsTableTableManager
                 collected: collected,
                 collectedAt: collectedAt,
                 transactionId: transactionId,
+                collectionTransactionId: collectionTransactionId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -22560,62 +22643,85 @@ class $$PasanakuRoundsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({groupId = false, transactionId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (groupId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.groupId,
-                                referencedTable: $$PasanakuRoundsTableReferences
-                                    ._groupIdTable(db),
-                                referencedColumn:
-                                    $$PasanakuRoundsTableReferences
-                                        ._groupIdTable(db)
-                                        .id,
-                              )
-                              as T;
-                    }
-                    if (transactionId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.transactionId,
-                                referencedTable: $$PasanakuRoundsTableReferences
-                                    ._transactionIdTable(db),
-                                referencedColumn:
-                                    $$PasanakuRoundsTableReferences
-                                        ._transactionIdTable(db)
-                                        .id,
-                              )
-                              as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                groupId = false,
+                transactionId = false,
+                collectionTransactionId = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (groupId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.groupId,
+                                    referencedTable:
+                                        $$PasanakuRoundsTableReferences
+                                            ._groupIdTable(db),
+                                    referencedColumn:
+                                        $$PasanakuRoundsTableReferences
+                                            ._groupIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (transactionId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.transactionId,
+                                    referencedTable:
+                                        $$PasanakuRoundsTableReferences
+                                            ._transactionIdTable(db),
+                                    referencedColumn:
+                                        $$PasanakuRoundsTableReferences
+                                            ._transactionIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (collectionTransactionId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn:
+                                        table.collectionTransactionId,
+                                    referencedTable:
+                                        $$PasanakuRoundsTableReferences
+                                            ._collectionTransactionIdTable(db),
+                                    referencedColumn:
+                                        $$PasanakuRoundsTableReferences
+                                            ._collectionTransactionIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -22632,7 +22738,11 @@ typedef $$PasanakuRoundsTableProcessedTableManager =
       $$PasanakuRoundsTableUpdateCompanionBuilder,
       (PasanakuRound, $$PasanakuRoundsTableReferences),
       PasanakuRound,
-      PrefetchHooks Function({bool groupId, bool transactionId})
+      PrefetchHooks Function({
+        bool groupId,
+        bool transactionId,
+        bool collectionTransactionId,
+      })
     >;
 
 class $AppDatabaseManager {

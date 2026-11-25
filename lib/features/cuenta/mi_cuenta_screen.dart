@@ -188,6 +188,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 ),
                 _tile(
                   context,
+                  icon: Icons.groups_outlined,
+                  title: 'Pasanaku',
+                  subtitle: 'Cuaderno opcional: cuotas, turno y cobro',
+                  onTap: () => context.push('/cuenta/pasanaku'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.savings_outlined,
                   title: 'Compras planificadas',
                   subtitle: 'Metas de ahorro',
