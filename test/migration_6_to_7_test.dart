@@ -1,4 +1,4 @@
-﻿import 'package:bitacora/core/db/database.dart';
+import 'package:bitacora/core/db/database.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +9,15 @@ import 'package:sqlite3/sqlite3.dart' as sql;
 sql.Database _schema6() {
   final raw = sql.sqlite3.openInMemory();
   raw.execute('''
+CREATE TABLE planned_purchases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  target_price INTEGER NOT NULL,
+  saved_so_far INTEGER NOT NULL DEFAULT 0,
+  target_date INTEGER NULL,
+  status TEXT NOT NULL DEFAULT 'planned'
+);
 CREATE TABLE accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,

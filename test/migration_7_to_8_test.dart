@@ -9,6 +9,15 @@ import 'package:sqlite3/sqlite3.dart' as sql;
 sql.Database _schema7() {
   final raw = sql.sqlite3.openInMemory();
   raw.execute('''
+CREATE TABLE planned_purchases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  target_price INTEGER NOT NULL,
+  saved_so_far INTEGER NOT NULL DEFAULT 0,
+  target_date INTEGER NULL,
+  status TEXT NOT NULL DEFAULT 'planned'
+);
 CREATE TABLE accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -98,8 +107,7 @@ void main() {
     expect(await db.select(db.merchantRules).get(), isEmpty);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
-    expect(AppDatabase.currentSchemaVersion, 8);
+    expect(version.read<int>('user_version'), AppDatabase.currentSchemaVersion);
 
     final idx = await db
         .customSelect(

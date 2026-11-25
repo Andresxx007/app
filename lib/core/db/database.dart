@@ -60,6 +60,11 @@ class Transactions extends Table {
   IntColumn get transferGroup => integer().nullable()();
   IntColumn get fxRateE4 => integer().nullable()();
   TextColumn get fxKind => text().nullable()(); // official | parallel
+
+  /// Etiqueta de espacio (1.7). Nulo solo si se borró el espacio.
+  IntColumn get spaceId => integer()
+      .nullable()
+      .references(Spaces, #id, onDelete: KeyAction.setNull)();
 }
 
 class Loans extends Table {
@@ -117,6 +122,9 @@ class PlannedPurchases extends Table {
   IntColumn get savedSoFar => integer().withDefault(const Constant(0))();
   DateTimeColumn get targetDate => dateTime().nullable()();
   TextColumn get status => text().withDefault(const Constant('planned'))();
+
+  /// «Apartada» (1.7): reserva virtual, no mueve dinero ni crea movimientos.
+  BoolColumn get reserved => boolean().withDefault(const Constant(false))();
 }
 
 /// Tipo de cambio propio. [kind]: official | parallel (FX dual desde Fase 1).
@@ -186,6 +194,79 @@ class RecurringRules extends Table {
   DateTimeColumn get endDate => dateTime().nullable()();
   BoolColumn get remind => boolean().withDefault(const Constant(true))();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
+  IntColumn get spaceId => integer()
+      .nullable()
+      .references(Spaces, #id, onDelete: KeyAction.setNull)();
+}
+
+/// Espacio (1.7): etiqueta para separar «Personal» de un negocio, etc. Las
+/// cuentas siguen siendo únicas; el espacio NO separa dinero. «Personal» es el
+/// espacio con id 1: no se elimina ni se deja sin nombre.
+class Spaces extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 40)();
+  IntColumn get colorValue => integer().nullable()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+/// Lote de dólares (o USDT) del libro: una compra con su cambio de ese día.
+class FxLots extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get asset => text()(); // USD | USDT
+  DateTimeColumn get date => dateTime()();
+  IntColumn get qtyCents => integer()();
+  IntColumn get remainingCents => integer()();
+
+  /// Bs por unidad × 10.000. Nulo = «sin costo conocido» (saldo inicial).
+  IntColumn get rateE4 => integer().nullable()();
+  IntColumn get accountId => integer()
+      .nullable()
+      .references(Accounts, #id, onDelete: KeyAction.setNull)();
+  TextColumn get note => text().nullable()();
+
+  /// Transferencia que lo creó (si vino de una compra de dólares).
+  IntColumn get transferGroup => integer().nullable()();
+}
+
+/// Venta (o gasto) en dólares que consumió [lotId] por FIFO.
+class FxDisposals extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get lotId => integer().references(FxLots, #id)();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get qtyCents => integer()();
+  IntColumn get sellRateE4 => integer()();
+
+  /// Costo en Bs de lo consumido; nulo si el lote no tiene costo conocido.
+  IntColumn get costBobCents => integer().nullable()();
+  IntColumn get proceedsBobCents => integer()();
+
+  /// Transferencia que la originó, si la hubo.
+  IntColumn get transferGroup => integer().nullable()();
+}
+
+/// Aporte a una meta (compra planificada), en la moneda de la meta.
+class GoalContributions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get purchaseId => integer()
+      .references(PlannedPurchases, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
+  DateTimeColumn get date => dateTime()();
+
+  /// Gasto que descontó el aporte de una cuenta; nulo = aporte virtual.
+  IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+}
+
+/// Recibo (foto cifrada) de un movimiento. El archivo vive en la carpeta
+/// privada de la app; aquí solo van la ruta relativa y el tamaño.
+class Attachments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get transactionId => integer()
+      .references(Transactions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get relativePath => text()();
+  IntColumn get bytes => integer()();
+  DateTimeColumn get createdAt => dateTime()();
 }
 
 /// Propuesta por confirmar (1.6). Nunca es un movimiento: solo pasa a
@@ -253,13 +334,22 @@ class MerchantRules extends Table {
   RecurringRules,
   PendingEntries,
   MerchantRules,
+  Spaces,
+  FxLots,
+  FxDisposals,
+  GoalContributions,
+  Attachments,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? openEncryptedExecutor());
 
   /// Única fuente de verdad para migraciones y validación de respaldos.
-  static const int currentSchemaVersion = 8;
+  static const int currentSchemaVersion = 9;
+
+  /// «Personal»: el espacio base (id 1). No se elimina ni se renombra a vacío.
+  static const int personalSpaceId = 1;
+  static const String personalSpaceName = 'Personal';
 
   /// Valores de ejemplo que sembraban versiones anteriores (no eran reales).
   static const legacySeedOfficialE4 = 69600;
@@ -276,7 +366,11 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_pending_status ON pending_entries(status, created_at)',
           );
+          await _createIndexesV9();
           await _seed();
+          await into(spaces).insert(
+            SpacesCompanion.insert(name: personalSpaceName),
+          );
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -303,11 +397,63 @@ class AppDatabase extends _$AppDatabase {
           if (from < 8) {
             await _migrateTo8(m);
           }
+          if (from < 9) {
+            await _migrateTo9(m);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  /// 1.7 Dinero con sentido: espacios, libro de dólares, aportes a metas,
+  /// recibos y «apartar». Siembra «Personal» y le asigna lo que ya existe.
+  Future<void> _migrateTo9(Migrator m) async {
+    await m.createTable(spaces);
+    await m.createTable(fxLots);
+    await m.createTable(fxDisposals);
+    await m.createTable(goalContributions);
+    await m.createTable(attachments);
+    // Una tabla creada por una migración anterior en esta misma subida (p. ej.
+    // recurring_rules al venir del esquema 6) ya trae la columna nueva.
+    if (!await _hasColumn('transactions', 'space_id')) {
+      await m.addColumn(transactions, transactions.spaceId);
+    }
+    if (!await _hasColumn('recurring_rules', 'space_id')) {
+      await m.addColumn(recurringRules, recurringRules.spaceId);
+    }
+    if (!await _hasColumn('planned_purchases', 'reserved')) {
+      await m.addColumn(plannedPurchases, plannedPurchases.reserved);
+    }
+    await customStatement(
+      "INSERT INTO spaces (id, name, archived) VALUES ($personalSpaceId, '$personalSpaceName', 0)",
+    );
+    await customStatement(
+      'UPDATE transactions SET space_id = $personalSpaceId',
+    );
+    await customStatement(
+      'UPDATE recurring_rules SET space_id = $personalSpaceId',
+    );
+    await _createIndexesV9();
+  }
+
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((r) => r.read<String>('name') == column);
+  }
+
+  Future<void> _createIndexesV9() async {
+    const sql = [
+      'CREATE INDEX IF NOT EXISTS idx_tx_space_date ON transactions(space_id, date DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_fxlots_asset ON fx_lots(asset, date)',
+      'CREATE INDEX IF NOT EXISTS idx_fxdisp_lot ON fx_disposals(lot_id)',
+      'CREATE INDEX IF NOT EXISTS idx_goalc_purchase ON goal_contributions(purchase_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_attach_tx ON attachments(transaction_id)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
 
   /// 1.6 Captura automática: propuestas por confirmar y comercios aprendidos.
   /// Solo tablas nuevas; no toca datos existentes.

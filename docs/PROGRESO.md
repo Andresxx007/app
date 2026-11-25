@@ -1,0 +1,57 @@
+# Progreso: corrida 1.7 + 1.8 + cierre de calidad
+
+Autorizada por el dueño en la conversación del 25/11/2026 con el «prompt maestro»
+(`BITACORA_PROMPT_MAESTRO.md`). Eso levanta, para esta corrida, la regla de «una versión por
+conversación y no avanzar hasta probar»: las ramas quedan apiladas (`feature/1.7` → `feature/1.8`
+→ `release/closing`). Si las pruebas del dueño en el Poco encuentran fallos de versiones
+anteriores, se corrigen primero y se rebasa lo apilado.
+
+## Reglas que siguen vigentes
+Montos en centavos enteros · colores solo del tema · migración + prueba por cada cambio de tablas ·
+nada sale del teléfono sin acción · INTERNET solo para el botón del BCB · sin permisos ni
+dependencias nuevas salvo las aprobadas · no hay merge a main, push ni etiquetas · `git status`
+antes de cada commit · nada de ✅ sin ejecutar.
+
+## Cambios al prompt maestro decididos por el dueño
+- **Pasanaku SÍ se construye** (la sección 8 del spec ya decía «¿Pasanaku? sí»). El dueño pidió que
+  el grupo pueda ser de **5, 10 o 12 personas** (y que sea **opcional**). Interpretación aplicada:
+  el cuaderno de pasanaku es opcional (no aparece nada hasta que el usuario crea uno) y el número
+  de participantes se elige con atajos 5 / 10 / 12 más «Otro número» (mínimo 2, máximo 30).
+  Tablas en el esquema 10 (1.8), junto con `Loans.sourceTransactionId`.
+- La bandeja 1.6b y los extractores siguen FUERA (esperan las muestras del Poco). 2.0 sigue fuera.
+
+## Dependencias nuevas (pre-aprobadas)
+- `image_picker` (cámara y galería por el sistema, sin permiso CAMERA).
+- `image` (Dart puro) para redimensionar y comprimir. Elegido porque se puede probar con
+  `flutter test` (la foto de 4 MB) y no añade código nativo ni permisos.
+
+## Decisiones técnicas tomadas
+- «Personal» = espacio con id 1 (`AppDatabase.personalSpaceId`). Se siembra en la migración y en
+  `onCreate`.
+- `FxLots.rateE4` y `FxDisposals.costBobCents` aceptan nulo = «sin costo conocido».
+- `FxLots.transferGroup` y `FxDisposals.transferGroup` ligan el libro con la transferencia.
+- `GoalContributions.transactionId` (extra al spec) distingue aportes que descontaron una cuenta
+  (crean gasto, comportamiento previo) de los virtuales. Lo apartado = ahorro virtual de las metas
+  marcadas «apartada».
+- Cifrado de recibos: AES-GCM nativo (Kotlin, clave en el Keystore) por un canal. Para el respaldo,
+  los recibos viajan dentro del archivo del respaldo (que ya va cifrado con el código) en una tabla
+  temporal `receipt_blobs`, y al restaurar se vuelven a cifrar con la clave del teléfono nuevo.
+- `_migrateTo9` agrega columnas solo si faltan (una tabla creada por una migración anterior en la
+  misma subida ya trae la columna nueva).
+
+## Pasos
+| Paso | Estado | Notas |
+|---|---|---|
+| 1.7-0 Plan | hecho | Este documento |
+| 1.7-1 Migración 8→9 | hecho | `test/migration_8_to_9_test.dart` (5 pruebas) |
+| 1.7-2 Espacios | pendiente | |
+| 1.7-3 Metas y apartar | pendiente | |
+| 1.7-4 Libro de dólares | pendiente | |
+| 1.7-5 Recibos | pendiente | |
+| 1.7-6 Cierre 1.7 (APK 1.7.0+28) | pendiente | |
+| 1.8-1 Migración 9→10 | pendiente | |
+| 1.8-2 Cobrar por WhatsApp | pendiente | |
+| 1.8-3 Dividir cuenta | pendiente | |
+| 1.8-3b Pasanaku | pendiente | |
+| 1.8-4 Cierre 1.8 (APK 1.8.0+29) | pendiente | |
+| C1–C11 Cierre de calidad (APK 1.9.0+30) | pendiente | |
