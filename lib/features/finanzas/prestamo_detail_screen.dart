@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/money_text.dart';
+import '../compartir/collection_sheet.dart';
 import 'data/loan_repository.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
@@ -157,6 +158,10 @@ class PrestamoDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (canRemindLoan(view)) ...[
+                const SizedBox(height: 12),
+                RemindLoanButton(view: view),
+              ],
               const SizedBox(height: 16),
               _InfoRow(
                 label: 'Estado',

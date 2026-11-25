@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../compartir/collection_sheet.dart';
 import '../finanzas/recurrentes/recurring_labels.dart';
 import '../finanzas/recurrentes/recurring_respond_sheet.dart';
 import 'hoy_banners.dart';
@@ -228,6 +229,17 @@ class HoyDueRow extends ConsumerWidget {
           subtitle: when,
           warn: overdue,
           onTap: () => context.push('/prestamos/${due.refId}'),
+          trailing: overdue
+              ? OutlinedButton(
+                  key: const ValueKey('hoy-recordar'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: () => remindLoanById(context, ref, due.refId),
+                  child: const Text('Recordar'),
+                )
+              : null,
         );
       case HoyDueKind.loanBorrowed:
         return _Row(
