@@ -1,0 +1,126 @@
+# Pruebas manuales en el Poco X8 Pro
+
+Marca cada casilla con `[x]` si funcionó. Si algo falla, anota debajo el mensaje exacto y adjunta una captura.
+
+Antes de empezar:
+
+- [ ] Hice un respaldo desde la app y lo copié **fuera del teléfono** (PC o nube).
+- [ ] Instalé `dist/bitacora-1.5.3+26.apk` **encima** de la versión anterior (sin desinstalar).
+- [ ] Al abrir, mis datos siguen intactos (saldos, movimientos, préstamos, agenda).
+
+---
+
+## 1.4 — Confianza (respaldo, recuperación, interés, tipo de cambio)
+
+Respaldo y recuperación:
+
+- [ ] Al crear una cuenta nueva, el código de recuperación se muestra una sola vez y no deja avanzar sin confirmarlo.
+- [ ] «Probar restauración» dice que el respaldo está bien, sin tocar mis datos.
+- [ ] Desinstalar → instalar → restaurar con archivo + código: la app queda usable y puedo entrar. *(Quedó en pausa: falló antes, ver nota al final.)*
+- [ ] Con carpeta de respaldo elegida, adelanté el reloj 8 días, abrí la app y creó un respaldo nuevo sola (quedan como máximo 5).
+
+Interés y dinero:
+
+- [ ] Una cuenta nueva no genera interés si no lo activo.
+- [ ] Ningún ingreso «Interés» aparece sin que yo lo confirme.
+
+Tipo de cambio y exportación:
+
+- [ ] «Consultar BCB» trae el tipo de cambio con su fecha.
+- [ ] Con dólares guardados y un tipo de cambio de más de 3 días, Resumen avisa que lo actualice.
+- [ ] Exportar CSV se abre bien en Excel (acentos, coma decimal).
+
+Bloqueo:
+
+- [ ] Bloqueo «Al instante»: al volver a la app pide la contraseña.
+- [ ] Bloqueo «1 minuto».
+- [ ] Bloqueo «5 minutos».
+
+---
+
+## 1.5a — «Hoy», recurrentes y resumen en palabras
+
+- [ ] «Hoy» muestra solo las secciones que tienen algo (sin secciones vacías).
+- [ ] «Hoy» abre rápido (menos de 1 segundo).
+- [ ] Creé un pago recurrente mensual; aparece en «Pagos recurrentes».
+- [ ] Un recurrente que vence hoy muestra «Ya pagué» / «Ya cobré» y al confirmarlo crea el movimiento.
+- [ ] «Omitir» no crea ningún movimiento.
+- [ ] Con presupuesto del mes, «Hoy puedes gastar» muestra un monto que tiene sentido.
+- [ ] El resumen en palabras no muestra frases sin datos.
+- [ ] Los montos usan coma decimal en todas partes (Resumen, Reportes, Hoy).
+
+Arreglos 1.5.2:
+
+- [ ] En la primera apertura salen los diálogos **del sistema** para notificaciones, batería y micrófono (no una pantalla propia).
+- [ ] Tras sonar y detener una segunda alarma, la app **no** queda en pantalla blanca.
+- [ ] Una alarma suena con el teléfono bloqueado y la app cerrada desde Recientes.
+
+---
+
+## 1.5b — Avisos de dinero, dictado y cierre del día
+
+Dictado (micrófono en Resumen y en «Registrar gasto»):
+
+- [ ] «gasté 20 en el mercado con efectivo» → tarjeta con 20 Bs, Mercado, cuenta Efectivo → Guardar.
+- [ ] «3 almuerzos de 25» → tarjeta con el monto vacío y el aviso de que escuchó varios números.
+- [ ] «compré 100 dólares a 11,80» → ofrece «Compra de dólares» y abre la transferencia llenada.
+- [ ] «presté 300 a María» → abre el formulario de préstamo llenado.
+- [ ] «gasté 1.500,50 en el alquiler» → 1.500,50 Bs.
+- [ ] ¿Entendió bien los decimales al hablar?
+- [ ] «Descartar» no guarda nada.
+- [ ] Si el teléfono no tiene español para el dictado, lo dice claramente.
+
+Avisos de dinero:
+
+- [ ] Un préstamo que me deben con vencimiento mañana aparece como programado en Salud de alarmas → «Avisos de dinero».
+- [ ] Al pagarlo completo, el número de avisos programados baja.
+- [ ] Al pasar del 80 % del presupuesto de una categoría llega un aviso en ese momento.
+- [ ] Con las notificaciones apagadas, «Hoy» muestra la franja con el botón «Ajustes» (y no insiste).
+- [ ] El interruptor «Avisarme» en un pago recurrente funciona (sin él no llega el aviso del día anterior).
+
+Cierre del día:
+
+- [ ] Mi cuenta → «Aviso para cerrar el día»: lo activé y puse la hora unos minutos después.
+- [ ] Anoté un movimiento y llegó «¿Cerramos el día? Anotaste 1 movimiento.».
+- [ ] Tocar el aviso abre la pantalla «Cierre del día».
+- [ ] Sin movimientos ese día, **no** llega el aviso.
+- [ ] Tras 3 días de uso, «Hoy» preguntó una sola vez «¿Quieres un aviso para cerrar el día?».
+
+Noche (teléfono bloqueado toda la noche):
+
+- [ ] Sonó la alarma importante de la agenda.
+- [ ] Llegó el aviso de dinero cerca de las 9:00.
+- [ ] No llegaron más de 3 avisos de dinero en el día.
+
+---
+
+## Formato para pasar resultados
+
+```
+PRUEBAS 1.5.3+26 EN POCO X8 PRO
+Restauración / migración (1.4 y 1.5a):
+  Instalar encima, datos intactos: [ ]
+  Desinstalar → instalar → restaurar con archivo + código: [ ]
+  Bloqueo al instante / 1 min / 5 min: [ ] [ ] [ ]
+Dictado:
+  «gasté 20 en el mercado con efectivo»: [ ]
+  «3 almuerzos de 25»: [ ]
+  «compré 100 dólares a 11,80»: [ ]
+  «presté 300 a María»: [ ]
+  «gasté 1.500,50 en el alquiler»: [ ]
+  ¿Entendió bien los decimales? [ ]
+Avisos:
+  Préstamo que vence mañana aparece como programado: [ ]
+  Pagarlo lo cancela: [ ]
+  Pasar del 80 % en una categoría: aviso inmediato: [ ]
+Cierre del día:
+  Activarlo, anotar un movimiento, llega el aviso: [ ]
+  Tocarlo abre la pantalla de cierre: [ ]
+Noche (teléfono bloqueado):
+  Sonó la alarma importante: [ ]
+  Llegó el aviso de dinero cerca de las 9:00: [ ]
+  No pasaron de 3 avisos: [ ]
+Qué falló (mensaje exacto y captura):
+```
+
+Nota: la restauración manual con código quedó en pausa por decisión del dueño (fallaba «con espacio y sin espacio»). Se anota el resultado igual, pero no bloquea la 1.5b.
