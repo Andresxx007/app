@@ -11,6 +11,7 @@ import 'migration_5_to_6_test.dart' show schema5;
 import 'migration_6_to_7_test.dart' show schema6;
 import 'migration_7_to_8_test.dart' show schema7;
 import 'migration_8_to_9_test.dart' show schema8;
+import 'migration_9_to_10_test.dart' show schema9;
 
 /// Restaurar un respaldo de cualquier versión anterior: el archivo (ya con la
 /// clave del teléfono) se abre con la versión actual, se migra y no pierde nada.
@@ -53,6 +54,7 @@ void main() {
     6: schema6,
     7: schema7,
     8: schema8,
+    9: schema9,
   };
 
   for (final entry in builders.entries) {
@@ -93,14 +95,32 @@ void main() {
 
       // Y la base queda sana y con lo nuevo listo.
       final spaces = await db.select(db.spaces).get();
-      expect(spaces.single.name, 'Personal');
-      expect(txs.every((t) => t.spaceId == 1), isTrue);
+      expect(spaces.first.name, 'Personal');
+      if (entry.key < 9) {
+        expect(spaces, hasLength(1));
+        expect(txs.every((t) => t.spaceId == 1), isTrue);
+      } else {
+        expect(spaces, hasLength(2));
+        expect(txs.first.spaceId, 2); // lo que el usuario ya había separado
+      }
       final integrity = await db.customSelect('PRAGMA integrity_check').get();
       expect(integrity.single.read<String>('integrity_check'), 'ok');
       final fk = await db.customSelect('PRAGMA foreign_key_check').get();
       expect(fk, isEmpty);
 
       // Se puede usar lo nuevo sobre la base restaurada.
+      await db.into(db.pasanakuGroups).insert(
+        PasanakuGroupsCompanion.insert(
+          name: 'Oficina',
+          currency: 'BOB',
+          quotaCents: 10000,
+          frequency: 'weekly',
+          startDate: DateTime(2026, 12, 1),
+          participants: 5,
+          myTurn: 2,
+          createdAt: DateTime(2026, 11, 25),
+        ),
+      );
       await db.into(db.fxLots).insert(
         FxLotsCompanion.insert(
           asset: 'USD',

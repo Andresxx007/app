@@ -1292,6 +1292,16 @@ class $LoansTable extends Loans with TableInfo<$LoansTable, Loan> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sourceTransactionIdMeta =
+      const VerificationMeta('sourceTransactionId');
+  @override
+  late final GeneratedColumn<int> sourceTransactionId = GeneratedColumn<int>(
+    'source_transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1304,6 +1314,7 @@ class $LoansTable extends Loans with TableInfo<$LoansTable, Loan> {
     dueDate,
     status,
     note,
+    sourceTransactionId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1387,6 +1398,15 @@ class $LoansTable extends Loans with TableInfo<$LoansTable, Loan> {
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('source_transaction_id')) {
+      context.handle(
+        _sourceTransactionIdMeta,
+        sourceTransactionId.isAcceptableOrUnknown(
+          data['source_transaction_id']!,
+          _sourceTransactionIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1436,6 +1456,10 @@ class $LoansTable extends Loans with TableInfo<$LoansTable, Loan> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      sourceTransactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}source_transaction_id'],
+      ),
     );
   }
 
@@ -1456,6 +1480,10 @@ class Loan extends DataClass implements Insertable<Loan> {
   final DateTime? dueDate;
   final String status;
   final String? note;
+
+  /// Gasto que se dividió y dio origen a este préstamo (1.8). Sin clave foránea
+  /// a propósito: si el gasto se borra y luego se deshace, el vínculo vuelve solo.
+  final int? sourceTransactionId;
   const Loan({
     required this.id,
     required this.person,
@@ -1467,6 +1495,7 @@ class Loan extends DataClass implements Insertable<Loan> {
     this.dueDate,
     required this.status,
     this.note,
+    this.sourceTransactionId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1485,6 +1514,9 @@ class Loan extends DataClass implements Insertable<Loan> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || sourceTransactionId != null) {
+      map['source_transaction_id'] = Variable<int>(sourceTransactionId);
+    }
     return map;
   }
 
@@ -1502,6 +1534,9 @@ class Loan extends DataClass implements Insertable<Loan> {
           : Value(dueDate),
       status: Value(status),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      sourceTransactionId: sourceTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceTransactionId),
     );
   }
 
@@ -1521,6 +1556,9 @@ class Loan extends DataClass implements Insertable<Loan> {
       dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
       status: serializer.fromJson<String>(json['status']),
       note: serializer.fromJson<String?>(json['note']),
+      sourceTransactionId: serializer.fromJson<int?>(
+        json['sourceTransactionId'],
+      ),
     );
   }
   @override
@@ -1537,6 +1575,7 @@ class Loan extends DataClass implements Insertable<Loan> {
       'dueDate': serializer.toJson<DateTime?>(dueDate),
       'status': serializer.toJson<String>(status),
       'note': serializer.toJson<String?>(note),
+      'sourceTransactionId': serializer.toJson<int?>(sourceTransactionId),
     };
   }
 
@@ -1551,6 +1590,7 @@ class Loan extends DataClass implements Insertable<Loan> {
     Value<DateTime?> dueDate = const Value.absent(),
     String? status,
     Value<String?> note = const Value.absent(),
+    Value<int?> sourceTransactionId = const Value.absent(),
   }) => Loan(
     id: id ?? this.id,
     person: person ?? this.person,
@@ -1562,6 +1602,9 @@ class Loan extends DataClass implements Insertable<Loan> {
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
     status: status ?? this.status,
     note: note.present ? note.value : this.note,
+    sourceTransactionId: sourceTransactionId.present
+        ? sourceTransactionId.value
+        : this.sourceTransactionId,
   );
   Loan copyWithCompanion(LoansCompanion data) {
     return Loan(
@@ -1577,6 +1620,9 @@ class Loan extends DataClass implements Insertable<Loan> {
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
       status: data.status.present ? data.status.value : this.status,
       note: data.note.present ? data.note.value : this.note,
+      sourceTransactionId: data.sourceTransactionId.present
+          ? data.sourceTransactionId.value
+          : this.sourceTransactionId,
     );
   }
 
@@ -1592,7 +1638,8 @@ class Loan extends DataClass implements Insertable<Loan> {
           ..write('startDate: $startDate, ')
           ..write('dueDate: $dueDate, ')
           ..write('status: $status, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('sourceTransactionId: $sourceTransactionId')
           ..write(')'))
         .toString();
   }
@@ -1609,6 +1656,7 @@ class Loan extends DataClass implements Insertable<Loan> {
     dueDate,
     status,
     note,
+    sourceTransactionId,
   );
   @override
   bool operator ==(Object other) =>
@@ -1623,7 +1671,8 @@ class Loan extends DataClass implements Insertable<Loan> {
           other.startDate == this.startDate &&
           other.dueDate == this.dueDate &&
           other.status == this.status &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.sourceTransactionId == this.sourceTransactionId);
 }
 
 class LoansCompanion extends UpdateCompanion<Loan> {
@@ -1637,6 +1686,7 @@ class LoansCompanion extends UpdateCompanion<Loan> {
   final Value<DateTime?> dueDate;
   final Value<String> status;
   final Value<String?> note;
+  final Value<int?> sourceTransactionId;
   const LoansCompanion({
     this.id = const Value.absent(),
     this.person = const Value.absent(),
@@ -1648,6 +1698,7 @@ class LoansCompanion extends UpdateCompanion<Loan> {
     this.dueDate = const Value.absent(),
     this.status = const Value.absent(),
     this.note = const Value.absent(),
+    this.sourceTransactionId = const Value.absent(),
   });
   LoansCompanion.insert({
     this.id = const Value.absent(),
@@ -1660,6 +1711,7 @@ class LoansCompanion extends UpdateCompanion<Loan> {
     this.dueDate = const Value.absent(),
     this.status = const Value.absent(),
     this.note = const Value.absent(),
+    this.sourceTransactionId = const Value.absent(),
   }) : person = Value(person),
        direction = Value(direction),
        currency = Value(currency),
@@ -1676,6 +1728,7 @@ class LoansCompanion extends UpdateCompanion<Loan> {
     Expression<DateTime>? dueDate,
     Expression<String>? status,
     Expression<String>? note,
+    Expression<int>? sourceTransactionId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1688,6 +1741,8 @@ class LoansCompanion extends UpdateCompanion<Loan> {
       if (dueDate != null) 'due_date': dueDate,
       if (status != null) 'status': status,
       if (note != null) 'note': note,
+      if (sourceTransactionId != null)
+        'source_transaction_id': sourceTransactionId,
     });
   }
 
@@ -1702,6 +1757,7 @@ class LoansCompanion extends UpdateCompanion<Loan> {
     Value<DateTime?>? dueDate,
     Value<String>? status,
     Value<String?>? note,
+    Value<int?>? sourceTransactionId,
   }) {
     return LoansCompanion(
       id: id ?? this.id,
@@ -1714,6 +1770,7 @@ class LoansCompanion extends UpdateCompanion<Loan> {
       dueDate: dueDate ?? this.dueDate,
       status: status ?? this.status,
       note: note ?? this.note,
+      sourceTransactionId: sourceTransactionId ?? this.sourceTransactionId,
     );
   }
 
@@ -1750,6 +1807,9 @@ class LoansCompanion extends UpdateCompanion<Loan> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (sourceTransactionId.present) {
+      map['source_transaction_id'] = Variable<int>(sourceTransactionId.value);
+    }
     return map;
   }
 
@@ -1765,7 +1825,8 @@ class LoansCompanion extends UpdateCompanion<Loan> {
           ..write('startDate: $startDate, ')
           ..write('dueDate: $dueDate, ')
           ..write('status: $status, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('sourceTransactionId: $sourceTransactionId')
           ..write(')'))
         .toString();
   }
@@ -10297,6 +10358,1304 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
   }
 }
 
+class $PasanakuGroupsTable extends PasanakuGroups
+    with TableInfo<$PasanakuGroupsTable, PasanakuGroup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PasanakuGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 60,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quotaCentsMeta = const VerificationMeta(
+    'quotaCents',
+  );
+  @override
+  late final GeneratedColumn<int> quotaCents = GeneratedColumn<int>(
+    'quota_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _participantsMeta = const VerificationMeta(
+    'participants',
+  );
+  @override
+  late final GeneratedColumn<int> participants = GeneratedColumn<int>(
+    'participants',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _myTurnMeta = const VerificationMeta('myTurn');
+  @override
+  late final GeneratedColumn<int> myTurn = GeneratedColumn<int>(
+    'my_turn',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _archivedMeta = const VerificationMeta(
+    'archived',
+  );
+  @override
+  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
+    'archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    currency,
+    quotaCents,
+    frequency,
+    startDate,
+    participants,
+    myTurn,
+    accountId,
+    archived,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pasanaku_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PasanakuGroup> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('quota_cents')) {
+      context.handle(
+        _quotaCentsMeta,
+        quotaCents.isAcceptableOrUnknown(data['quota_cents']!, _quotaCentsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quotaCentsMeta);
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_frequencyMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('participants')) {
+      context.handle(
+        _participantsMeta,
+        participants.isAcceptableOrUnknown(
+          data['participants']!,
+          _participantsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_participantsMeta);
+    }
+    if (data.containsKey('my_turn')) {
+      context.handle(
+        _myTurnMeta,
+        myTurn.isAcceptableOrUnknown(data['my_turn']!, _myTurnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_myTurnMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('archived')) {
+      context.handle(
+        _archivedMeta,
+        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PasanakuGroup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PasanakuGroup(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      quotaCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quota_cents'],
+      )!,
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      )!,
+      participants: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}participants'],
+      )!,
+      myTurn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}my_turn'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}account_id'],
+      ),
+      archived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}archived'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PasanakuGroupsTable createAlias(String alias) {
+    return $PasanakuGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class PasanakuGroup extends DataClass implements Insertable<PasanakuGroup> {
+  final int id;
+  final String name;
+  final String currency;
+
+  /// Cuota por ronda y por persona, en centavos.
+  final int quotaCents;
+
+  /// weekly | biweekly | monthly
+  final String frequency;
+  final DateTime startDate;
+  final int participants;
+
+  /// Ronda en la que me toca cobrar (1..participants).
+  final int myTurn;
+
+  /// Cuenta que se usa al confirmar pagos y cobros (opcional).
+  final int? accountId;
+  final bool archived;
+  final DateTime createdAt;
+  const PasanakuGroup({
+    required this.id,
+    required this.name,
+    required this.currency,
+    required this.quotaCents,
+    required this.frequency,
+    required this.startDate,
+    required this.participants,
+    required this.myTurn,
+    this.accountId,
+    required this.archived,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['currency'] = Variable<String>(currency);
+    map['quota_cents'] = Variable<int>(quotaCents);
+    map['frequency'] = Variable<String>(frequency);
+    map['start_date'] = Variable<DateTime>(startDate);
+    map['participants'] = Variable<int>(participants);
+    map['my_turn'] = Variable<int>(myTurn);
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<int>(accountId);
+    }
+    map['archived'] = Variable<bool>(archived);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PasanakuGroupsCompanion toCompanion(bool nullToAbsent) {
+    return PasanakuGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      currency: Value(currency),
+      quotaCents: Value(quotaCents),
+      frequency: Value(frequency),
+      startDate: Value(startDate),
+      participants: Value(participants),
+      myTurn: Value(myTurn),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
+      archived: Value(archived),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PasanakuGroup.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PasanakuGroup(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      currency: serializer.fromJson<String>(json['currency']),
+      quotaCents: serializer.fromJson<int>(json['quotaCents']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      startDate: serializer.fromJson<DateTime>(json['startDate']),
+      participants: serializer.fromJson<int>(json['participants']),
+      myTurn: serializer.fromJson<int>(json['myTurn']),
+      accountId: serializer.fromJson<int?>(json['accountId']),
+      archived: serializer.fromJson<bool>(json['archived']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'currency': serializer.toJson<String>(currency),
+      'quotaCents': serializer.toJson<int>(quotaCents),
+      'frequency': serializer.toJson<String>(frequency),
+      'startDate': serializer.toJson<DateTime>(startDate),
+      'participants': serializer.toJson<int>(participants),
+      'myTurn': serializer.toJson<int>(myTurn),
+      'accountId': serializer.toJson<int?>(accountId),
+      'archived': serializer.toJson<bool>(archived),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PasanakuGroup copyWith({
+    int? id,
+    String? name,
+    String? currency,
+    int? quotaCents,
+    String? frequency,
+    DateTime? startDate,
+    int? participants,
+    int? myTurn,
+    Value<int?> accountId = const Value.absent(),
+    bool? archived,
+    DateTime? createdAt,
+  }) => PasanakuGroup(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    currency: currency ?? this.currency,
+    quotaCents: quotaCents ?? this.quotaCents,
+    frequency: frequency ?? this.frequency,
+    startDate: startDate ?? this.startDate,
+    participants: participants ?? this.participants,
+    myTurn: myTurn ?? this.myTurn,
+    accountId: accountId.present ? accountId.value : this.accountId,
+    archived: archived ?? this.archived,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  PasanakuGroup copyWithCompanion(PasanakuGroupsCompanion data) {
+    return PasanakuGroup(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      quotaCents: data.quotaCents.present
+          ? data.quotaCents.value
+          : this.quotaCents,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      participants: data.participants.present
+          ? data.participants.value
+          : this.participants,
+      myTurn: data.myTurn.present ? data.myTurn.value : this.myTurn,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      archived: data.archived.present ? data.archived.value : this.archived,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PasanakuGroup(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency, ')
+          ..write('quotaCents: $quotaCents, ')
+          ..write('frequency: $frequency, ')
+          ..write('startDate: $startDate, ')
+          ..write('participants: $participants, ')
+          ..write('myTurn: $myTurn, ')
+          ..write('accountId: $accountId, ')
+          ..write('archived: $archived, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    currency,
+    quotaCents,
+    frequency,
+    startDate,
+    participants,
+    myTurn,
+    accountId,
+    archived,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PasanakuGroup &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.currency == this.currency &&
+          other.quotaCents == this.quotaCents &&
+          other.frequency == this.frequency &&
+          other.startDate == this.startDate &&
+          other.participants == this.participants &&
+          other.myTurn == this.myTurn &&
+          other.accountId == this.accountId &&
+          other.archived == this.archived &&
+          other.createdAt == this.createdAt);
+}
+
+class PasanakuGroupsCompanion extends UpdateCompanion<PasanakuGroup> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String> currency;
+  final Value<int> quotaCents;
+  final Value<String> frequency;
+  final Value<DateTime> startDate;
+  final Value<int> participants;
+  final Value<int> myTurn;
+  final Value<int?> accountId;
+  final Value<bool> archived;
+  final Value<DateTime> createdAt;
+  const PasanakuGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.quotaCents = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.participants = const Value.absent(),
+    this.myTurn = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.archived = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PasanakuGroupsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required String currency,
+    required int quotaCents,
+    required String frequency,
+    required DateTime startDate,
+    required int participants,
+    required int myTurn,
+    this.accountId = const Value.absent(),
+    this.archived = const Value.absent(),
+    required DateTime createdAt,
+  }) : name = Value(name),
+       currency = Value(currency),
+       quotaCents = Value(quotaCents),
+       frequency = Value(frequency),
+       startDate = Value(startDate),
+       participants = Value(participants),
+       myTurn = Value(myTurn),
+       createdAt = Value(createdAt);
+  static Insertable<PasanakuGroup> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? currency,
+    Expression<int>? quotaCents,
+    Expression<String>? frequency,
+    Expression<DateTime>? startDate,
+    Expression<int>? participants,
+    Expression<int>? myTurn,
+    Expression<int>? accountId,
+    Expression<bool>? archived,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (currency != null) 'currency': currency,
+      if (quotaCents != null) 'quota_cents': quotaCents,
+      if (frequency != null) 'frequency': frequency,
+      if (startDate != null) 'start_date': startDate,
+      if (participants != null) 'participants': participants,
+      if (myTurn != null) 'my_turn': myTurn,
+      if (accountId != null) 'account_id': accountId,
+      if (archived != null) 'archived': archived,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PasanakuGroupsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String>? currency,
+    Value<int>? quotaCents,
+    Value<String>? frequency,
+    Value<DateTime>? startDate,
+    Value<int>? participants,
+    Value<int>? myTurn,
+    Value<int?>? accountId,
+    Value<bool>? archived,
+    Value<DateTime>? createdAt,
+  }) {
+    return PasanakuGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      currency: currency ?? this.currency,
+      quotaCents: quotaCents ?? this.quotaCents,
+      frequency: frequency ?? this.frequency,
+      startDate: startDate ?? this.startDate,
+      participants: participants ?? this.participants,
+      myTurn: myTurn ?? this.myTurn,
+      accountId: accountId ?? this.accountId,
+      archived: archived ?? this.archived,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (quotaCents.present) {
+      map['quota_cents'] = Variable<int>(quotaCents.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (participants.present) {
+      map['participants'] = Variable<int>(participants.value);
+    }
+    if (myTurn.present) {
+      map['my_turn'] = Variable<int>(myTurn.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (archived.present) {
+      map['archived'] = Variable<bool>(archived.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PasanakuGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency, ')
+          ..write('quotaCents: $quotaCents, ')
+          ..write('frequency: $frequency, ')
+          ..write('startDate: $startDate, ')
+          ..write('participants: $participants, ')
+          ..write('myTurn: $myTurn, ')
+          ..write('accountId: $accountId, ')
+          ..write('archived: $archived, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PasanakuRoundsTable extends PasanakuRounds
+    with TableInfo<$PasanakuRoundsTable, PasanakuRound> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PasanakuRoundsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES pasanaku_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _roundNumberMeta = const VerificationMeta(
+    'roundNumber',
+  );
+  @override
+  late final GeneratedColumn<int> roundNumber = GeneratedColumn<int>(
+    'round_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _collectorNameMeta = const VerificationMeta(
+    'collectorName',
+  );
+  @override
+  late final GeneratedColumn<String> collectorName = GeneratedColumn<String>(
+    'collector_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _paidMeta = const VerificationMeta('paid');
+  @override
+  late final GeneratedColumn<bool> paid = GeneratedColumn<bool>(
+    'paid',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("paid" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _paidAtMeta = const VerificationMeta('paidAt');
+  @override
+  late final GeneratedColumn<DateTime> paidAt = GeneratedColumn<DateTime>(
+    'paid_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _collectedMeta = const VerificationMeta(
+    'collected',
+  );
+  @override
+  late final GeneratedColumn<bool> collected = GeneratedColumn<bool>(
+    'collected',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("collected" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _collectedAtMeta = const VerificationMeta(
+    'collectedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> collectedAt = GeneratedColumn<DateTime>(
+    'collected_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    roundNumber,
+    date,
+    collectorName,
+    paid,
+    paidAt,
+    collected,
+    collectedAt,
+    transactionId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pasanaku_rounds';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PasanakuRound> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('round_number')) {
+      context.handle(
+        _roundNumberMeta,
+        roundNumber.isAcceptableOrUnknown(
+          data['round_number']!,
+          _roundNumberMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_roundNumberMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('collector_name')) {
+      context.handle(
+        _collectorNameMeta,
+        collectorName.isAcceptableOrUnknown(
+          data['collector_name']!,
+          _collectorNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('paid')) {
+      context.handle(
+        _paidMeta,
+        paid.isAcceptableOrUnknown(data['paid']!, _paidMeta),
+      );
+    }
+    if (data.containsKey('paid_at')) {
+      context.handle(
+        _paidAtMeta,
+        paidAt.isAcceptableOrUnknown(data['paid_at']!, _paidAtMeta),
+      );
+    }
+    if (data.containsKey('collected')) {
+      context.handle(
+        _collectedMeta,
+        collected.isAcceptableOrUnknown(data['collected']!, _collectedMeta),
+      );
+    }
+    if (data.containsKey('collected_at')) {
+      context.handle(
+        _collectedAtMeta,
+        collectedAt.isAcceptableOrUnknown(
+          data['collected_at']!,
+          _collectedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PasanakuRound map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PasanakuRound(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_id'],
+      )!,
+      roundNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}round_number'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      collectorName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}collector_name'],
+      ),
+      paid: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}paid'],
+      )!,
+      paidAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}paid_at'],
+      ),
+      collected: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}collected'],
+      )!,
+      collectedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}collected_at'],
+      ),
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      ),
+    );
+  }
+
+  @override
+  $PasanakuRoundsTable createAlias(String alias) {
+    return $PasanakuRoundsTable(attachedDatabase, alias);
+  }
+}
+
+class PasanakuRound extends DataClass implements Insertable<PasanakuRound> {
+  final int id;
+  final int groupId;
+  final int roundNumber;
+  final DateTime date;
+
+  /// Quién cobra esta ronda; nulo = yo.
+  final String? collectorName;
+  final bool paid;
+  final DateTime? paidAt;
+  final bool collected;
+  final DateTime? collectedAt;
+
+  /// Movimiento creado al confirmar el pago o el cobro (opcional).
+  final int? transactionId;
+  const PasanakuRound({
+    required this.id,
+    required this.groupId,
+    required this.roundNumber,
+    required this.date,
+    this.collectorName,
+    required this.paid,
+    this.paidAt,
+    required this.collected,
+    this.collectedAt,
+    this.transactionId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['group_id'] = Variable<int>(groupId);
+    map['round_number'] = Variable<int>(roundNumber);
+    map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || collectorName != null) {
+      map['collector_name'] = Variable<String>(collectorName);
+    }
+    map['paid'] = Variable<bool>(paid);
+    if (!nullToAbsent || paidAt != null) {
+      map['paid_at'] = Variable<DateTime>(paidAt);
+    }
+    map['collected'] = Variable<bool>(collected);
+    if (!nullToAbsent || collectedAt != null) {
+      map['collected_at'] = Variable<DateTime>(collectedAt);
+    }
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<int>(transactionId);
+    }
+    return map;
+  }
+
+  PasanakuRoundsCompanion toCompanion(bool nullToAbsent) {
+    return PasanakuRoundsCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      roundNumber: Value(roundNumber),
+      date: Value(date),
+      collectorName: collectorName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(collectorName),
+      paid: Value(paid),
+      paidAt: paidAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidAt),
+      collected: Value(collected),
+      collectedAt: collectedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(collectedAt),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
+    );
+  }
+
+  factory PasanakuRound.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PasanakuRound(
+      id: serializer.fromJson<int>(json['id']),
+      groupId: serializer.fromJson<int>(json['groupId']),
+      roundNumber: serializer.fromJson<int>(json['roundNumber']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      collectorName: serializer.fromJson<String?>(json['collectorName']),
+      paid: serializer.fromJson<bool>(json['paid']),
+      paidAt: serializer.fromJson<DateTime?>(json['paidAt']),
+      collected: serializer.fromJson<bool>(json['collected']),
+      collectedAt: serializer.fromJson<DateTime?>(json['collectedAt']),
+      transactionId: serializer.fromJson<int?>(json['transactionId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'groupId': serializer.toJson<int>(groupId),
+      'roundNumber': serializer.toJson<int>(roundNumber),
+      'date': serializer.toJson<DateTime>(date),
+      'collectorName': serializer.toJson<String?>(collectorName),
+      'paid': serializer.toJson<bool>(paid),
+      'paidAt': serializer.toJson<DateTime?>(paidAt),
+      'collected': serializer.toJson<bool>(collected),
+      'collectedAt': serializer.toJson<DateTime?>(collectedAt),
+      'transactionId': serializer.toJson<int?>(transactionId),
+    };
+  }
+
+  PasanakuRound copyWith({
+    int? id,
+    int? groupId,
+    int? roundNumber,
+    DateTime? date,
+    Value<String?> collectorName = const Value.absent(),
+    bool? paid,
+    Value<DateTime?> paidAt = const Value.absent(),
+    bool? collected,
+    Value<DateTime?> collectedAt = const Value.absent(),
+    Value<int?> transactionId = const Value.absent(),
+  }) => PasanakuRound(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    roundNumber: roundNumber ?? this.roundNumber,
+    date: date ?? this.date,
+    collectorName: collectorName.present
+        ? collectorName.value
+        : this.collectorName,
+    paid: paid ?? this.paid,
+    paidAt: paidAt.present ? paidAt.value : this.paidAt,
+    collected: collected ?? this.collected,
+    collectedAt: collectedAt.present ? collectedAt.value : this.collectedAt,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
+  );
+  PasanakuRound copyWithCompanion(PasanakuRoundsCompanion data) {
+    return PasanakuRound(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      roundNumber: data.roundNumber.present
+          ? data.roundNumber.value
+          : this.roundNumber,
+      date: data.date.present ? data.date.value : this.date,
+      collectorName: data.collectorName.present
+          ? data.collectorName.value
+          : this.collectorName,
+      paid: data.paid.present ? data.paid.value : this.paid,
+      paidAt: data.paidAt.present ? data.paidAt.value : this.paidAt,
+      collected: data.collected.present ? data.collected.value : this.collected,
+      collectedAt: data.collectedAt.present
+          ? data.collectedAt.value
+          : this.collectedAt,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PasanakuRound(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('roundNumber: $roundNumber, ')
+          ..write('date: $date, ')
+          ..write('collectorName: $collectorName, ')
+          ..write('paid: $paid, ')
+          ..write('paidAt: $paidAt, ')
+          ..write('collected: $collected, ')
+          ..write('collectedAt: $collectedAt, ')
+          ..write('transactionId: $transactionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    groupId,
+    roundNumber,
+    date,
+    collectorName,
+    paid,
+    paidAt,
+    collected,
+    collectedAt,
+    transactionId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PasanakuRound &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.roundNumber == this.roundNumber &&
+          other.date == this.date &&
+          other.collectorName == this.collectorName &&
+          other.paid == this.paid &&
+          other.paidAt == this.paidAt &&
+          other.collected == this.collected &&
+          other.collectedAt == this.collectedAt &&
+          other.transactionId == this.transactionId);
+}
+
+class PasanakuRoundsCompanion extends UpdateCompanion<PasanakuRound> {
+  final Value<int> id;
+  final Value<int> groupId;
+  final Value<int> roundNumber;
+  final Value<DateTime> date;
+  final Value<String?> collectorName;
+  final Value<bool> paid;
+  final Value<DateTime?> paidAt;
+  final Value<bool> collected;
+  final Value<DateTime?> collectedAt;
+  final Value<int?> transactionId;
+  const PasanakuRoundsCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.roundNumber = const Value.absent(),
+    this.date = const Value.absent(),
+    this.collectorName = const Value.absent(),
+    this.paid = const Value.absent(),
+    this.paidAt = const Value.absent(),
+    this.collected = const Value.absent(),
+    this.collectedAt = const Value.absent(),
+    this.transactionId = const Value.absent(),
+  });
+  PasanakuRoundsCompanion.insert({
+    this.id = const Value.absent(),
+    required int groupId,
+    required int roundNumber,
+    required DateTime date,
+    this.collectorName = const Value.absent(),
+    this.paid = const Value.absent(),
+    this.paidAt = const Value.absent(),
+    this.collected = const Value.absent(),
+    this.collectedAt = const Value.absent(),
+    this.transactionId = const Value.absent(),
+  }) : groupId = Value(groupId),
+       roundNumber = Value(roundNumber),
+       date = Value(date);
+  static Insertable<PasanakuRound> custom({
+    Expression<int>? id,
+    Expression<int>? groupId,
+    Expression<int>? roundNumber,
+    Expression<DateTime>? date,
+    Expression<String>? collectorName,
+    Expression<bool>? paid,
+    Expression<DateTime>? paidAt,
+    Expression<bool>? collected,
+    Expression<DateTime>? collectedAt,
+    Expression<int>? transactionId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (roundNumber != null) 'round_number': roundNumber,
+      if (date != null) 'date': date,
+      if (collectorName != null) 'collector_name': collectorName,
+      if (paid != null) 'paid': paid,
+      if (paidAt != null) 'paid_at': paidAt,
+      if (collected != null) 'collected': collected,
+      if (collectedAt != null) 'collected_at': collectedAt,
+      if (transactionId != null) 'transaction_id': transactionId,
+    });
+  }
+
+  PasanakuRoundsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? groupId,
+    Value<int>? roundNumber,
+    Value<DateTime>? date,
+    Value<String?>? collectorName,
+    Value<bool>? paid,
+    Value<DateTime?>? paidAt,
+    Value<bool>? collected,
+    Value<DateTime?>? collectedAt,
+    Value<int?>? transactionId,
+  }) {
+    return PasanakuRoundsCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      roundNumber: roundNumber ?? this.roundNumber,
+      date: date ?? this.date,
+      collectorName: collectorName ?? this.collectorName,
+      paid: paid ?? this.paid,
+      paidAt: paidAt ?? this.paidAt,
+      collected: collected ?? this.collected,
+      collectedAt: collectedAt ?? this.collectedAt,
+      transactionId: transactionId ?? this.transactionId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
+    }
+    if (roundNumber.present) {
+      map['round_number'] = Variable<int>(roundNumber.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (collectorName.present) {
+      map['collector_name'] = Variable<String>(collectorName.value);
+    }
+    if (paid.present) {
+      map['paid'] = Variable<bool>(paid.value);
+    }
+    if (paidAt.present) {
+      map['paid_at'] = Variable<DateTime>(paidAt.value);
+    }
+    if (collected.present) {
+      map['collected'] = Variable<bool>(collected.value);
+    }
+    if (collectedAt.present) {
+      map['collected_at'] = Variable<DateTime>(collectedAt.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PasanakuRoundsCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('roundNumber: $roundNumber, ')
+          ..write('date: $date, ')
+          ..write('collectorName: $collectorName, ')
+          ..write('paid: $paid, ')
+          ..write('paidAt: $paidAt, ')
+          ..write('collected: $collected, ')
+          ..write('collectedAt: $collectedAt, ')
+          ..write('transactionId: $transactionId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -10324,6 +11683,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $GoalContributionsTable goalContributions =
       $GoalContributionsTable(this);
   late final $AttachmentsTable attachments = $AttachmentsTable(this);
+  late final $PasanakuGroupsTable pasanakuGroups = $PasanakuGroupsTable(this);
+  late final $PasanakuRoundsTable pasanakuRounds = $PasanakuRoundsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -10349,6 +11710,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     fxDisposals,
     goalContributions,
     attachments,
+    pasanakuGroups,
+    pasanakuRounds,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -10449,6 +11812,27 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('attachments', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pasanaku_groups', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'pasanaku_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pasanaku_rounds', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pasanaku_rounds', kind: UpdateKind.update)],
     ),
   ]);
 }
@@ -10602,6 +11986,27 @@ final class $$AccountsTableReferences
     ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_fxLotsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PasanakuGroupsTable, List<PasanakuGroup>>
+  _pasanakuGroupsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pasanakuGroups,
+    aliasName: $_aliasNameGenerator(
+      db.accounts.id,
+      db.pasanakuGroups.accountId,
+    ),
+  );
+
+  $$PasanakuGroupsTableProcessedTableManager get pasanakuGroupsRefs {
+    final manager = $$PasanakuGroupsTableTableManager(
+      $_db,
+      $_db.pasanakuGroups,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pasanakuGroupsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -10828,6 +12233,31 @@ class $$AccountsTableFilterComposer
           }) => $$FxLotsTableFilterComposer(
             $db: $db,
             $table: $db.fxLots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pasanakuGroupsRefs(
+    Expression<bool> Function($$PasanakuGroupsTableFilterComposer f) f,
+  ) {
+    final $$PasanakuGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pasanakuGroups,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.pasanakuGroups,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11130,6 +12560,31 @@ class $$AccountsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> pasanakuGroupsRefs<T extends Object>(
+    Expression<T> Function($$PasanakuGroupsTableAnnotationComposer a) f,
+  ) {
+    final $$PasanakuGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pasanakuGroups,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pasanakuGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AccountsTableTableManager
@@ -11152,6 +12607,7 @@ class $$AccountsTableTableManager
             bool pendingEntriesRefs,
             bool merchantRulesRefs,
             bool fxLotsRefs,
+            bool pasanakuGroupsRefs,
           })
         > {
   $$AccountsTableTableManager(_$AppDatabase db, $AccountsTable table)
@@ -11245,6 +12701,7 @@ class $$AccountsTableTableManager
                 pendingEntriesRefs = false,
                 merchantRulesRefs = false,
                 fxLotsRefs = false,
+                pasanakuGroupsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -11255,6 +12712,7 @@ class $$AccountsTableTableManager
                     if (pendingEntriesRefs) db.pendingEntries,
                     if (merchantRulesRefs) db.merchantRules,
                     if (fxLotsRefs) db.fxLots,
+                    if (pasanakuGroupsRefs) db.pasanakuGroups,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -11385,6 +12843,27 @@ class $$AccountsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (pasanakuGroupsRefs)
+                        await $_getPrefetchedData<
+                          Account,
+                          $AccountsTable,
+                          PasanakuGroup
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._pasanakuGroupsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pasanakuGroupsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.accountId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11412,6 +12891,7 @@ typedef $$AccountsTableProcessedTableManager =
         bool pendingEntriesRefs,
         bool merchantRulesRefs,
         bool fxLotsRefs,
+        bool pasanakuGroupsRefs,
       })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder =
@@ -12117,6 +13597,7 @@ typedef $$LoansTableCreateCompanionBuilder =
       Value<DateTime?> dueDate,
       Value<String> status,
       Value<String?> note,
+      Value<int?> sourceTransactionId,
     });
 typedef $$LoansTableUpdateCompanionBuilder =
     LoansCompanion Function({
@@ -12130,6 +13611,7 @@ typedef $$LoansTableUpdateCompanionBuilder =
       Value<DateTime?> dueDate,
       Value<String> status,
       Value<String?> note,
+      Value<int?> sourceTransactionId,
     });
 
 final class $$LoansTableReferences
@@ -12228,6 +13710,11 @@ class $$LoansTableFilterComposer extends Composer<_$AppDatabase, $LoansTable> {
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sourceTransactionId => $composableBuilder(
+    column: $table.sourceTransactionId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12340,6 +13827,11 @@ class $$LoansTableOrderingComposer
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get sourceTransactionId => $composableBuilder(
+    column: $table.sourceTransactionId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LoansTableAnnotationComposer
@@ -12382,6 +13874,11 @@ class $$LoansTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<int> get sourceTransactionId => $composableBuilder(
+    column: $table.sourceTransactionId,
+    builder: (column) => column,
+  );
 
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
@@ -12472,6 +13969,7 @@ class $$LoansTableTableManager
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<int?> sourceTransactionId = const Value.absent(),
               }) => LoansCompanion(
                 id: id,
                 person: person,
@@ -12483,6 +13981,7 @@ class $$LoansTableTableManager
                 dueDate: dueDate,
                 status: status,
                 note: note,
+                sourceTransactionId: sourceTransactionId,
               ),
           createCompanionCallback:
               ({
@@ -12496,6 +13995,7 @@ class $$LoansTableTableManager
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<int?> sourceTransactionId = const Value.absent(),
               }) => LoansCompanion.insert(
                 id: id,
                 person: person,
@@ -12507,6 +14007,7 @@ class $$LoansTableTableManager
                 dueDate: dueDate,
                 status: status,
                 note: note,
+                sourceTransactionId: sourceTransactionId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -13317,6 +14818,27 @@ final class $$TransactionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$PasanakuRoundsTable, List<PasanakuRound>>
+  _pasanakuRoundsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pasanakuRounds,
+    aliasName: $_aliasNameGenerator(
+      db.transactions.id,
+      db.pasanakuRounds.transactionId,
+    ),
+  );
+
+  $$PasanakuRoundsTableProcessedTableManager get pasanakuRoundsRefs {
+    final manager = $$PasanakuRoundsTableTableManager(
+      $_db,
+      $_db.pasanakuRounds,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pasanakuRoundsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -13506,6 +15028,31 @@ class $$TransactionsTableFilterComposer
           }) => $$AttachmentsTableFilterComposer(
             $db: $db,
             $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pasanakuRoundsRefs(
+    Expression<bool> Function($$PasanakuRoundsTableFilterComposer f) f,
+  ) {
+    final $$PasanakuRoundsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pasanakuRounds,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuRoundsTableFilterComposer(
+            $db: $db,
+            $table: $db.pasanakuRounds,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13843,6 +15390,31 @@ class $$TransactionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> pasanakuRoundsRefs<T extends Object>(
+    Expression<T> Function($$PasanakuRoundsTableAnnotationComposer a) f,
+  ) {
+    final $$PasanakuRoundsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pasanakuRounds,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuRoundsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pasanakuRounds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager
@@ -13865,6 +15437,7 @@ class $$TransactionsTableTableManager
             bool investmentId,
             bool goalContributionsRefs,
             bool attachmentsRefs,
+            bool pasanakuRoundsRefs,
           })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -13954,12 +15527,14 @@ class $$TransactionsTableTableManager
                 investmentId = false,
                 goalContributionsRefs = false,
                 attachmentsRefs = false,
+                pasanakuRoundsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (goalContributionsRefs) db.goalContributions,
                     if (attachmentsRefs) db.attachments,
+                    if (pasanakuRoundsRefs) db.pasanakuRounds,
                   ],
                   addJoins:
                       <
@@ -14084,6 +15659,27 @@ class $$TransactionsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (pasanakuRoundsRefs)
+                        await $_getPrefetchedData<
+                          Transaction,
+                          $TransactionsTable,
+                          PasanakuRound
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._pasanakuRoundsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pasanakuRoundsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.transactionId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -14111,6 +15707,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool investmentId,
         bool goalContributionsRefs,
         bool attachmentsRefs,
+        bool pasanakuRoundsRefs,
       })
     >;
 typedef $$LoanPaymentsTableCreateCompanionBuilder =
@@ -19989,6 +21586,1054 @@ typedef $$AttachmentsTableProcessedTableManager =
       Attachment,
       PrefetchHooks Function({bool transactionId})
     >;
+typedef $$PasanakuGroupsTableCreateCompanionBuilder =
+    PasanakuGroupsCompanion Function({
+      Value<int> id,
+      required String name,
+      required String currency,
+      required int quotaCents,
+      required String frequency,
+      required DateTime startDate,
+      required int participants,
+      required int myTurn,
+      Value<int?> accountId,
+      Value<bool> archived,
+      required DateTime createdAt,
+    });
+typedef $$PasanakuGroupsTableUpdateCompanionBuilder =
+    PasanakuGroupsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String> currency,
+      Value<int> quotaCents,
+      Value<String> frequency,
+      Value<DateTime> startDate,
+      Value<int> participants,
+      Value<int> myTurn,
+      Value<int?> accountId,
+      Value<bool> archived,
+      Value<DateTime> createdAt,
+    });
+
+final class $$PasanakuGroupsTableReferences
+    extends BaseReferences<_$AppDatabase, $PasanakuGroupsTable, PasanakuGroup> {
+  $$PasanakuGroupsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountsTable _accountIdTable(_$AppDatabase db) =>
+      db.accounts.createAlias(
+        $_aliasNameGenerator(db.pasanakuGroups.accountId, db.accounts.id),
+      );
+
+  $$AccountsTableProcessedTableManager? get accountId {
+    final $_column = $_itemColumn<int>('account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$PasanakuRoundsTable, List<PasanakuRound>>
+  _pasanakuRoundsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pasanakuRounds,
+    aliasName: $_aliasNameGenerator(
+      db.pasanakuGroups.id,
+      db.pasanakuRounds.groupId,
+    ),
+  );
+
+  $$PasanakuRoundsTableProcessedTableManager get pasanakuRoundsRefs {
+    final manager = $$PasanakuRoundsTableTableManager(
+      $_db,
+      $_db.pasanakuRounds,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pasanakuRoundsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PasanakuGroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $PasanakuGroupsTable> {
+  $$PasanakuGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quotaCents => $composableBuilder(
+    column: $table.quotaCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get participants => $composableBuilder(
+    column: $table.participants,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get myTurn => $composableBuilder(
+    column: $table.myTurn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountsTableFilterComposer get accountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> pasanakuRoundsRefs(
+    Expression<bool> Function($$PasanakuRoundsTableFilterComposer f) f,
+  ) {
+    final $$PasanakuRoundsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pasanakuRounds,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuRoundsTableFilterComposer(
+            $db: $db,
+            $table: $db.pasanakuRounds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PasanakuGroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PasanakuGroupsTable> {
+  $$PasanakuGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quotaCents => $composableBuilder(
+    column: $table.quotaCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get participants => $composableBuilder(
+    column: $table.participants,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get myTurn => $composableBuilder(
+    column: $table.myTurn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountsTableOrderingComposer get accountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PasanakuGroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PasanakuGroupsTable> {
+  $$PasanakuGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<int> get quotaCents => $composableBuilder(
+    column: $table.quotaCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<int> get participants => $composableBuilder(
+    column: $table.participants,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get myTurn =>
+      $composableBuilder(column: $table.myTurn, builder: (column) => column);
+
+  GeneratedColumn<bool> get archived =>
+      $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$AccountsTableAnnotationComposer get accountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> pasanakuRoundsRefs<T extends Object>(
+    Expression<T> Function($$PasanakuRoundsTableAnnotationComposer a) f,
+  ) {
+    final $$PasanakuRoundsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pasanakuRounds,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuRoundsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pasanakuRounds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PasanakuGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PasanakuGroupsTable,
+          PasanakuGroup,
+          $$PasanakuGroupsTableFilterComposer,
+          $$PasanakuGroupsTableOrderingComposer,
+          $$PasanakuGroupsTableAnnotationComposer,
+          $$PasanakuGroupsTableCreateCompanionBuilder,
+          $$PasanakuGroupsTableUpdateCompanionBuilder,
+          (PasanakuGroup, $$PasanakuGroupsTableReferences),
+          PasanakuGroup,
+          PrefetchHooks Function({bool accountId, bool pasanakuRoundsRefs})
+        > {
+  $$PasanakuGroupsTableTableManager(
+    _$AppDatabase db,
+    $PasanakuGroupsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PasanakuGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PasanakuGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PasanakuGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<int> quotaCents = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<DateTime> startDate = const Value.absent(),
+                Value<int> participants = const Value.absent(),
+                Value<int> myTurn = const Value.absent(),
+                Value<int?> accountId = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => PasanakuGroupsCompanion(
+                id: id,
+                name: name,
+                currency: currency,
+                quotaCents: quotaCents,
+                frequency: frequency,
+                startDate: startDate,
+                participants: participants,
+                myTurn: myTurn,
+                accountId: accountId,
+                archived: archived,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required String currency,
+                required int quotaCents,
+                required String frequency,
+                required DateTime startDate,
+                required int participants,
+                required int myTurn,
+                Value<int?> accountId = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+                required DateTime createdAt,
+              }) => PasanakuGroupsCompanion.insert(
+                id: id,
+                name: name,
+                currency: currency,
+                quotaCents: quotaCents,
+                frequency: frequency,
+                startDate: startDate,
+                participants: participants,
+                myTurn: myTurn,
+                accountId: accountId,
+                archived: archived,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PasanakuGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({accountId = false, pasanakuRoundsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (pasanakuRoundsRefs) db.pasanakuRounds,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (accountId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.accountId,
+                                    referencedTable:
+                                        $$PasanakuGroupsTableReferences
+                                            ._accountIdTable(db),
+                                    referencedColumn:
+                                        $$PasanakuGroupsTableReferences
+                                            ._accountIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (pasanakuRoundsRefs)
+                        await $_getPrefetchedData<
+                          PasanakuGroup,
+                          $PasanakuGroupsTable,
+                          PasanakuRound
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PasanakuGroupsTableReferences
+                              ._pasanakuRoundsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PasanakuGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pasanakuRoundsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.groupId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$PasanakuGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PasanakuGroupsTable,
+      PasanakuGroup,
+      $$PasanakuGroupsTableFilterComposer,
+      $$PasanakuGroupsTableOrderingComposer,
+      $$PasanakuGroupsTableAnnotationComposer,
+      $$PasanakuGroupsTableCreateCompanionBuilder,
+      $$PasanakuGroupsTableUpdateCompanionBuilder,
+      (PasanakuGroup, $$PasanakuGroupsTableReferences),
+      PasanakuGroup,
+      PrefetchHooks Function({bool accountId, bool pasanakuRoundsRefs})
+    >;
+typedef $$PasanakuRoundsTableCreateCompanionBuilder =
+    PasanakuRoundsCompanion Function({
+      Value<int> id,
+      required int groupId,
+      required int roundNumber,
+      required DateTime date,
+      Value<String?> collectorName,
+      Value<bool> paid,
+      Value<DateTime?> paidAt,
+      Value<bool> collected,
+      Value<DateTime?> collectedAt,
+      Value<int?> transactionId,
+    });
+typedef $$PasanakuRoundsTableUpdateCompanionBuilder =
+    PasanakuRoundsCompanion Function({
+      Value<int> id,
+      Value<int> groupId,
+      Value<int> roundNumber,
+      Value<DateTime> date,
+      Value<String?> collectorName,
+      Value<bool> paid,
+      Value<DateTime?> paidAt,
+      Value<bool> collected,
+      Value<DateTime?> collectedAt,
+      Value<int?> transactionId,
+    });
+
+final class $$PasanakuRoundsTableReferences
+    extends BaseReferences<_$AppDatabase, $PasanakuRoundsTable, PasanakuRound> {
+  $$PasanakuRoundsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $PasanakuGroupsTable _groupIdTable(_$AppDatabase db) =>
+      db.pasanakuGroups.createAlias(
+        $_aliasNameGenerator(db.pasanakuRounds.groupId, db.pasanakuGroups.id),
+      );
+
+  $$PasanakuGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<int>('group_id')!;
+
+    final manager = $$PasanakuGroupsTableTableManager(
+      $_db,
+      $_db.pasanakuGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias(
+        $_aliasNameGenerator(
+          db.pasanakuRounds.transactionId,
+          db.transactions.id,
+        ),
+      );
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<int>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PasanakuRoundsTableFilterComposer
+    extends Composer<_$AppDatabase, $PasanakuRoundsTable> {
+  $$PasanakuRoundsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get roundNumber => $composableBuilder(
+    column: $table.roundNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get collectorName => $composableBuilder(
+    column: $table.collectorName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get paid => $composableBuilder(
+    column: $table.paid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get paidAt => $composableBuilder(
+    column: $table.paidAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get collected => $composableBuilder(
+    column: $table.collected,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get collectedAt => $composableBuilder(
+    column: $table.collectedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PasanakuGroupsTableFilterComposer get groupId {
+    final $$PasanakuGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.pasanakuGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.pasanakuGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PasanakuRoundsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PasanakuRoundsTable> {
+  $$PasanakuRoundsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get roundNumber => $composableBuilder(
+    column: $table.roundNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get collectorName => $composableBuilder(
+    column: $table.collectorName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get paid => $composableBuilder(
+    column: $table.paid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get paidAt => $composableBuilder(
+    column: $table.paidAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get collected => $composableBuilder(
+    column: $table.collected,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get collectedAt => $composableBuilder(
+    column: $table.collectedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PasanakuGroupsTableOrderingComposer get groupId {
+    final $$PasanakuGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.pasanakuGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.pasanakuGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PasanakuRoundsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PasanakuRoundsTable> {
+  $$PasanakuRoundsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get roundNumber => $composableBuilder(
+    column: $table.roundNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get collectorName => $composableBuilder(
+    column: $table.collectorName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get paid =>
+      $composableBuilder(column: $table.paid, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get paidAt =>
+      $composableBuilder(column: $table.paidAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get collected =>
+      $composableBuilder(column: $table.collected, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get collectedAt => $composableBuilder(
+    column: $table.collectedAt,
+    builder: (column) => column,
+  );
+
+  $$PasanakuGroupsTableAnnotationComposer get groupId {
+    final $$PasanakuGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.pasanakuGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PasanakuGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pasanakuGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PasanakuRoundsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PasanakuRoundsTable,
+          PasanakuRound,
+          $$PasanakuRoundsTableFilterComposer,
+          $$PasanakuRoundsTableOrderingComposer,
+          $$PasanakuRoundsTableAnnotationComposer,
+          $$PasanakuRoundsTableCreateCompanionBuilder,
+          $$PasanakuRoundsTableUpdateCompanionBuilder,
+          (PasanakuRound, $$PasanakuRoundsTableReferences),
+          PasanakuRound,
+          PrefetchHooks Function({bool groupId, bool transactionId})
+        > {
+  $$PasanakuRoundsTableTableManager(
+    _$AppDatabase db,
+    $PasanakuRoundsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PasanakuRoundsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PasanakuRoundsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PasanakuRoundsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> groupId = const Value.absent(),
+                Value<int> roundNumber = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String?> collectorName = const Value.absent(),
+                Value<bool> paid = const Value.absent(),
+                Value<DateTime?> paidAt = const Value.absent(),
+                Value<bool> collected = const Value.absent(),
+                Value<DateTime?> collectedAt = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
+              }) => PasanakuRoundsCompanion(
+                id: id,
+                groupId: groupId,
+                roundNumber: roundNumber,
+                date: date,
+                collectorName: collectorName,
+                paid: paid,
+                paidAt: paidAt,
+                collected: collected,
+                collectedAt: collectedAt,
+                transactionId: transactionId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int groupId,
+                required int roundNumber,
+                required DateTime date,
+                Value<String?> collectorName = const Value.absent(),
+                Value<bool> paid = const Value.absent(),
+                Value<DateTime?> paidAt = const Value.absent(),
+                Value<bool> collected = const Value.absent(),
+                Value<DateTime?> collectedAt = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
+              }) => PasanakuRoundsCompanion.insert(
+                id: id,
+                groupId: groupId,
+                roundNumber: roundNumber,
+                date: date,
+                collectorName: collectorName,
+                paid: paid,
+                paidAt: paidAt,
+                collected: collected,
+                collectedAt: collectedAt,
+                transactionId: transactionId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PasanakuRoundsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false, transactionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.groupId,
+                                referencedTable: $$PasanakuRoundsTableReferences
+                                    ._groupIdTable(db),
+                                referencedColumn:
+                                    $$PasanakuRoundsTableReferences
+                                        ._groupIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (transactionId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.transactionId,
+                                referencedTable: $$PasanakuRoundsTableReferences
+                                    ._transactionIdTable(db),
+                                referencedColumn:
+                                    $$PasanakuRoundsTableReferences
+                                        ._transactionIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PasanakuRoundsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PasanakuRoundsTable,
+      PasanakuRound,
+      $$PasanakuRoundsTableFilterComposer,
+      $$PasanakuRoundsTableOrderingComposer,
+      $$PasanakuRoundsTableAnnotationComposer,
+      $$PasanakuRoundsTableCreateCompanionBuilder,
+      $$PasanakuRoundsTableUpdateCompanionBuilder,
+      (PasanakuRound, $$PasanakuRoundsTableReferences),
+      PasanakuRound,
+      PrefetchHooks Function({bool groupId, bool transactionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -20033,4 +22678,8 @@ class $AppDatabaseManager {
       $$GoalContributionsTableTableManager(_db, _db.goalContributions);
   $$AttachmentsTableTableManager get attachments =>
       $$AttachmentsTableTableManager(_db, _db.attachments);
+  $$PasanakuGroupsTableTableManager get pasanakuGroups =>
+      $$PasanakuGroupsTableTableManager(_db, _db.pasanakuGroups);
+  $$PasanakuRoundsTableTableManager get pasanakuRounds =>
+      $$PasanakuRoundsTableTableManager(_db, _db.pasanakuRounds);
 }

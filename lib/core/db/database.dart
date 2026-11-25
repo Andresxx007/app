@@ -79,6 +79,10 @@ class Loans extends Table {
   DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get status => text().withDefault(const Constant('open'))();
   TextColumn get note => text().nullable()();
+
+  /// Gasto que se dividió y dio origen a este préstamo (1.8). Sin clave foránea
+  /// a propósito: si el gasto se borra y luego se deshace, el vínculo vuelve solo.
+  IntColumn get sourceTransactionId => integer().nullable()();
 }
 
 class LoanPayments extends Table {
@@ -269,6 +273,52 @@ class Attachments extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+/// Cuaderno de pasanaku (1.8). No mueve dinero ni garantiza nada: solo anota.
+class PasanakuGroups extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  TextColumn get currency => text()();
+
+  /// Cuota por ronda y por persona, en centavos.
+  IntColumn get quotaCents => integer()();
+
+  /// weekly | biweekly | monthly
+  TextColumn get frequency => text()();
+  DateTimeColumn get startDate => dateTime()();
+  IntColumn get participants => integer()();
+
+  /// Ronda en la que me toca cobrar (1..participants).
+  IntColumn get myTurn => integer()();
+
+  /// Cuenta que se usa al confirmar pagos y cobros (opcional).
+  IntColumn get accountId => integer()
+      .nullable()
+      .references(Accounts, #id, onDelete: KeyAction.setNull)();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Una ronda del pasanaku: quién cobra, si pagué y si cobré.
+class PasanakuRounds extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get groupId =>
+      integer().references(PasanakuGroups, #id, onDelete: KeyAction.cascade)();
+  IntColumn get roundNumber => integer()();
+  DateTimeColumn get date => dateTime()();
+
+  /// Quién cobra esta ronda; nulo = yo.
+  TextColumn get collectorName => text().nullable()();
+  BoolColumn get paid => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get paidAt => dateTime().nullable()();
+  BoolColumn get collected => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get collectedAt => dateTime().nullable()();
+
+  /// Movimiento creado al confirmar el pago o el cobro (opcional).
+  IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+}
+
 /// Propuesta por confirmar (1.6). Nunca es un movimiento: solo pasa a
 /// [Transactions] cuando el usuario la acepta. No guarda el texto original de
 /// ninguna notificación; solo lo que se extrajo (monto, dirección, contraparte).
@@ -339,13 +389,15 @@ class MerchantRules extends Table {
   FxDisposals,
   GoalContributions,
   Attachments,
+  PasanakuGroups,
+  PasanakuRounds,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? openEncryptedExecutor());
 
   /// Única fuente de verdad para migraciones y validación de respaldos.
-  static const int currentSchemaVersion = 9;
+  static const int currentSchemaVersion = 10;
 
   /// «Personal»: el espacio base (id 1). No se elimina ni se renombra a vacío.
   static const int personalSpaceId = 1;
@@ -367,6 +419,7 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_pending_status ON pending_entries(status, created_at)',
           );
           await _createIndexesV9();
+          await _createIndexesV10();
           await _seed();
           await into(spaces).insert(
             SpacesCompanion.insert(name: personalSpaceName),
@@ -399,6 +452,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 9) {
             await _migrateTo9(m);
+          }
+          if (from < 10) {
+            await _migrateTo10(m);
           }
         },
         beforeOpen: (details) async {
@@ -435,6 +491,32 @@ class AppDatabase extends _$AppDatabase {
       'UPDATE recurring_rules SET space_id = $personalSpaceId',
     );
     await _createIndexesV9();
+  }
+
+  /// 1.8 Compartir: préstamos ligados a un gasto dividido y cuaderno de
+  /// pasanaku. Solo agrega; no toca datos existentes.
+  Future<void> _migrateTo10(Migrator m) async {
+    final hasLoans = (await customSelect(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='loans'",
+    ).get()).isNotEmpty;
+    if (!hasLoans) {
+      await m.createTable(loans); // ya trae la columna nueva
+    } else if (!await _hasColumn('loans', 'source_transaction_id')) {
+      await m.addColumn(loans, loans.sourceTransactionId);
+    }
+    await m.createTable(pasanakuGroups);
+    await m.createTable(pasanakuRounds);
+    await _createIndexesV10();
+  }
+
+  Future<void> _createIndexesV10() async {
+    const sql = [
+      'CREATE INDEX IF NOT EXISTS idx_loans_source_tx ON loans(source_transaction_id)',
+      'CREATE INDEX IF NOT EXISTS idx_pasanaku_rounds ON pasanaku_rounds(group_id, round_number)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
   }
 
   Future<bool> _hasColumn(String table, String column) async {
