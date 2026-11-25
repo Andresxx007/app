@@ -1,0 +1,284 @@
+import 'package:bitacora/app/locale.dart';
+import 'package:bitacora/app/theme.dart';
+import 'package:bitacora/core/db/database.dart';
+import 'package:bitacora/core/money/quick_entry_parser.dart';
+import 'package:bitacora/core/providers.dart';
+import 'package:bitacora/features/finanzas/dictado/dictation_logic.dart';
+import 'package:bitacora/features/finanzas/dictado/dictation_sheet.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUpAll(() async => initializeDateFormatting('es_BO'));
+
+  const cash = DictationAccount(id: 1, name: 'Efectivo', type: 'cash', currency: 'BOB');
+  const bank = DictationAccount(id: 2, name: 'BNB ahorro', type: 'bank', currency: 'BOB');
+  const usd = DictationAccount(id: 3, name: 'Dólares', type: 'cash', currency: 'USD');
+  const all = [cash, bank, usd];
+
+  group('idioma del dictado', () {
+    test('es_BO, luego es_MX, luego es_ES', () {
+      expect(pickMoneyLocale(['en_US', 'es_ES', 'es_MX']), 'es_MX');
+      expect(pickMoneyLocale(['es_ES', 'es-BO']), 'es-BO');
+      expect(pickMoneyLocale(['es_ES', 'en_US']), 'es_ES');
+    });
+
+    test('sin ninguno de los tres: nulo (se avisa que no está disponible)', () {
+      expect(pickMoneyLocale(['es_AR', 'en_US']), isNull);
+      expect(pickMoneyLocale(const []), isNull);
+    });
+  });
+
+  group('cuenta', () {
+    test('«con efectivo» y «con QR»', () {
+      expect(
+        resolveDictationAccount(accounts: all, currency: 'BOB', hint: 'efectivo'),
+        1,
+      );
+      expect(
+        resolveDictationAccount(accounts: all, currency: 'BOB', hint: 'qr', lastUsedId: 1),
+        2,
+      );
+    });
+
+    test('sin pista: la última usada; sin historial: la primera en esa moneda', () {
+      expect(resolveDictationAccount(accounts: all, currency: 'BOB', lastUsedId: 2), 2);
+      expect(resolveDictationAccount(accounts: all, currency: 'USD'), 3);
+      expect(resolveDictationAccount(accounts: const [], currency: 'BOB'), isNull);
+    });
+  });
+
+  test('ayer y anteayer mueven la fecha', () {
+    final now = DateTime(2026, 11, 25, 10);
+    expect(dictationDate(now, 1), DateTime(2026, 11, 24, 10));
+    expect(dictationDate(now, 2), DateTime(2026, 11, 23, 10));
+  });
+
+  test('categoría por nombre', () {
+    const cats = [(10, 'Alquiler'), (11, 'Comida'), (12, 'Transporte')];
+    expect(matchDictationCategory('alquiler', cats), 10);
+    expect(matchDictationCategory('comida rapida', cats), 11);
+    expect(matchDictationCategory('cine', cats), isNull);
+  });
+
+  group('compra de dólares', () {
+    test('«compré 100 dólares a 11,80» abre la transferencia llenada', () {
+      final e = QuickEntryParser.parse('compré 100 dólares a 11,80');
+      final p = dollarPurchasePrefill(entry: e, accounts: all, savedRateE4: 0, lastUsedId: 2);
+      expect(p, isNotNull);
+      expect(p!.fromId, 2);
+      expect(p.toId, 3);
+      expect(p.amountTo, 10000);
+      expect(p.amountFrom, 118000);
+      expect(p.rateE4, 118000);
+    });
+
+    test('sin tipo dicho usa el guardado, y no lo marca como dicho', () {
+      final e = QuickEntryParser.parse('compré 100 dólares');
+      final p = dollarPurchasePrefill(entry: e, accounts: all, savedRateE4: 69600);
+      expect(p!.amountFrom, 69600);
+      expect(p.rateE4, isNull);
+    });
+
+    test('sin cuenta en dólares: no hay transferencia', () {
+      final e = QuickEntryParser.parse('compré 100 dólares a 11,80');
+      expect(
+        dollarPurchasePrefill(entry: e, accounts: const [cash, bank], savedRateE4: 0),
+        isNull,
+      );
+    });
+  });
+
+  group('guardar desde la tarjeta', () {
+    test('misma moneda: el monto tal cual', () {
+      final r = prepareDictationSave(
+        amountText: '1.500,50',
+        currency: 'BOB',
+        accountCurrency: 'BOB',
+        rateText: '',
+        concept: 'Alquiler',
+        savedRateE4: 0,
+        savedFxKind: 'official',
+      );
+      expect(r.save!.amount, 150050);
+      expect(r.save!.note, 'Alquiler');
+      expect(r.save!.fxRateE4, isNull);
+    });
+
+    test('USD en cuenta de bolivianos: convierte y lo anota', () {
+      final r = prepareDictationSave(
+        amountText: '20',
+        currency: 'USD',
+        accountCurrency: 'BOB',
+        rateText: '11,80',
+        concept: 'Cena',
+        savedRateE4: 69600,
+        savedFxKind: 'official',
+      );
+      expect(r.save!.amount, 23600);
+      expect(r.save!.note, 'Cena · 20,00 USD a 11,80');
+      expect(r.save!.fxRateE4, 118000);
+      expect(r.save!.fxKind, 'manual');
+    });
+
+    test('sin monto o sin tipo de cambio: no guarda', () {
+      expect(
+        prepareDictationSave(
+          amountText: '',
+          currency: 'BOB',
+          accountCurrency: 'BOB',
+          rateText: '',
+          concept: '',
+          savedRateE4: 0,
+          savedFxKind: 'official',
+        ).error,
+        'Escribe el monto.',
+      );
+      expect(
+        prepareDictationSave(
+          amountText: '20',
+          currency: 'USD',
+          accountCurrency: 'BOB',
+          rateText: '',
+          concept: '',
+          savedRateE4: 0,
+          savedFxKind: 'official',
+        ).save,
+        isNull,
+      );
+    });
+  });
+
+  test('préstamos abren el formulario llenado', () {
+    final p = LoanPrefill.fromEntry(QuickEntryParser.parse('presté 300 a María'))!;
+    expect(p.direction, 'lent');
+    expect(p.person, 'Maria');
+    expect(p.amountCents, 30000);
+    expect(LoanPrefill.fromEntry(QuickEntryParser.parse('gasté 20 en pan')), isNull);
+  });
+
+  group('tarjeta de confirmación', () {
+    late AppDatabase db;
+    late int cashId;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      db = AppDatabase(NativeDatabase.memory());
+      cashId = await db.into(db.accounts).insert(
+            AccountsCompanion.insert(
+              name: 'Efectivo',
+              currency: 'BOB',
+              type: 'cash',
+              initialBalance: const Value(500000),
+            ),
+          );
+    });
+
+    tearDown(() => db.close());
+
+    // Cada paso de drift necesita tiempo real y luego un pump para entregarse.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> openCard(WidgetTester tester, String phrase) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDictationCard(
+                    context,
+                    entry: QuickEntryParser.parse(phrase),
+                    transcript: phrase,
+                  ),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: buildTheme(Brightness.light),
+            locale: appLocale,
+            supportedLocales: appSupportedLocales,
+            localizationsDelegates: appLocalizationsDelegates,
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await settle(tester);
+      await settle(tester);
+    }
+
+    Future<int> txCount() async => (await db.select(db.transactions).get()).length;
+
+    Future<void> tapVisible(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pump();
+      await tester.tap(find.text(label));
+      await settle(tester);
+    }
+
+    testWidgets('«3 almuerzos de 25»: monto vacío, pide corregir y no guarda solo',
+        (tester) async {
+      await openCard(tester, '3 almuerzos de 25');
+      expect(find.text(dictationAmbiguous), findsOneWidget);
+      final amount = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const ValueKey('dictation-amount')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(amount.controller!.text, isEmpty);
+
+      await tapVisible(tester, 'Guardar');
+      expect(find.text('Escribe el monto.'), findsOneWidget);
+      expect(await tester.runAsync(txCount), 0);
+
+      await tester.enterText(find.byKey(const ValueKey('dictation-amount')), '75');
+      await tapVisible(tester, 'Guardar');
+      final rows = await tester.runAsync(() => db.select(db.transactions).get());
+      expect(rows, hasLength(1));
+      expect(rows!.single.amount, 7500);
+      expect(rows.single.accountId, cashId);
+      expect(rows.single.kind, 'expense');
+    });
+
+    testWidgets('«Descartar» no guarda nada', (tester) async {
+      await openCard(tester, 'gasté 20 en el mercado con efectivo');
+      expect(find.text('Revisa antes de guardar'), findsOneWidget);
+      await tapVisible(tester, 'Descartar');
+      expect(find.text('Revisa antes de guardar'), findsNothing);
+      expect(await tester.runAsync(txCount), 0);
+    });
+
+    testWidgets('frase completa: guarda con concepto y fecha de ayer', (tester) async {
+      await openCard(tester, 'gasté 20 en el mercado ayer');
+      await tapVisible(tester, 'Guardar');
+      final rows = await tester.runAsync(() => db.select(db.transactions).get());
+      expect(rows, hasLength(1));
+      expect(rows!.single.amount, 2000);
+      expect(rows.single.note, 'Mercado');
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+      expect(rows.single.date.toLocal().day, yesterday.day);
+    });
+  });
+}

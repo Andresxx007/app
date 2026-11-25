@@ -11,6 +11,8 @@ class VoiceService {
   bool _wantListening = false;
   bool _ready = false;
   String? _localeId;
+  String? _sessionLocale;
+  bool _once = false;
   String? lastError;
   double soundLevel = 0;
   String status = 'idle';
@@ -42,6 +44,9 @@ class VoiceService {
       },
       onStatus: (s) {
         status = s;
+        if (_once && (s == 'done' || s == 'notListening') && !_stt.isListening) {
+          _wantListening = false;
+        }
         _onStatus?.call(s);
         if (_wantListening &&
             (s == 'done' || s == 'notListening') &&
@@ -81,16 +86,28 @@ class VoiceService {
     return locales.isEmpty ? null : locales.first.localeId;
   }
 
+  /// Ids de los idiomas de reconocimiento instalados en el teléfono.
+  Future<List<String>> localeIds() async {
+    if (!_ready) return const [];
+    final locales = await _stt.locales();
+    return [for (final l in locales) l.localeId];
+  }
+
   /// [seed] = texto ya escrito que se conserva al dictar encima.
+  /// [once]: una sola frase; se detiene sola al callar (dictado de dinero).
   Future<void> start({
     String seed = '',
     required void Function(String text) onText,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
+    String? localeId,
+    bool once = false,
   }) async {
     final ok = await ensureReady();
     if (!ok) return;
 
+    _sessionLocale = localeId ?? _localeId;
+    _once = once;
     _onText = onText;
     _onLevel = onLevel;
     _onStatus = onStatus;
@@ -123,12 +140,12 @@ class VoiceService {
           _onLevel?.call(norm);
         },
         listenOptions: SpeechListenOptions(
-          localeId: _localeId,
-          listenFor: const Duration(minutes: 30),
-          pauseFor: const Duration(seconds: 8),
+          localeId: _sessionLocale,
+          listenFor: _once ? const Duration(seconds: 30) : const Duration(minutes: 30),
+          pauseFor: Duration(seconds: _once ? 3 : 8),
           partialResults: true,
-          cancelOnError: false,
-          listenMode: ListenMode.dictation,
+          cancelOnError: _once,
+          listenMode: _once ? ListenMode.confirmation : ListenMode.dictation,
         ),
       );
     } catch (e) {

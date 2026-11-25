@@ -8,11 +8,15 @@ import '../../core/money/money.dart';
 import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
+import 'dictado/dictation_logic.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
 
 class PrestamoFormScreen extends ConsumerStatefulWidget {
-  const PrestamoFormScreen({super.key});
+  const PrestamoFormScreen({super.key, this.prefill});
+
+  /// Lo dictado por voz; el préstamo se guarda solo al tocar «Guardar».
+  final LoanPrefill? prefill;
 
   @override
   ConsumerState<PrestamoFormScreen> createState() => _PrestamoFormScreenState();
@@ -30,6 +34,18 @@ class _PrestamoFormScreenState extends ConsumerState<PrestamoFormScreen> {
   DateTime _start = DateTime.now();
   DateTime? _due;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.prefill;
+    if (p != null) {
+      _direction = p.direction;
+      _currency = p.currency;
+      _person.text = p.person ?? '';
+      if (p.amountCents != null) _amount.text = centsToField(p.amountCents!);
+    }
+  }
 
   @override
   void dispose() {

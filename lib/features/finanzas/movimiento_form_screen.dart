@@ -8,10 +8,13 @@ import '../../core/db/database.dart';
 import '../../core/icons/category_icons.dart';
 import '../../core/money/bank_templates.dart';
 import '../../core/money/money.dart';
+import '../../core/money/quick_entry_parser.dart';
 import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
+import 'dictado/dictation_logic.dart';
+import 'dictado/dictation_sheet.dart';
 import 'providers.dart';
 
 class MovimientoFormScreen extends ConsumerStatefulWidget {
@@ -123,6 +126,85 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
         _syncedAccount = true;
       });
     });
+  }
+
+  /// Llena el formulario con lo dictado. Se guarda solo con «Guardar».
+  Future<void> _dictate() async {
+    final text = await listenMoneyPhrase(context);
+    if (text == null || text.isEmpty || !mounted) return;
+    final entry = QuickEntryParser.parse(text);
+    final loan = LoanPrefill.fromEntry(entry);
+    if (loan != null) {
+      context.pushReplacement('/prestamos/nuevo', extra: loan);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final accounts = ref.read(accountsProvider).value ?? const <AccountBalance>[];
+    final last = await ref.read(financeRepositoryProvider).lastUsedAccountId();
+    if (!mounted) return;
+    final accountId = resolveDictationAccount(
+      accounts: dictationAccounts(accounts),
+      currency: entry.currency,
+      hint: entry.accountHint,
+      lastUsedId: last,
+    );
+    String? accountCurrency;
+    for (final b in accounts) {
+      if (b.account.id == accountId) accountCurrency = b.account.currency;
+    }
+
+    String? amountText;
+    String? message;
+    var note = dictationConcept(entry.what);
+    final cents = entry.amountCents;
+    if (entry.ambiguousAmount) {
+      message = dictationAmbiguous;
+    } else if (cents == null) {
+      message = dictationNoAmount;
+    } else if (accountCurrency == null || accountCurrency == entry.currency) {
+      amountText = centsToField(cents);
+    } else {
+      final rates = await ref.read(fxServiceProvider).watchRates().first;
+      if (!mounted) return;
+      final rate = entry.rateE4 ??
+          rates.activeE4(ref.read(financePrefsProvider).fxKind);
+      if (rate > 0) {
+        amountText = centsToField(
+          Money.convert(cents, entry.currency, accountCurrency, rate),
+        );
+        final detail = dictationFxDetail(cents, entry.currency, rate);
+        note = note.isEmpty ? detail : '$note · $detail';
+      } else {
+        message = 'Dijiste ${Money.format(cents, entry.currency)}, pero no hay '
+            'tipo de cambio guardado. Escribe el monto en la moneda de la cuenta.';
+      }
+    }
+    if (entry.dollarPurchase) {
+      message = 'Para comprar dólares usa «Pasar de una cuenta a otra». '
+          '$dictationUsdFallback';
+    }
+
+    final cats = await ref.read(financeRepositoryProvider).watchCategories(
+          entry.kind == EntryKind.income ? 'income' : 'expense',
+        ).first;
+    if (!mounted) return;
+    setState(() {
+      _kind = entry.kind == EntryKind.income ? 'income' : 'expense';
+      if (accountId != null) {
+        _accountId = accountId;
+        _syncedAccount = true;
+      }
+      _amount.text = amountText ?? '';
+      if (note.isNotEmpty) _note.text = note;
+      _date = dictationDate(DateTime.now(), entry.daysAgo);
+      _categoryId = matchDictationCategory(
+        entry.what,
+        [for (final c in cats) (c.id, c.name)],
+      );
+    });
+    messenger.showSnackBar(
+      SnackBar(content: Text(message ?? 'Revisa los datos y toca «Guardar».')),
+    );
   }
 
   Future<void> _save() async {
@@ -248,6 +330,15 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
               ? 'Editar movimiento'
               : (isExpense ? 'Registrar gasto' : 'Registrar ingreso'),
         ),
+        actions: [
+          if (!_editing)
+            IconButton(
+              key: const ValueKey('movimiento-dictar'),
+              tooltip: 'Dictar',
+              onPressed: _dictate,
+              icon: const Icon(Icons.mic_none_rounded),
+            ),
+        ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 8, 20, safeBottom(context)),

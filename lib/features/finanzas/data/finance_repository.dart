@@ -391,6 +391,16 @@ GROUP BY a.currency, t.kind
     );
   }
 
+  /// Cuenta del último ingreso o gasto anotado.
+  Future<int?> lastUsedAccountId() async {
+    final row = await _db.customSelect(
+      "SELECT account_id FROM transactions WHERE kind IN ('income','expense') "
+      'ORDER BY date DESC, id DESC LIMIT 1',
+      readsFrom: {_db.transactions},
+    ).getSingleOrNull();
+    return row?.read<int>('account_id');
+  }
+
   Future<int> addTransaction({
     required int accountId,
     required String kind,

@@ -103,6 +103,58 @@ void main() {
     expect(r.person, 'juan');
   });
 
+  group('1.5b: frases del dictado', () {
+    test('gasté 1.500,50 en el alquiler', () {
+      final r = p('gasté 1.500,50 en el alquiler');
+      expect(r.kind, EntryKind.expense);
+      expect(r.amountCents, 150050);
+      expect(r.what, 'alquiler');
+      expect(r.ambiguousAmount, isFalse);
+    });
+
+    test('cobré 5 mil de Carlos', () {
+      final r = p('cobré 5 mil de Carlos');
+      expect(r.kind, EntryKind.income);
+      expect(r.amountCents, 500000);
+      expect(r.what, 'carlos');
+    });
+
+    test('compré 100 dólares a 11,80: compra de dólares', () {
+      final r = p('Compré 100 dólares a 11,80');
+      expect(r.currency, 'USD');
+      expect(r.amountCents, 10000);
+      expect(r.rateE4, 118000);
+      expect(r.dollarPurchase, isTrue);
+      expect(r.ambiguousAmount, isFalse);
+    });
+
+    test('gastar dólares en algo no es compra de dólares', () {
+      expect(p('gasté 20 dólares en la cena').dollarPurchase, isFalse);
+      expect(p('compré pan por 20 dólares').dollarPurchase, isFalse);
+    });
+
+    test('gasté 20 con QR ayer', () {
+      final r = p('gasté 20 con QR ayer');
+      expect(r.amountCents, 2000);
+      expect(r.accountHint, 'qr');
+      expect(r.daysAgo, 1);
+    });
+
+    test('frase sin monto', () {
+      final r = p('gasté en el mercado');
+      expect(r.amountCents, isNull);
+      expect(r.ambiguousAmount, isFalse);
+      expect(r.isComplete, isFalse);
+    });
+
+    test('«3 almuerzos de 25» es ambiguo: no adivina el monto', () {
+      final r = p('3 almuerzos de 25');
+      expect(r.amountCents, isNull);
+      expect(r.ambiguousAmount, isTrue);
+      expect(r.isComplete, isFalse);
+    });
+  });
+
   test('el cambio sin dólares no se toma como cambio', () {
     final r = p('gasté 50 a las 3 en taxi');
     expect(r.currency, 'BOB');

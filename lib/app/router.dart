@@ -18,6 +18,7 @@ import '../features/finanzas/compras_screen.dart';
 import '../features/finanzas/cuenta_detail_screen.dart';
 import '../features/finanzas/cuenta_form_screen.dart';
 import '../features/finanzas/cuentas_list_screen.dart';
+import '../features/finanzas/dictado/dictation_logic.dart';
 import '../features/finanzas/fx_settings_screen.dart';
 import '../features/finanzas/inversion_detail_screen.dart';
 import '../features/finanzas/inversion_form_screen.dart';
@@ -248,7 +249,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/transferir',
-        builder: (context, state) => const TransferScreen(),
+        builder: (context, state) => TransferScreen(
+          prefill: state.extra is TransferPrefill
+              ? state.extra! as TransferPrefill
+              : null,
+        ),
       ),
       GoRoute(
         path: '/ajustes/tipo-cambio',
@@ -320,7 +325,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/prestamos/nuevo',
-        builder: (context, state) => const PrestamoFormScreen(),
+        builder: (context, state) => PrestamoFormScreen(
+          prefill:
+              state.extra is LoanPrefill ? state.extra! as LoanPrefill : null,
+        ),
       ),
       GoRoute(
         path: '/prestamos/historial',

@@ -7,10 +7,14 @@ import '../../core/money/money.dart';
 import '../../shared/widgets/account_picker.dart';
 import '../../shared/widgets/amount_field.dart';
 import 'data/finance_repository.dart';
+import 'dictado/dictation_logic.dart';
 import 'providers.dart';
 
 class TransferScreen extends ConsumerStatefulWidget {
-  const TransferScreen({super.key});
+  const TransferScreen({super.key, this.prefill});
+
+  /// «Compré 100 dólares a 11,80» dictado: cuentas y montos ya puestos.
+  final TransferPrefill? prefill;
 
   @override
   ConsumerState<TransferScreen> createState() => _TransferScreenState();
@@ -24,6 +28,22 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   final _note = TextEditingController();
   bool _saving = false;
   bool _crossAuto = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.prefill;
+    if (p != null) {
+      _fromId = p.fromId;
+      _toId = p.toId;
+      if (p.amountFrom != null) _amountFrom.text = centsToField(p.amountFrom!);
+      if (p.amountTo != null) {
+        _amountTo.text = centsToField(p.amountTo!);
+        _crossAuto = false;
+      }
+      _note.text = p.note ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -179,10 +199,13 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     final accounts = ref.watch(accountsProvider);
     final rates = ref.watch(fxRatesProvider);
     final prefs = ref.watch(financePrefsProvider);
-    final rateE4 = rates.maybeWhen(
-      data: (r) => r.activeE4(prefs.fxKind),
-      orElse: () => 0,
-    );
+    final spokenRate = widget.prefill?.rateE4;
+    final int rateE4 = spokenRate ??
+        rates.maybeWhen<int>(
+          data: (r) => r.activeE4(prefs.fxKind),
+          orElse: () => 0,
+        );
+    final fxKind = spokenRate != null ? 'manual' : prefs.fxKind;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pasar de una cuenta a otra')),
@@ -313,7 +336,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                   ),
                   child: Text(
                     'Cuentas en distinta moneda.\n'
-                    '${rateE4 > 0 ? 'Tipo ${prefs.fxLabel}: ${Money.formatRate(rateE4)}.' : 'Aún no guardaste un tipo de cambio: escribe tú cuánto entra.'}\n'
+                    '${spokenRate != null ? 'Tipo dicho: ${Money.formatRate(rateE4)}.' : rateE4 > 0 ? 'Tipo ${prefs.fxLabel}: ${Money.formatRate(rateE4)}.' : 'Aún no guardaste un tipo de cambio: escribe tú cuánto entra.'}\n'
                     'Puedes ajustar cuánto entra abajo.',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -342,7 +365,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
               FilledButton.icon(
                 onPressed: _saving
                     ? null
-                    : () => _save(rateE4, prefs.fxKind, list),
+                    : () => _save(rateE4, fxKind, list),
                 icon: const Icon(Icons.check_rounded),
                 label: Text(
                   _saving ? 'Guardando…' : 'Confirmar transferencia',

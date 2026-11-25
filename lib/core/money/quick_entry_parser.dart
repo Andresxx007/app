@@ -15,6 +15,8 @@ class ParsedEntry {
     this.person,
     this.accountHint,
     this.daysAgo = 0,
+    this.ambiguousAmount = false,
+    this.dollarPurchase = false,
   });
 
   final EntryKind kind;
@@ -33,6 +35,12 @@ class ParsedEntry {
   /// «efectivo», «qr», «banco»…
   final String? accountHint;
   final int daysAgo;
+
+  /// Se oyó más de un número («3 almuerzos de 25»): no se adivina el monto.
+  final bool ambiguousAmount;
+
+  /// «Compré 100 dólares (a 11,80)»: es cambio de bolivianos a dólares.
+  final bool dollarPurchase;
 
   bool get isComplete => (amountCents ?? 0) > 0;
 }
@@ -71,6 +79,9 @@ class QuickEntryParser {
   static final _what = RegExp(
     r'\b(?:en|de|para)\s+(?:(?:el|la|los|las|un|una|mi)\s+)?([a-z][a-z ]{1,29}?)'
     r'(?=\s+(?:con|por|ayer|anteayer|hoy|a las|desde)\b|$)',
+  );
+  static final _dollarPurchase = RegExp(
+    r'\b(?:compre|cambie)\s+(?:[\d.,]+(?:\s+mil)?\s+)(?:dolares|usd)\b',
   );
   static final _account = RegExp(
     r'\bcon\s+(efectivo|qr|banco|tarjeta|billetera|yape|[a-z]+)',
@@ -117,7 +128,12 @@ class QuickEntryParser {
     } else {
       final amountMatch = _number.firstMatch(rest);
       amount = amountMatch == null ? null : _cents(amountMatch.group(1)!);
+      if (amountMatch != null) {
+        rest = rest.replaceRange(amountMatch.start, amountMatch.end, ' ');
+      }
     }
+    final ambiguous = amount != null && _number.hasMatch(rest);
+    if (ambiguous) amount = null;
 
     var kind = EntryKind.expense;
     String? person;
@@ -154,6 +170,8 @@ class QuickEntryParser {
       person: person,
       accountHint: acc?.group(1),
       daysAgo: daysAgo,
+      ambiguousAmount: ambiguous,
+      dollarPurchase: kind == EntryKind.expense && isUsd && _dollarPurchase.hasMatch(t),
     );
   }
 }

@@ -16,6 +16,7 @@ import '../../shared/widgets/action_tile.dart';
 import '../../shared/widgets/money_text.dart';
 import '../hoy/hoy_card.dart';
 import 'data/finance_repository.dart';
+import 'dictado/dictation_sheet.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
 
@@ -140,6 +141,15 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                             'Hola, $name',
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('resumen-dictar'),
+                          tooltip: 'Dictar un movimiento',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                          ),
+                          onPressed: () => startMoneyDictation(context),
+                          icon: const Icon(Icons.mic_none_rounded),
                         ),
                         IconButton(
                           tooltip: 'Buscar',
