@@ -2538,311 +2538,6 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
   }
 }
 
-class $SpacesTable extends Spaces with TableInfo<$SpacesTable, Space> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $SpacesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
-  @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
-    aliasedName,
-    false,
-    additionalChecks: GeneratedColumn.checkTextLength(
-      minTextLength: 1,
-      maxTextLength: 40,
-    ),
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _colorValueMeta = const VerificationMeta(
-    'colorValue',
-  );
-  @override
-  late final GeneratedColumn<int> colorValue = GeneratedColumn<int>(
-    'color_value',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _archivedMeta = const VerificationMeta(
-    'archived',
-  );
-  @override
-  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
-    'archived',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("archived" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [id, name, colorValue, archived];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'spaces';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Space> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('name')) {
-      context.handle(
-        _nameMeta,
-        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_nameMeta);
-    }
-    if (data.containsKey('color_value')) {
-      context.handle(
-        _colorValueMeta,
-        colorValue.isAcceptableOrUnknown(data['color_value']!, _colorValueMeta),
-      );
-    }
-    if (data.containsKey('archived')) {
-      context.handle(
-        _archivedMeta,
-        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Space map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Space(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      name: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}name'],
-      )!,
-      colorValue: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}color_value'],
-      ),
-      archived: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}archived'],
-      )!,
-    );
-  }
-
-  @override
-  $SpacesTable createAlias(String alias) {
-    return $SpacesTable(attachedDatabase, alias);
-  }
-}
-
-class Space extends DataClass implements Insertable<Space> {
-  final int id;
-  final String name;
-  final int? colorValue;
-  final bool archived;
-  const Space({
-    required this.id,
-    required this.name,
-    this.colorValue,
-    required this.archived,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['name'] = Variable<String>(name);
-    if (!nullToAbsent || colorValue != null) {
-      map['color_value'] = Variable<int>(colorValue);
-    }
-    map['archived'] = Variable<bool>(archived);
-    return map;
-  }
-
-  SpacesCompanion toCompanion(bool nullToAbsent) {
-    return SpacesCompanion(
-      id: Value(id),
-      name: Value(name),
-      colorValue: colorValue == null && nullToAbsent
-          ? const Value.absent()
-          : Value(colorValue),
-      archived: Value(archived),
-    );
-  }
-
-  factory Space.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Space(
-      id: serializer.fromJson<int>(json['id']),
-      name: serializer.fromJson<String>(json['name']),
-      colorValue: serializer.fromJson<int?>(json['colorValue']),
-      archived: serializer.fromJson<bool>(json['archived']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'name': serializer.toJson<String>(name),
-      'colorValue': serializer.toJson<int?>(colorValue),
-      'archived': serializer.toJson<bool>(archived),
-    };
-  }
-
-  Space copyWith({
-    int? id,
-    String? name,
-    Value<int?> colorValue = const Value.absent(),
-    bool? archived,
-  }) => Space(
-    id: id ?? this.id,
-    name: name ?? this.name,
-    colorValue: colorValue.present ? colorValue.value : this.colorValue,
-    archived: archived ?? this.archived,
-  );
-  Space copyWithCompanion(SpacesCompanion data) {
-    return Space(
-      id: data.id.present ? data.id.value : this.id,
-      name: data.name.present ? data.name.value : this.name,
-      colorValue: data.colorValue.present
-          ? data.colorValue.value
-          : this.colorValue,
-      archived: data.archived.present ? data.archived.value : this.archived,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Space(')
-          ..write('id: $id, ')
-          ..write('name: $name, ')
-          ..write('colorValue: $colorValue, ')
-          ..write('archived: $archived')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(id, name, colorValue, archived);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Space &&
-          other.id == this.id &&
-          other.name == this.name &&
-          other.colorValue == this.colorValue &&
-          other.archived == this.archived);
-}
-
-class SpacesCompanion extends UpdateCompanion<Space> {
-  final Value<int> id;
-  final Value<String> name;
-  final Value<int?> colorValue;
-  final Value<bool> archived;
-  const SpacesCompanion({
-    this.id = const Value.absent(),
-    this.name = const Value.absent(),
-    this.colorValue = const Value.absent(),
-    this.archived = const Value.absent(),
-  });
-  SpacesCompanion.insert({
-    this.id = const Value.absent(),
-    required String name,
-    this.colorValue = const Value.absent(),
-    this.archived = const Value.absent(),
-  }) : name = Value(name);
-  static Insertable<Space> custom({
-    Expression<int>? id,
-    Expression<String>? name,
-    Expression<int>? colorValue,
-    Expression<bool>? archived,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (name != null) 'name': name,
-      if (colorValue != null) 'color_value': colorValue,
-      if (archived != null) 'archived': archived,
-    });
-  }
-
-  SpacesCompanion copyWith({
-    Value<int>? id,
-    Value<String>? name,
-    Value<int?>? colorValue,
-    Value<bool>? archived,
-  }) {
-    return SpacesCompanion(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      colorValue: colorValue ?? this.colorValue,
-      archived: archived ?? this.archived,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
-    }
-    if (colorValue.present) {
-      map['color_value'] = Variable<int>(colorValue.value);
-    }
-    if (archived.present) {
-      map['archived'] = Variable<bool>(archived.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('SpacesCompanion(')
-          ..write('id: $id, ')
-          ..write('name: $name, ')
-          ..write('colorValue: $colorValue, ')
-          ..write('archived: $archived')
-          ..write(')'))
-        .toString();
-  }
-}
-
 class $TransactionsTable extends Transactions
     with TableInfo<$TransactionsTable, Transaction> {
   @override
@@ -2993,9 +2688,7 @@ class $TransactionsTable extends Transactions
     true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES spaces (id) ON DELETE SET NULL',
-    ),
+    defaultValue: const Constant(1),
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -3198,7 +2891,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final int? fxRateE4;
   final String? fxKind;
 
-  /// Etiqueta de espacio (1.7). Nulo solo si se borró el espacio.
+  /// Etiqueta de espacio (1.7). Por defecto «Personal» (id 1), así cualquier
+  /// punto que inserte un movimiento sin elegir queda en Personal. Sin FK: SQLite
+  /// no deja agregar una columna con REFERENCES y valor por defecto.
   final int? spaceId;
   const Transaction({
     required this.id,
@@ -6700,9 +6395,7 @@ class $RecurringRulesTable extends RecurringRules
     true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES spaces (id) ON DELETE SET NULL',
-    ),
+    defaultValue: const Constant(1),
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -8472,6 +8165,311 @@ class MerchantRulesCompanion extends UpdateCompanion<MerchantRule> {
           ..write('categoryId: $categoryId, ')
           ..write('accountId: $accountId, ')
           ..write('hits: $hits')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SpacesTable extends Spaces with TableInfo<$SpacesTable, Space> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SpacesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 40,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorValueMeta = const VerificationMeta(
+    'colorValue',
+  );
+  @override
+  late final GeneratedColumn<int> colorValue = GeneratedColumn<int>(
+    'color_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _archivedMeta = const VerificationMeta(
+    'archived',
+  );
+  @override
+  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
+    'archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, colorValue, archived];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'spaces';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Space> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('color_value')) {
+      context.handle(
+        _colorValueMeta,
+        colorValue.isAcceptableOrUnknown(data['color_value']!, _colorValueMeta),
+      );
+    }
+    if (data.containsKey('archived')) {
+      context.handle(
+        _archivedMeta,
+        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Space map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Space(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      colorValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_value'],
+      ),
+      archived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}archived'],
+      )!,
+    );
+  }
+
+  @override
+  $SpacesTable createAlias(String alias) {
+    return $SpacesTable(attachedDatabase, alias);
+  }
+}
+
+class Space extends DataClass implements Insertable<Space> {
+  final int id;
+  final String name;
+  final int? colorValue;
+  final bool archived;
+  const Space({
+    required this.id,
+    required this.name,
+    this.colorValue,
+    required this.archived,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || colorValue != null) {
+      map['color_value'] = Variable<int>(colorValue);
+    }
+    map['archived'] = Variable<bool>(archived);
+    return map;
+  }
+
+  SpacesCompanion toCompanion(bool nullToAbsent) {
+    return SpacesCompanion(
+      id: Value(id),
+      name: Value(name),
+      colorValue: colorValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(colorValue),
+      archived: Value(archived),
+    );
+  }
+
+  factory Space.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Space(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      colorValue: serializer.fromJson<int?>(json['colorValue']),
+      archived: serializer.fromJson<bool>(json['archived']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'colorValue': serializer.toJson<int?>(colorValue),
+      'archived': serializer.toJson<bool>(archived),
+    };
+  }
+
+  Space copyWith({
+    int? id,
+    String? name,
+    Value<int?> colorValue = const Value.absent(),
+    bool? archived,
+  }) => Space(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    colorValue: colorValue.present ? colorValue.value : this.colorValue,
+    archived: archived ?? this.archived,
+  );
+  Space copyWithCompanion(SpacesCompanion data) {
+    return Space(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      colorValue: data.colorValue.present
+          ? data.colorValue.value
+          : this.colorValue,
+      archived: data.archived.present ? data.archived.value : this.archived,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Space(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('archived: $archived')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, colorValue, archived);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Space &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.colorValue == this.colorValue &&
+          other.archived == this.archived);
+}
+
+class SpacesCompanion extends UpdateCompanion<Space> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int?> colorValue;
+  final Value<bool> archived;
+  const SpacesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.colorValue = const Value.absent(),
+    this.archived = const Value.absent(),
+  });
+  SpacesCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.colorValue = const Value.absent(),
+    this.archived = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<Space> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? colorValue,
+    Expression<bool>? archived,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (colorValue != null) 'color_value': colorValue,
+      if (archived != null) 'archived': archived,
+    });
+  }
+
+  SpacesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<int?>? colorValue,
+    Value<bool>? archived,
+  }) {
+    return SpacesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      colorValue: colorValue ?? this.colorValue,
+      archived: archived ?? this.archived,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (colorValue.present) {
+      map['color_value'] = Variable<int>(colorValue.value);
+    }
+    if (archived.present) {
+      map['archived'] = Variable<bool>(archived.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SpacesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('archived: $archived')
           ..write(')'))
         .toString();
   }
@@ -10306,7 +10304,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $LoansTable loans = $LoansTable(this);
   late final $InvestmentsTable investments = $InvestmentsTable(this);
-  late final $SpacesTable spaces = $SpacesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $LoanPaymentsTable loanPayments = $LoanPaymentsTable(this);
   late final $InvestmentValuationsTable investmentValuations =
@@ -10321,6 +10318,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $PendingEntriesTable pendingEntries = $PendingEntriesTable(this);
   late final $MerchantRulesTable merchantRules = $MerchantRulesTable(this);
+  late final $SpacesTable spaces = $SpacesTable(this);
   late final $FxLotsTable fxLots = $FxLotsTable(this);
   late final $FxDisposalsTable fxDisposals = $FxDisposalsTable(this);
   late final $GoalContributionsTable goalContributions =
@@ -10335,7 +10333,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categories,
     loans,
     investments,
-    spaces,
     transactions,
     loanPayments,
     investmentValuations,
@@ -10347,6 +10344,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recurringRules,
     pendingEntries,
     merchantRules,
+    spaces,
     fxLots,
     fxDisposals,
     goalContributions,
@@ -10377,13 +10375,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
-        'spaces',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('transactions', kind: UpdateKind.update)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
         'events',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -10392,13 +10383,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'categories',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('recurring_rules', kind: UpdateKind.update)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'spaces',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('recurring_rules', kind: UpdateKind.update)],
@@ -13177,380 +13161,6 @@ typedef $$InvestmentsTableProcessedTableManager =
         bool investmentValuationsRefs,
       })
     >;
-typedef $$SpacesTableCreateCompanionBuilder =
-    SpacesCompanion Function({
-      Value<int> id,
-      required String name,
-      Value<int?> colorValue,
-      Value<bool> archived,
-    });
-typedef $$SpacesTableUpdateCompanionBuilder =
-    SpacesCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<int?> colorValue,
-      Value<bool> archived,
-    });
-
-final class $$SpacesTableReferences
-    extends BaseReferences<_$AppDatabase, $SpacesTable, Space> {
-  $$SpacesTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<$TransactionsTable, List<Transaction>>
-  _transactionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.transactions,
-    aliasName: $_aliasNameGenerator(db.spaces.id, db.transactions.spaceId),
-  );
-
-  $$TransactionsTableProcessedTableManager get transactionsRefs {
-    final manager = $$TransactionsTableTableManager(
-      $_db,
-      $_db.transactions,
-    ).filter((f) => f.spaceId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$RecurringRulesTable, List<RecurringRule>>
-  _recurringRulesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.recurringRules,
-    aliasName: $_aliasNameGenerator(db.spaces.id, db.recurringRules.spaceId),
-  );
-
-  $$RecurringRulesTableProcessedTableManager get recurringRulesRefs {
-    final manager = $$RecurringRulesTableTableManager(
-      $_db,
-      $_db.recurringRules,
-    ).filter((f) => f.spaceId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_recurringRulesRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$SpacesTableFilterComposer
-    extends Composer<_$AppDatabase, $SpacesTable> {
-  $$SpacesTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get colorValue => $composableBuilder(
-    column: $table.colorValue,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get archived => $composableBuilder(
-    column: $table.archived,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  Expression<bool> transactionsRefs(
-    Expression<bool> Function($$TransactionsTableFilterComposer f) f,
-  ) {
-    final $$TransactionsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.spaceId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableFilterComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> recurringRulesRefs(
-    Expression<bool> Function($$RecurringRulesTableFilterComposer f) f,
-  ) {
-    final $$RecurringRulesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.recurringRules,
-      getReferencedColumn: (t) => t.spaceId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$RecurringRulesTableFilterComposer(
-            $db: $db,
-            $table: $db.recurringRules,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$SpacesTableOrderingComposer
-    extends Composer<_$AppDatabase, $SpacesTable> {
-  $$SpacesTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get colorValue => $composableBuilder(
-    column: $table.colorValue,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get archived => $composableBuilder(
-    column: $table.archived,
-    builder: (column) => ColumnOrderings(column),
-  );
-}
-
-class $$SpacesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $SpacesTable> {
-  $$SpacesTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<int> get colorValue => $composableBuilder(
-    column: $table.colorValue,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<bool> get archived =>
-      $composableBuilder(column: $table.archived, builder: (column) => column);
-
-  Expression<T> transactionsRefs<T extends Object>(
-    Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
-  ) {
-    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.spaceId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<T> recurringRulesRefs<T extends Object>(
-    Expression<T> Function($$RecurringRulesTableAnnotationComposer a) f,
-  ) {
-    final $$RecurringRulesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.recurringRules,
-      getReferencedColumn: (t) => t.spaceId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$RecurringRulesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.recurringRules,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$SpacesTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $SpacesTable,
-          Space,
-          $$SpacesTableFilterComposer,
-          $$SpacesTableOrderingComposer,
-          $$SpacesTableAnnotationComposer,
-          $$SpacesTableCreateCompanionBuilder,
-          $$SpacesTableUpdateCompanionBuilder,
-          (Space, $$SpacesTableReferences),
-          Space,
-          PrefetchHooks Function({
-            bool transactionsRefs,
-            bool recurringRulesRefs,
-          })
-        > {
-  $$SpacesTableTableManager(_$AppDatabase db, $SpacesTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$SpacesTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$SpacesTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$SpacesTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<String> name = const Value.absent(),
-                Value<int?> colorValue = const Value.absent(),
-                Value<bool> archived = const Value.absent(),
-              }) => SpacesCompanion(
-                id: id,
-                name: name,
-                colorValue: colorValue,
-                archived: archived,
-              ),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                required String name,
-                Value<int?> colorValue = const Value.absent(),
-                Value<bool> archived = const Value.absent(),
-              }) => SpacesCompanion.insert(
-                id: id,
-                name: name,
-                colorValue: colorValue,
-                archived: archived,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) =>
-                    (e.readTable(table), $$SpacesTableReferences(db, table, e)),
-              )
-              .toList(),
-          prefetchHooksCallback:
-              ({transactionsRefs = false, recurringRulesRefs = false}) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (transactionsRefs) db.transactions,
-                    if (recurringRulesRefs) db.recurringRules,
-                  ],
-                  addJoins: null,
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (transactionsRefs)
-                        await $_getPrefetchedData<
-                          Space,
-                          $SpacesTable,
-                          Transaction
-                        >(
-                          currentTable: table,
-                          referencedTable: $$SpacesTableReferences
-                              ._transactionsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$SpacesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).transactionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.spaceId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                      if (recurringRulesRefs)
-                        await $_getPrefetchedData<
-                          Space,
-                          $SpacesTable,
-                          RecurringRule
-                        >(
-                          currentTable: table,
-                          referencedTable: $$SpacesTableReferences
-                              ._recurringRulesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$SpacesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).recurringRulesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.spaceId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
-              },
-        ),
-      );
-}
-
-typedef $$SpacesTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $SpacesTable,
-      Space,
-      $$SpacesTableFilterComposer,
-      $$SpacesTableOrderingComposer,
-      $$SpacesTableAnnotationComposer,
-      $$SpacesTableCreateCompanionBuilder,
-      $$SpacesTableUpdateCompanionBuilder,
-      (Space, $$SpacesTableReferences),
-      Space,
-      PrefetchHooks Function({bool transactionsRefs, bool recurringRulesRefs})
-    >;
 typedef $$TransactionsTableCreateCompanionBuilder =
     TransactionsCompanion Function({
       Value<int> id,
@@ -13663,24 +13273,6 @@ final class $$TransactionsTableReferences
     );
   }
 
-  static $SpacesTable _spaceIdTable(_$AppDatabase db) => db.spaces.createAlias(
-    $_aliasNameGenerator(db.transactions.spaceId, db.spaces.id),
-  );
-
-  $$SpacesTableProcessedTableManager? get spaceId {
-    final $_column = $_itemColumn<int>('space_id');
-    if ($_column == null) return null;
-    final manager = $$SpacesTableTableManager(
-      $_db,
-      $_db.spaces,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_spaceIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
   static MultiTypedResultKey<$GoalContributionsTable, List<GoalContribution>>
   _goalContributionsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
@@ -13776,6 +13368,11 @@ class $$TransactionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get accountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -13859,29 +13456,6 @@ class $$TransactionsTableFilterComposer
           }) => $$InvestmentsTableFilterComposer(
             $db: $db,
             $table: $db.investments,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SpacesTableFilterComposer get spaceId {
-    final $$SpacesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.spaceId,
-      referencedTable: $db.spaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SpacesTableFilterComposer(
-            $db: $db,
-            $table: $db.spaces,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13991,6 +13565,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -14082,29 +13661,6 @@ class $$TransactionsTableOrderingComposer
     );
     return composer;
   }
-
-  $$SpacesTableOrderingComposer get spaceId {
-    final $$SpacesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.spaceId,
-      referencedTable: $db.spaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SpacesTableOrderingComposer(
-            $db: $db,
-            $table: $db.spaces,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -14141,6 +13697,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get fxKind =>
       $composableBuilder(column: $table.fxKind, builder: (column) => column);
+
+  GeneratedColumn<int> get spaceId =>
+      $composableBuilder(column: $table.spaceId, builder: (column) => column);
 
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
@@ -14234,29 +13793,6 @@ class $$TransactionsTableAnnotationComposer
     return composer;
   }
 
-  $$SpacesTableAnnotationComposer get spaceId {
-    final $$SpacesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.spaceId,
-      referencedTable: $db.spaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SpacesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.spaces,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
   Expression<T> goalContributionsRefs<T extends Object>(
     Expression<T> Function($$GoalContributionsTableAnnotationComposer a) f,
   ) {
@@ -14327,7 +13863,6 @@ class $$TransactionsTableTableManager
             bool categoryId,
             bool loanId,
             bool investmentId,
-            bool spaceId,
             bool goalContributionsRefs,
             bool attachmentsRefs,
           })
@@ -14417,7 +13952,6 @@ class $$TransactionsTableTableManager
                 categoryId = false,
                 loanId = false,
                 investmentId = false,
-                spaceId = false,
                 goalContributionsRefs = false,
                 attachmentsRefs = false,
               }) {
@@ -14503,21 +14037,6 @@ class $$TransactionsTableTableManager
                                   )
                                   as T;
                         }
-                        if (spaceId) {
-                          state =
-                              state.withJoin(
-                                    currentTable: table,
-                                    currentColumn: table.spaceId,
-                                    referencedTable:
-                                        $$TransactionsTableReferences
-                                            ._spaceIdTable(db),
-                                    referencedColumn:
-                                        $$TransactionsTableReferences
-                                            ._spaceIdTable(db)
-                                            .id,
-                                  )
-                                  as T;
-                        }
 
                         return state;
                       },
@@ -14590,7 +14109,6 @@ typedef $$TransactionsTableProcessedTableManager =
         bool categoryId,
         bool loanId,
         bool investmentId,
-        bool spaceId,
         bool goalContributionsRefs,
         bool attachmentsRefs,
       })
@@ -17014,24 +16532,6 @@ final class $$RecurringRulesTableReferences
     );
   }
 
-  static $SpacesTable _spaceIdTable(_$AppDatabase db) => db.spaces.createAlias(
-    $_aliasNameGenerator(db.recurringRules.spaceId, db.spaces.id),
-  );
-
-  $$SpacesTableProcessedTableManager? get spaceId {
-    final $_column = $_itemColumn<int>('space_id');
-    if ($_column == null) return null;
-    final manager = $$SpacesTableTableManager(
-      $_db,
-      $_db.spaces,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_spaceIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
   static MultiTypedResultKey<$PendingEntriesTable, List<PendingEntry>>
   _pendingEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.pendingEntries,
@@ -17118,6 +16618,11 @@ class $$RecurringRulesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get accountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -17155,29 +16660,6 @@ class $$RecurringRulesTableFilterComposer
           }) => $$CategoriesTableFilterComposer(
             $db: $db,
             $table: $db.categories,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SpacesTableFilterComposer get spaceId {
-    final $$SpacesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.spaceId,
-      referencedTable: $db.spaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SpacesTableFilterComposer(
-            $db: $db,
-            $table: $db.spaces,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17277,6 +16759,11 @@ class $$RecurringRulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -17314,29 +16801,6 @@ class $$RecurringRulesTableOrderingComposer
           }) => $$CategoriesTableOrderingComposer(
             $db: $db,
             $table: $db.categories,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SpacesTableOrderingComposer get spaceId {
-    final $$SpacesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.spaceId,
-      referencedTable: $db.spaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SpacesTableOrderingComposer(
-            $db: $db,
-            $table: $db.spaces,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17391,6 +16855,9 @@ class $$RecurringRulesTableAnnotationComposer
   GeneratedColumn<bool> get active =>
       $composableBuilder(column: $table.active, builder: (column) => column);
 
+  GeneratedColumn<int> get spaceId =>
+      $composableBuilder(column: $table.spaceId, builder: (column) => column);
+
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -17428,29 +16895,6 @@ class $$RecurringRulesTableAnnotationComposer
           }) => $$CategoriesTableAnnotationComposer(
             $db: $db,
             $table: $db.categories,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SpacesTableAnnotationComposer get spaceId {
-    final $$SpacesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.spaceId,
-      referencedTable: $db.spaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SpacesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.spaces,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17502,7 +16946,6 @@ class $$RecurringRulesTableTableManager
           PrefetchHooks Function({
             bool accountId,
             bool categoryId,
-            bool spaceId,
             bool pendingEntriesRefs,
           })
         > {
@@ -17595,7 +17038,6 @@ class $$RecurringRulesTableTableManager
               ({
                 accountId = false,
                 categoryId = false,
-                spaceId = false,
                 pendingEntriesRefs = false,
               }) {
                 return PrefetchHooks(
@@ -17649,21 +17091,6 @@ class $$RecurringRulesTableTableManager
                                   )
                                   as T;
                         }
-                        if (spaceId) {
-                          state =
-                              state.withJoin(
-                                    currentTable: table,
-                                    currentColumn: table.spaceId,
-                                    referencedTable:
-                                        $$RecurringRulesTableReferences
-                                            ._spaceIdTable(db),
-                                    referencedColumn:
-                                        $$RecurringRulesTableReferences
-                                            ._spaceIdTable(db)
-                                            .id,
-                                  )
-                                  as T;
-                        }
 
                         return state;
                       },
@@ -17713,7 +17140,6 @@ typedef $$RecurringRulesTableProcessedTableManager =
       PrefetchHooks Function({
         bool accountId,
         bool categoryId,
-        bool spaceId,
         bool pendingEntriesRefs,
       })
     >;
@@ -18792,6 +18218,177 @@ typedef $$MerchantRulesTableProcessedTableManager =
       (MerchantRule, $$MerchantRulesTableReferences),
       MerchantRule,
       PrefetchHooks Function({bool categoryId, bool accountId})
+    >;
+typedef $$SpacesTableCreateCompanionBuilder =
+    SpacesCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<int?> colorValue,
+      Value<bool> archived,
+    });
+typedef $$SpacesTableUpdateCompanionBuilder =
+    SpacesCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<int?> colorValue,
+      Value<bool> archived,
+    });
+
+class $$SpacesTableFilterComposer
+    extends Composer<_$AppDatabase, $SpacesTable> {
+  $$SpacesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SpacesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SpacesTable> {
+  $$SpacesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SpacesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SpacesTable> {
+  $$SpacesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get archived =>
+      $composableBuilder(column: $table.archived, builder: (column) => column);
+}
+
+class $$SpacesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SpacesTable,
+          Space,
+          $$SpacesTableFilterComposer,
+          $$SpacesTableOrderingComposer,
+          $$SpacesTableAnnotationComposer,
+          $$SpacesTableCreateCompanionBuilder,
+          $$SpacesTableUpdateCompanionBuilder,
+          (Space, BaseReferences<_$AppDatabase, $SpacesTable, Space>),
+          Space,
+          PrefetchHooks Function()
+        > {
+  $$SpacesTableTableManager(_$AppDatabase db, $SpacesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SpacesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SpacesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SpacesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int?> colorValue = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+              }) => SpacesCompanion(
+                id: id,
+                name: name,
+                colorValue: colorValue,
+                archived: archived,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<int?> colorValue = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+              }) => SpacesCompanion.insert(
+                id: id,
+                name: name,
+                colorValue: colorValue,
+                archived: archived,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SpacesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SpacesTable,
+      Space,
+      $$SpacesTableFilterComposer,
+      $$SpacesTableOrderingComposer,
+      $$SpacesTableAnnotationComposer,
+      $$SpacesTableCreateCompanionBuilder,
+      $$SpacesTableUpdateCompanionBuilder,
+      (Space, BaseReferences<_$AppDatabase, $SpacesTable, Space>),
+      Space,
+      PrefetchHooks Function()
     >;
 typedef $$FxLotsTableCreateCompanionBuilder =
     FxLotsCompanion Function({
@@ -20404,8 +20001,6 @@ class $AppDatabaseManager {
       $$LoansTableTableManager(_db, _db.loans);
   $$InvestmentsTableTableManager get investments =>
       $$InvestmentsTableTableManager(_db, _db.investments);
-  $$SpacesTableTableManager get spaces =>
-      $$SpacesTableTableManager(_db, _db.spaces);
   $$TransactionsTableTableManager get transactions =>
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$LoanPaymentsTableTableManager get loanPayments =>
@@ -20428,6 +20023,8 @@ class $AppDatabaseManager {
       $$PendingEntriesTableTableManager(_db, _db.pendingEntries);
   $$MerchantRulesTableTableManager get merchantRules =>
       $$MerchantRulesTableTableManager(_db, _db.merchantRules);
+  $$SpacesTableTableManager get spaces =>
+      $$SpacesTableTableManager(_db, _db.spaces);
   $$FxLotsTableTableManager get fxLots =>
       $$FxLotsTableTableManager(_db, _db.fxLots);
   $$FxDisposalsTableTableManager get fxDisposals =>

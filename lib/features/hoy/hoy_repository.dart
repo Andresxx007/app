@@ -45,8 +45,7 @@ class HoyDue {
       kind == HoyDueKind.loanLent || kind == HoyDueKind.recurringIncome;
 
   /// Pide una respuesta del usuario (una regla recurrente ya vencida o de hoy).
-  bool isDueOn(DateTime day) =>
-      date == DateTime(day.year, day.month, day.day);
+  bool isDueOn(DateTime day) => date == DateTime(day.year, day.month, day.day);
 }
 
 class HoyBudget {
@@ -130,9 +129,17 @@ class CloseDayData {
 /// Arma la pantalla «Hoy» con consultas agregadas (sin traer todos los
 /// movimientos a Dart).
 class HoyRepository {
-  HoyRepository(this._db);
+  HoyRepository(this._db, {this.spaceId});
 
   final AppDatabase _db;
+
+  /// Espacio activo (nulo = «Todo»). Filtra movimientos, presupuesto gastado y
+  /// recurrentes. Los préstamos no tienen espacio y salen siempre.
+  final int? spaceId;
+
+  String get _spaceSql => spaceId == null ? '' : 'AND t.space_id = ?';
+  List<Variable> get _spaceVars =>
+      spaceId == null ? const [] : [Variable.withInt(spaceId!)];
 
   /// Se vuelve a calcular cuando cambia cualquier tabla que alimenta «Hoy».
   Stream<HoyData> watch({DateTime Function()? clock}) {
@@ -165,17 +172,24 @@ class HoyRepository {
   Future<DayTotals> dayTotals(DateTime now) async {
     final from = DateTime(now.year, now.month, now.day).toUtc();
     final to = DateTime(now.year, now.month, now.day + 1).toUtc();
-    final rows = await _db.customSelect(
-      '''
+    final rows = await _db
+        .customSelect(
+          '''
 SELECT a.currency AS currency, t.kind AS kind, SUM(t.amount) AS total
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 WHERE t.kind IN ('income','expense') AND t.date >= ? AND t.date < ?
+  $_spaceSql
 GROUP BY a.currency, t.kind
 ''',
-      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
-      readsFrom: {_db.transactions, _db.accounts},
-    ).get();
+          variables: [
+            Variable.withDateTime(from),
+            Variable.withDateTime(to),
+            ..._spaceVars,
+          ],
+          readsFrom: {_db.transactions, _db.accounts},
+        )
+        .get();
     final spent = <String, int>{};
     final collected = <String, int>{};
     for (final r in rows) {
@@ -183,12 +197,19 @@ GROUP BY a.currency, t.kind
       target[r.read<String>('currency')] = r.read<int>('total');
     }
     // Igual que el aviso: una transferencia cuenta una vez.
-    final count = await _db.customSelect(
-      'SELECT COUNT(*) AS c FROM transactions '
-      "WHERE date >= ? AND date < ? AND kind != 'transfer_in'",
-      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
-      readsFrom: {_db.transactions},
-    ).getSingle();
+    final count = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM transactions t '
+          "WHERE t.date >= ? AND t.date < ? AND t.kind != 'transfer_in' "
+          '$_spaceSql',
+          variables: [
+            Variable.withDateTime(from),
+            Variable.withDateTime(to),
+            ..._spaceVars,
+          ],
+          readsFrom: {_db.transactions},
+        )
+        .getSingle();
     return DayTotals(
       spent: spent,
       collected: collected,
@@ -203,9 +224,10 @@ GROUP BY a.currency, t.kind
     // —— Agenda de hoy ——
     // Los vencimientos de préstamos ya salen en «Dinero que vence».
     final events = await _db.select(_db.events).get();
-    final agenda = eventsOnDay(events, today)
-        .where((e) => !e.done && e.sourceType != 'loan')
-        .toList();
+    final agenda = eventsOnDay(
+      events,
+      today,
+    ).where((e) => !e.done && e.sourceType != 'loan').toList();
 
     // —— Dinero que vence ——
     final dues = <HoyDue>[];
@@ -213,9 +235,15 @@ GROUP BY a.currency, t.kind
 
     final accounts = await _db.select(_db.accounts).get();
     final currencyOf = {for (final a in accounts) a.id: a.currency};
-    final rules = await (_db.select(_db.recurringRules)
-          ..where((r) => r.active.equals(true)))
-        .get();
+    final rules =
+        await (_db.select(_db.recurringRules)
+              ..where((r) => r.active.equals(true))
+              ..where(
+                (r) => spaceId == null
+                    ? const Constant(true)
+                    : r.spaceId.equals(spaceId!),
+              ))
+            .get();
     for (final r in rules) {
       final pending = recurringIsPending(r, today);
       if (!pending && !recurringDueTomorrow(r, today)) continue;
@@ -240,14 +268,16 @@ GROUP BY a.currency, t.kind
     }
     dues.sort((a, b) {
       final c = a.date.compareTo(b.date);
-      return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      return c != 0
+          ? c
+          : a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
 
     // —— Presupuesto del mes (solo en Bs) ——
     final month = BudgetPurchaseRepository.monthKey(now);
-    final progress = await BudgetPurchaseRepository(_db)
-        .watchBudgetsForMonth(month)
-        .first;
+    final progress = await BudgetPurchaseRepository(
+      _db,
+    ).watchBudgetsForMonth(month, spaceId: spaceId).first;
     final bob = progress.where((p) => p.budget.currency == 'BOB').toList();
     HoyBudget? budget;
     if (bob.isNotEmpty) {
@@ -282,24 +312,28 @@ GROUP BY a.currency, t.kind
     // —— Resumen en palabras ——
     final monthStart = DateTime(now.year, now.month).toUtc();
     final monthEnd = DateTime(now.year, now.month + 1).toUtc();
-    final topRows = await _db.customSelect(
-      '''
+    final topRows = await _db
+        .customSelect(
+          '''
 SELECT c.name AS name, SUM(t.amount) AS total
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 INNER JOIN categories c ON c.id = t.category_id
 WHERE t.kind = 'expense' AND a.currency = 'BOB'
   AND t.date >= ? AND t.date < ?
+  $_spaceSql
 GROUP BY t.category_id
 ORDER BY total DESC
 LIMIT 2
 ''',
-      variables: [
-        Variable.withDateTime(monthStart),
-        Variable.withDateTime(monthEnd),
-      ],
-      readsFrom: {_db.transactions, _db.accounts, _db.categories},
-    ).get();
+          variables: [
+            Variable.withDateTime(monthStart),
+            Variable.withDateTime(monthEnd),
+            ..._spaceVars,
+          ],
+          readsFrom: {_db.transactions, _db.accounts, _db.categories},
+        )
+        .get();
 
     final phrases = narrate(
       NarratorInput(
@@ -343,21 +377,23 @@ LIMIT 2
     DateTime tomorrow,
   ) async {
     final until = DateTime(now.year, now.month, now.day + 2).toUtc();
-    final loans = await (_db.select(_db.loans)
-          ..where(
-            (l) =>
-                l.status.isNotValue('closed') &
-                l.dueDate.isNotNull() &
-                l.dueDate.isSmallerThanValue(until),
-          ))
-        .get();
+    final loans =
+        await (_db.select(_db.loans)..where(
+              (l) =>
+                  l.status.isNotValue('closed') &
+                  l.dueDate.isNotNull() &
+                  l.dueDate.isSmallerThanValue(until),
+            ))
+            .get();
     if (loans.isEmpty) return const [];
 
-    final paidRows = await _db.customSelect(
-      'SELECT loan_id AS loan_id, COALESCE(SUM(amount), 0) AS paid '
-      'FROM loan_payments GROUP BY loan_id',
-      readsFrom: {_db.loanPayments},
-    ).get();
+    final paidRows = await _db
+        .customSelect(
+          'SELECT loan_id AS loan_id, COALESCE(SUM(amount), 0) AS paid '
+          'FROM loan_payments GROUP BY loan_id',
+          readsFrom: {_db.loanPayments},
+        )
+        .get();
     final paid = {
       for (final r in paidRows) r.read<int>('loan_id'): r.read<int>('paid'),
     };

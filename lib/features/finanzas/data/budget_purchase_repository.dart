@@ -37,7 +37,6 @@ class PurchaseView {
   }
 }
 
-
 class BudgetPurchaseRepository {
   BudgetPurchaseRepository(this._db, [this._notifications]);
 
@@ -49,17 +48,21 @@ class BudgetPurchaseRepository {
     return DateFormat('yyyy-MM').format(x);
   }
 
-  Stream<List<BudgetProgress>> watchBudgetsForMonth(String month) {
-    return (_db.select(_db.budgets)..where((b) => b.month.equals(month)))
-        .watch()
-        .asyncMap((budgets) async {
+  Stream<List<BudgetProgress>> watchBudgetsForMonth(
+    String month, {
+    int? spaceId,
+  }) {
+    return (_db.select(
+      _db.budgets,
+    )..where((b) => b.month.equals(month))).watch().asyncMap((budgets) async {
       if (budgets.isEmpty) return const <BudgetProgress>[];
       final cats = await _db.select(_db.categories).get();
       final catMap = {for (final c in cats) c.id: c};
       final start = DateTime.parse('$month-01').toUtc();
       final end = DateTime(start.year, start.month + 1).toUtc();
-      final spentRows = await _db.customSelect(
-        '''
+      final spentRows = await _db
+          .customSelect(
+            '''
 SELECT t.category_id AS category_id, a.currency AS currency,
        COALESCE(SUM(t.amount), 0) AS spent
 FROM transactions t
@@ -67,18 +70,22 @@ INNER JOIN accounts a ON a.id = t.account_id
 WHERE t.kind = 'expense'
   AND t.date >= ? AND t.date < ?
   AND t.category_id IS NOT NULL
+  ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY t.category_id, a.currency
 ''',
-        variables: [
-          Variable.withDateTime(start),
-          Variable.withDateTime(end),
-        ],
-        readsFrom: {_db.transactions, _db.accounts},
-      ).get();
+            variables: [
+              Variable.withDateTime(start),
+              Variable.withDateTime(end),
+              if (spaceId != null) Variable.withInt(spaceId),
+            ],
+            readsFrom: {_db.transactions, _db.accounts},
+          )
+          .get();
       final spentMap = <(int, String), int>{
         for (final r in spentRows)
-          (r.read<int>('category_id'), r.read<String>('currency')):
-              r.read<int>('spent'),
+          (r.read<int>('category_id'), r.read<String>('currency')): r.read<int>(
+            'spent',
+          ),
       };
 
       return [
@@ -111,17 +118,19 @@ GROUP BY t.category_id, a.currency
       );
       return id;
     }
-    final existing = await (_db.select(_db.budgets)
-          ..where((b) => b.categoryId.equals(categoryId))
-          ..where((b) => b.month.equals(month)))
-        .getSingleOrNull();
+    final existing =
+        await (_db.select(_db.budgets)
+              ..where((b) => b.categoryId.equals(categoryId))
+              ..where((b) => b.month.equals(month)))
+            .getSingleOrNull();
     if (existing != null) {
-      await (_db.update(_db.budgets)
-            ..where((b) => b.id.equals(existing.id)))
+      await (_db.update(_db.budgets)..where((b) => b.id.equals(existing.id)))
           .write(BudgetsCompanion(limitAmount: Value(limitAmount)));
       return existing.id;
     }
-    return _db.into(_db.budgets).insert(
+    return _db
+        .into(_db.budgets)
+        .insert(
           BudgetsCompanion.insert(
             categoryId: categoryId,
             month: month,
@@ -136,10 +145,9 @@ GROUP BY t.category_id, a.currency
   }
 
   Stream<List<PurchaseView>> watchPurchases({bool includeBought = false}) {
-    return (_db.select(_db.plannedPurchases)
-          ..orderBy([(p) => OrderingTerm.asc(p.targetDate)]))
-        .watch()
-        .map((list) {
+    return (_db.select(
+      _db.plannedPurchases,
+    )..orderBy([(p) => OrderingTerm.asc(p.targetDate)])).watch().map((list) {
       final filtered = includeBought
           ? list
           : list.where((p) => p.status == 'planned').toList();
@@ -154,7 +162,9 @@ GROUP BY t.category_id, a.currency
     int savedSoFar = 0,
     DateTime? targetDate,
   }) async {
-    final id = await _db.into(_db.plannedPurchases).insert(
+    final id = await _db
+        .into(_db.plannedPurchases)
+        .insert(
           PlannedPurchasesCompanion.insert(
             name: name,
             currency: currency,
@@ -164,7 +174,9 @@ GROUP BY t.category_id, a.currency
           ),
         );
     if (targetDate != null) {
-      await _db.into(_db.events).insert(
+      await _db
+          .into(_db.events)
+          .insert(
             EventsCompanion.insert(
               title: 'Meta: $name',
               type: 'task',
@@ -183,10 +195,11 @@ GROUP BY t.category_id, a.currency
           );
       // Reprogramar avisos si hay servicio
       if (_notifications != null) {
-        final events = await (_db.select(_db.events)
-              ..where((e) => e.sourceType.equals('purchase'))
-              ..where((e) => e.sourceId.equals(id)))
-            .get();
+        final events =
+            await (_db.select(_db.events)
+                  ..where((e) => e.sourceType.equals('purchase'))
+                  ..where((e) => e.sourceId.equals(id)))
+                .get();
         for (final e in events) {
           await _notifications.scheduleForEvent(e);
         }
@@ -202,16 +215,18 @@ GROUP BY t.category_id, a.currency
     DateTime? date,
   }) {
     return _db.transaction(() async {
-      final p = await (_db.select(_db.plannedPurchases)
-            ..where((x) => x.id.equals(purchaseId)))
-          .getSingle();
+      final p = await (_db.select(
+        _db.plannedPurchases,
+      )..where((x) => x.id.equals(purchaseId))).getSingle();
       final next = p.savedSoFar + amount;
       await (_db.update(_db.plannedPurchases)
             ..where((x) => x.id.equals(purchaseId)))
           .write(PlannedPurchasesCompanion(savedSoFar: Value(next)));
 
       if (accountId != null) {
-        await _db.into(_db.transactions).insert(
+        await _db
+            .into(_db.transactions)
+            .insert(
               TransactionsCompanion.insert(
                 accountId: accountId,
                 kind: 'expense',
@@ -230,16 +245,16 @@ GROUP BY t.category_id, a.currency
     int? accountId,
   }) {
     return _db.transaction(() async {
-      final p = await (_db.select(_db.plannedPurchases)
-            ..where((x) => x.id.equals(purchaseId)))
-          .getSingle();
+      final p = await (_db.select(
+        _db.plannedPurchases,
+      )..where((x) => x.id.equals(purchaseId))).getSingle();
       await (_db.update(_db.plannedPurchases)
             ..where((x) => x.id.equals(purchaseId)))
-          .write(
-        const PlannedPurchasesCompanion(status: Value('bought')),
-      );
+          .write(const PlannedPurchasesCompanion(status: Value('bought')));
       if (accountId != null && actualPrice > 0) {
-        await _db.into(_db.transactions).insert(
+        await _db
+            .into(_db.transactions)
+            .insert(
               TransactionsCompanion.insert(
                 accountId: accountId,
                 kind: 'expense',
@@ -249,10 +264,11 @@ GROUP BY t.category_id, a.currency
               ),
             );
       }
-      final events = await (_db.select(_db.events)
-            ..where((e) => e.sourceType.equals('purchase'))
-            ..where((e) => e.sourceId.equals(purchaseId)))
-          .get();
+      final events =
+          await (_db.select(_db.events)
+                ..where((e) => e.sourceType.equals('purchase'))
+                ..where((e) => e.sourceId.equals(purchaseId)))
+              .get();
       for (final e in events) {
         await (_db.update(_db.events)..where((x) => x.id.equals(e.id))).write(
           const EventsCompanion(done: Value(true)),
@@ -262,7 +278,8 @@ GROUP BY t.category_id, a.currency
   }
 
   Future<void> deletePurchase(int id) {
-    return (_db.delete(_db.plannedPurchases)..where((p) => p.id.equals(id)))
-        .go();
+    return (_db.delete(
+      _db.plannedPurchases,
+    )..where((p) => p.id.equals(id))).go();
   }
 }

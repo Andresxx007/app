@@ -129,6 +129,7 @@ class RecurringRepository {
     required DateTime today,
     DateTime? endDate,
     bool remind = true,
+    int? spaceId,
   }) {
     _validate(title, amount, kind);
     final due = firstDue(
@@ -150,6 +151,7 @@ class RecurringRepository {
             nextDue: due,
             endDate: Value(endDate == null ? null : _day(endDate)),
             remind: Value(remind),
+            spaceId: Value(spaceId ?? AppDatabase.personalSpaceId),
           ),
         );
   }
@@ -169,6 +171,7 @@ class RecurringRepository {
     required DateTime today,
     DateTime? endDate,
     required bool remind,
+    int? spaceId,
   }) async {
     _validate(title, amount, kind);
     final current = await get(id);
@@ -202,6 +205,7 @@ class RecurringRepository {
         endDate: Value(end),
         remind: Value(remind),
         active: Value(active),
+        spaceId: spaceId == null ? const Value.absent() : Value(spaceId),
       ),
     );
   }
@@ -261,6 +265,7 @@ class RecurringRepository {
         date: date ?? now,
         categoryId: r.categoryId,
         note: r.title,
+        spaceId: r.spaceId,
       );
       final adv = recurringAdvance(r);
       await (_db.update(_db.recurringRules)..where((x) => x.id.equals(id)))

@@ -174,6 +174,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 ),
                 _tile(
                   context,
+                  icon: Icons.folder_copy_outlined,
+                  title: 'Espacios',
+                  subtitle: 'Personal, negocio u otros',
+                  onTap: () => context.push('/cuenta/espacios'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.savings_outlined,
                   title: 'Compras planificadas',
                   subtitle: 'Metas de ahorro',

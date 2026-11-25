@@ -5,6 +5,7 @@ import '../../core/db/database.dart';
 import '../../core/money/fx_service.dart';
 import '../../core/providers.dart';
 import 'data/bank_yield_service.dart';
+import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
 
 final financeRepositoryProvider = Provider<FinanceRepository>((ref) {
@@ -18,8 +19,10 @@ final bankYieldServiceProvider = FutureProvider<BankYieldService>((ref) async {
 
 /// Interés de un mes cerrado que el usuario aún no registró ni ignoró.
 /// Nada se inserta solo: la tarjeta de la cuenta pide confirmación.
-final yieldProposalProvider =
-    FutureProvider.family<YieldProposal?, int>((ref, accountId) async {
+final yieldProposalProvider = FutureProvider.family<YieldProposal?, int>((
+  ref,
+  accountId,
+) async {
   final detail = await ref.watch(accountDetailProvider(accountId).future);
   if (detail == null) return null;
   final service = await ref.watch(bankYieldServiceProvider.future);
@@ -81,22 +84,20 @@ class FinancePrefsNotifier extends Notifier<FinancePrefs> {
         'separate' => TotalDisplay.separate,
         _ => TotalDisplay.bob,
       },
-      fxPreference:
-          fx == 'parallel' ? FxPreference.parallel : FxPreference.official,
+      fxPreference: fx == 'parallel'
+          ? FxPreference.parallel
+          : FxPreference.official,
     );
   }
 
   Future<void> setTotalDisplay(TotalDisplay v) async {
     state = state.copyWith(totalDisplay: v);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _kDisplay,
-      switch (v) {
-        TotalDisplay.bob => 'bob',
-        TotalDisplay.usd => 'usd',
-        TotalDisplay.separate => 'separate',
-      },
-    );
+    await prefs.setString(_kDisplay, switch (v) {
+      TotalDisplay.bob => 'bob',
+      TotalDisplay.usd => 'usd',
+      TotalDisplay.separate => 'separate',
+    });
   }
 
   Future<void> setFxPreference(FxPreference v) async {
@@ -111,8 +112,8 @@ class FinancePrefsNotifier extends Notifier<FinancePrefs> {
 
 final financePrefsProvider =
     NotifierProvider<FinancePrefsNotifier, FinancePrefs>(
-  FinancePrefsNotifier.new,
-);
+      FinancePrefsNotifier.new,
+    );
 
 final fxRatesProvider = StreamProvider<FxRates>((ref) {
   return ref.watch(fxServiceProvider).watchRates();
@@ -122,19 +123,24 @@ final accountsProvider = StreamProvider<List<AccountBalance>>((ref) {
   return ref.watch(financeRepositoryProvider).watchAccountBalances();
 });
 
-final recentTransactionsProvider =
-    StreamProvider<List<Transaction>>((ref) {
-  return ref.watch(financeRepositoryProvider).watchRecentTransactions();
+final recentTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  return ref
+      .watch(financeRepositoryProvider)
+      .watchRecentTransactions(spaceId: ref.watch(activeSpaceProvider));
 });
 
 /// Historial completo (T6). Resumen sigue usando [recentTransactionsProvider]
 /// solo como “últimos” en la home.
 final allTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
-  return ref.watch(financeRepositoryProvider).watchAllTransactions();
+  return ref
+      .watch(financeRepositoryProvider)
+      .watchAllTransactions(spaceId: ref.watch(activeSpaceProvider));
 });
 
-final categoriesProvider =
-    StreamProvider.family<List<Category>, String>((ref, kind) {
+final categoriesProvider = StreamProvider.family<List<Category>, String>((
+  ref,
+  kind,
+) {
   return ref.watch(financeRepositoryProvider).watchCategories(kind);
 });
 
@@ -142,9 +148,13 @@ final allCategoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(financeRepositoryProvider).watchAllCategories();
 });
 
-final accountDetailProvider =
-    StreamProvider.family<AccountBalance?, int>((ref, id) {
-  return ref.watch(financeRepositoryProvider).watchAccountBalances().map((list) {
+final accountDetailProvider = StreamProvider.family<AccountBalance?, int>((
+  ref,
+  id,
+) {
+  return ref.watch(financeRepositoryProvider).watchAccountBalances().map((
+    list,
+  ) {
     for (final b in list) {
       if (b.account.id == id) return b;
     }
@@ -154,10 +164,10 @@ final accountDetailProvider =
 
 final accountTransactionsProvider =
     StreamProvider.family<List<Transaction>, int>((ref, accountId) {
-  return ref
-      .watch(financeRepositoryProvider)
-      .watchAccountTransactions(accountId);
-});
+      return ref
+          .watch(financeRepositoryProvider)
+          .watchAccountTransactions(accountId);
+    });
 
 final monthSummaryProvider = FutureProvider<MonthSummary>((ref) async {
   // Refresca con cualquier cambio de cuentas o historial (no solo los últimos 20).
@@ -168,5 +178,9 @@ final monthSummaryProvider = FutureProvider<MonthSummary>((ref) async {
   final rateE4 = rates.activeE4(prefs.fxKind);
   return ref
       .read(financeRepositoryProvider)
-      .monthSummary(DateTime.now(), rateE4);
+      .monthSummary(
+        DateTime.now(),
+        rateE4,
+        spaceId: ref.watch(activeSpaceProvider),
+      );
 });

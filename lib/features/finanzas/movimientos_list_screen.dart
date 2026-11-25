@@ -14,6 +14,8 @@ import '../../core/export/movements_csv.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../espacios/space_filter_bar.dart';
+import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
 import 'loan_providers.dart';
 import 'movement_filters.dart';
@@ -97,6 +99,10 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
           <Category>[])
         c.id: c.name,
     };
+    final spaceNames = {
+      for (final s in ref.read(allSpacesProvider).asData?.value ?? <Space>[])
+        s.id: s.name,
+    };
     const outKinds = {'expense', 'transfer_out', 'loan_out', 'invest_out'};
     final rows = [
       for (final t in list.reversed)
@@ -108,6 +114,7 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
           category: cats[t.categoryId] ?? '',
           cents: outKinds.contains(t.kind) ? -t.amount : t.amount,
           note: t.note ?? '',
+          space: spaceNames[t.spaceId] ?? '',
         ),
     ];
     try {
@@ -191,6 +198,10 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
       ),
       body: Column(
         children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SpaceFilterBar(),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: TextField(

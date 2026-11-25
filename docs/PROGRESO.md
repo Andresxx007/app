@@ -44,7 +44,7 @@ antes de cada commit · nada de ✅ sin ejecutar.
 |---|---|---|
 | 1.7-0 Plan | hecho | Este documento |
 | 1.7-1 Migración 8→9 | hecho | `test/migration_8_to_9_test.dart` (5 pruebas) |
-| 1.7-2 Espacios | pendiente | |
+| 1.7-2 Espacios | hecho | 359 pruebas en verde; `test/spaces_test.dart` (15), `test/spaces_widgets_test.dart` (3). Sin probar en teléfono real. Notas: los préstamos no tienen espacio (sus movimientos nacen en Personal y «Hoy» muestra los préstamos siempre); el selector y el filtro solo aparecen si hay más de un espacio; el filtro activo se recuerda y vuelve a «Todo» si ese espacio se archiva. |
 | 1.7-3 Metas y apartar | pendiente | |
 | 1.7-4 Libro de dólares | pendiente | |
 | 1.7-5 Recibos | pendiente | |

@@ -61,10 +61,11 @@ class Transactions extends Table {
   IntColumn get fxRateE4 => integer().nullable()();
   TextColumn get fxKind => text().nullable()(); // official | parallel
 
-  /// Etiqueta de espacio (1.7). Nulo solo si se borró el espacio.
-  IntColumn get spaceId => integer()
-      .nullable()
-      .references(Spaces, #id, onDelete: KeyAction.setNull)();
+  /// Etiqueta de espacio (1.7). Por defecto «Personal» (id 1), así cualquier
+  /// punto que inserte un movimiento sin elegir queda en Personal. Sin FK: SQLite
+  /// no deja agregar una columna con REFERENCES y valor por defecto.
+  IntColumn get spaceId =>
+      integer().nullable().withDefault(const Constant(1))();
 }
 
 class Loans extends Table {
@@ -194,9 +195,8 @@ class RecurringRules extends Table {
   DateTimeColumn get endDate => dateTime().nullable()();
   BoolColumn get remind => boolean().withDefault(const Constant(true))();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
-  IntColumn get spaceId => integer()
-      .nullable()
-      .references(Spaces, #id, onDelete: KeyAction.setNull)();
+  IntColumn get spaceId =>
+      integer().nullable().withDefault(const Constant(1))();
 }
 
 /// Espacio (1.7): etiqueta para separar «Personal» de un negocio, etc. Las

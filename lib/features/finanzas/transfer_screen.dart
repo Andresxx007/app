@@ -6,6 +6,8 @@ import '../../app/theme.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/account_picker.dart';
 import '../../shared/widgets/amount_field.dart';
+import '../espacios/space_field.dart';
+import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
 import 'dictado/dictation_logic.dart';
 import 'providers.dart';
@@ -23,6 +25,7 @@ class TransferScreen extends ConsumerStatefulWidget {
 class _TransferScreenState extends ConsumerState<TransferScreen> {
   int? _fromId;
   int? _toId;
+  int? _spaceId;
   final _amountFrom = TextEditingController();
   final _amountTo = TextEditingController();
   final _note = TextEditingController();
@@ -170,7 +173,9 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
             fxRateE4: (fromCur == toCur || rateE4 <= 0) ? null : rateE4,
             fxKind: (fromCur == toCur || rateE4 <= 0) ? null : fxKind,
+            spaceId: _spaceId,
           );
+      if (_spaceId != null) await rememberLastSpace(_spaceId!);
       ref.invalidate(accountsProvider);
       ref.invalidate(recentTransactionsProvider);
       ref.invalidate(allTransactionsProvider);
@@ -354,6 +359,10 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 ),
               ],
               const SizedBox(height: 14),
+              SpaceField(
+                value: _spaceId,
+                onChanged: (id) => setState(() => _spaceId = id),
+              ),
               TextField(
                 controller: _note,
                 decoration: const InputDecoration(

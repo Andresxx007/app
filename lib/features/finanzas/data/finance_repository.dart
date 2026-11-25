@@ -13,12 +13,7 @@ class DuplicateAccountException implements Exception {
   String toString() => message;
 }
 
-const _positiveKinds = {
-  'income',
-  'transfer_in',
-  'loan_in',
-  'invest_in',
-};
+const _positiveKinds = {'income', 'transfer_in', 'loan_in', 'invest_in'};
 
 int signedAmount(String kind, int amount) =>
     _positiveKinds.contains(kind) ? amount : -amount;
@@ -61,14 +56,15 @@ class FinanceRepository {
   }
 
   Future<Account?> getAccount(int id) {
-    return (_db.select(_db.accounts)..where((a) => a.id.equals(id)))
-        .getSingleOrNull();
+    return (_db.select(
+      _db.accounts,
+    )..where((a) => a.id.equals(id))).getSingleOrNull();
   }
 
   Future<List<Account>> loadBankAccounts() {
-    return (_db.select(_db.accounts)
-          ..where((a) => a.type.equals('bank') & a.archived.equals(false)))
-        .get();
+    return (_db.select(
+      _db.accounts,
+    )..where((a) => a.type.equals('bank') & a.archived.equals(false))).get();
   }
 
   Future<List<Transaction>> loadAccountTransactions(int accountId) {
@@ -107,7 +103,9 @@ class FinanceRepository {
       throw ArgumentError('El nombre no puede estar vacío');
     }
     await _assertCategoryNameFree(trimmed, kind);
-    return _db.into(_db.categories).insert(
+    return _db
+        .into(_db.categories)
+        .insert(
           CategoriesCompanion.insert(
             name: trimmed,
             kind: kind,
@@ -123,9 +121,9 @@ class FinanceRepository {
   }
 
   Future<void> _assertCategoryNameFree(String name, String kind) async {
-    final existing = await (_db.select(_db.categories)
-          ..where((c) => c.kind.equals(kind) & c.archived.equals(false)))
-        .get();
+    final existing = await (_db.select(
+      _db.categories,
+    )..where((c) => c.kind.equals(kind) & c.archived.equals(false))).get();
     final lower = name.toLowerCase();
     for (final c in existing) {
       if (c.name.trim().toLowerCase() == lower) {
@@ -141,9 +139,9 @@ class FinanceRepository {
     String? bankCode,
     int? excludeId,
   }) async {
-    final accounts = await (_db.select(_db.accounts)
-          ..where((a) => a.archived.equals(false)))
-        .get();
+    final accounts = await (_db.select(
+      _db.accounts,
+    )..where((a) => a.archived.equals(false))).get();
     final template = bankCode != null ? templateByCode(bankCode) : null;
     final isCustom = template?.customizable == true;
     final nameKey = name.trim().toLowerCase();
@@ -183,17 +181,25 @@ class FinanceRepository {
     }
   }
 
-  Stream<List<Transaction>> watchRecentTransactions({int limit = 20}) {
-    return (_db.select(_db.transactions)
-          ..orderBy([(t) => OrderingTerm.desc(t.date)])
-          ..limit(limit))
-        .watch();
+  Stream<List<Transaction>> watchRecentTransactions({
+    int limit = 20,
+    int? spaceId,
+  }) {
+    final q = _db.select(_db.transactions)
+      ..orderBy([(t) => OrderingTerm.desc(t.date)])
+      ..limit(limit);
+    if (spaceId != null) q.where((t) => t.spaceId.equals(spaceId));
+    return q.watch();
   }
 
   /// Historial completo (o los últimos [limit] si se indica).
-  Stream<List<Transaction>> watchAllTransactions({int? limit}) {
+  Stream<List<Transaction>> watchAllTransactions({int? limit, int? spaceId}) {
     final q = _db.select(_db.transactions)
-      ..orderBy([(t) => OrderingTerm.desc(t.date), (t) => OrderingTerm.desc(t.id)]);
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.date),
+        (t) => OrderingTerm.desc(t.id),
+      ]);
+    if (spaceId != null) q.where((t) => t.spaceId.equals(spaceId));
     if (limit != null) q.limit(limit);
     return q.watch();
   }
@@ -219,8 +225,9 @@ class FinanceRepository {
       return account.initialBalance +
           txs.fold<int>(0, (s, t) => s + signedAmount(t.kind, t.amount));
     }
-    final row = await _db.customSelect(
-      '''
+    final row = await _db
+        .customSelect(
+          '''
 SELECT a.initial_balance + COALESCE(SUM(
   CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
        THEN t.amount ELSE -t.amount END), 0) AS balance
@@ -228,15 +235,17 @@ FROM accounts a
 LEFT JOIN transactions t ON t.account_id = a.id
 WHERE a.id = ?
 ''',
-      variables: [Variable.withInt(account.id)],
-      readsFrom: {_db.accounts, _db.transactions},
-    ).getSingle();
+          variables: [Variable.withInt(account.id)],
+          readsFrom: {_db.accounts, _db.transactions},
+        )
+        .getSingle();
     return row.read<int>('balance');
   }
 
   Stream<List<AccountBalance>> watchAccountBalances() {
-    return _db.customSelect(
-      '''
+    return _db
+        .customSelect(
+          '''
 SELECT a.*,
        a.initial_balance + COALESCE(SUM(
          CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
@@ -247,36 +256,46 @@ WHERE a.archived = 0
 GROUP BY a.id
 ORDER BY a.name COLLATE NOCASE
 ''',
-      readsFrom: {_db.accounts, _db.transactions},
-    ).watch().map((rows) {
-      return [
-        for (final r in rows)
-          AccountBalance(
-            account: _db.accounts.map(r.data),
-            balance: r.read<int>('balance'),
-          ),
-      ];
-    });
+          readsFrom: {_db.accounts, _db.transactions},
+        )
+        .watch()
+        .map((rows) {
+          return [
+            for (final r in rows)
+              AccountBalance(
+                account: _db.accounts.map(r.data),
+                balance: r.read<int>('balance'),
+              ),
+          ];
+        });
   }
 
-  Future<MonthSummary> monthSummary(DateTime month, int rateE4) async {
+  Future<MonthSummary> monthSummary(
+    DateTime month,
+    int rateE4, {
+    int? spaceId,
+  }) async {
     final start = DateTime(month.year, month.month).toUtc();
     final end = DateTime(month.year, month.month + 1).toUtc();
-    final rows = await _db.customSelect(
-      '''
+    final rows = await _db
+        .customSelect(
+          '''
 SELECT a.currency AS currency, t.kind AS kind, SUM(t.amount) AS total
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 WHERE t.date >= ? AND t.date < ?
   AND t.kind IN ('income', 'expense')
+  ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY a.currency, t.kind
 ''',
-      variables: [
-        Variable.withDateTime(start),
-        Variable.withDateTime(end),
-      ],
-      readsFrom: {_db.accounts, _db.transactions},
-    ).get();
+          variables: [
+            Variable.withDateTime(start),
+            Variable.withDateTime(end),
+            if (spaceId != null) Variable.withInt(spaceId),
+          ],
+          readsFrom: {_db.accounts, _db.transactions},
+        )
+        .get();
 
     var incomeBob = 0, expenseBob = 0, incomeUsd = 0, expenseUsd = 0;
     for (final r in rows) {
@@ -333,7 +352,9 @@ GROUP BY a.currency, t.kind
     final now = DateTime.now().toUtc();
     // initialBalance = “cuánto tengo ahora”.
     // declaredBalance queda alineado para conciliación futura.
-    return _db.into(_db.accounts).insert(
+    return _db
+        .into(_db.accounts)
+        .insert(
           AccountsCompanion.insert(
             name: name,
             type: type,
@@ -381,23 +402,28 @@ GROUP BY a.currency, t.kind
             ? Value(DateTime.now().toUtc())
             : const Value.absent(),
         archived: archived != null ? Value(archived) : const Value.absent(),
-        yieldEnabled:
-            yieldEnabled != null ? Value(yieldEnabled) : const Value.absent(),
-        yieldRateBps:
-            yieldRateBps != null ? Value(yieldRateBps) : const Value.absent(),
-        yieldTaxBps:
-            yieldTaxBps != null ? Value(yieldTaxBps) : const Value.absent(),
+        yieldEnabled: yieldEnabled != null
+            ? Value(yieldEnabled)
+            : const Value.absent(),
+        yieldRateBps: yieldRateBps != null
+            ? Value(yieldRateBps)
+            : const Value.absent(),
+        yieldTaxBps: yieldTaxBps != null
+            ? Value(yieldTaxBps)
+            : const Value.absent(),
       ),
     );
   }
 
   /// Cuenta del último ingreso o gasto anotado.
   Future<int?> lastUsedAccountId() async {
-    final row = await _db.customSelect(
-      "SELECT account_id FROM transactions WHERE kind IN ('income','expense') "
-      'ORDER BY date DESC, id DESC LIMIT 1',
-      readsFrom: {_db.transactions},
-    ).getSingleOrNull();
+    final row = await _db
+        .customSelect(
+          "SELECT account_id FROM transactions WHERE kind IN ('income','expense') "
+          'ORDER BY date DESC, id DESC LIMIT 1',
+          readsFrom: {_db.transactions},
+        )
+        .getSingleOrNull();
     return row?.read<int>('account_id');
   }
 
@@ -410,8 +436,11 @@ GROUP BY a.currency, t.kind
     String? note,
     int? fxRateE4,
     String? fxKind,
+    int? spaceId,
   }) {
-    return _db.into(_db.transactions).insert(
+    return _db
+        .into(_db.transactions)
+        .insert(
           TransactionsCompanion.insert(
             accountId: accountId,
             kind: kind,
@@ -421,6 +450,7 @@ GROUP BY a.currency, t.kind
             note: Value(note),
             fxRateE4: Value(fxRateE4),
             fxKind: Value(fxKind),
+            spaceId: Value(spaceId ?? AppDatabase.personalSpaceId),
           ),
         );
   }
@@ -434,10 +464,13 @@ GROUP BY a.currency, t.kind
     String? note,
     int? fxRateE4,
     String? fxKind,
+    int? spaceId,
   }) {
     return _db.transaction(() async {
       // Usamos el id de la primera pata como grupo (evita colisiones por timestamp).
-      final outId = await _db.into(_db.transactions).insert(
+      final outId = await _db
+          .into(_db.transactions)
+          .insert(
             TransactionsCompanion.insert(
               accountId: fromId,
               kind: 'transfer_out',
@@ -446,11 +479,14 @@ GROUP BY a.currency, t.kind
               note: Value(note),
               fxRateE4: Value(fxRateE4),
               fxKind: Value(fxKind),
+              spaceId: Value(spaceId ?? AppDatabase.personalSpaceId),
             ),
           );
       await (_db.update(_db.transactions)..where((t) => t.id.equals(outId)))
           .write(TransactionsCompanion(transferGroup: Value(outId)));
-      await _db.into(_db.transactions).insert(
+      await _db
+          .into(_db.transactions)
+          .insert(
             TransactionsCompanion.insert(
               accountId: toId,
               kind: 'transfer_in',
@@ -460,6 +496,7 @@ GROUP BY a.currency, t.kind
               transferGroup: Value(outId),
               fxRateE4: Value(fxRateE4),
               fxKind: Value(fxKind),
+              spaceId: Value(spaceId ?? AppDatabase.personalSpaceId),
             ),
           );
     });
@@ -473,6 +510,7 @@ GROUP BY a.currency, t.kind
     required DateTime date,
     int? categoryId,
     String? note,
+    int? spaceId,
   }) {
     if (kind != 'income' && kind != 'expense') {
       throw ArgumentError('Solo se editan ingresos y gastos');
@@ -485,6 +523,7 @@ GROUP BY a.currency, t.kind
         date: Value(date.toUtc()),
         categoryId: Value(categoryId),
         note: Value(note),
+        spaceId: spaceId == null ? const Value.absent() : Value(spaceId),
       ),
     );
   }
@@ -497,18 +536,18 @@ GROUP BY a.currency, t.kind
   /// Devuelve un paquete para poder deshacer.
   Future<DeletedTxBundle?> deleteTransactionSmart(int id) {
     return _db.transaction(() async {
-      final tx = await (_db.select(_db.transactions)
-            ..where((t) => t.id.equals(id)))
-          .getSingleOrNull();
+      final tx = await (_db.select(
+        _db.transactions,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
       if (tx == null) return null;
 
       if (tx.transferGroup != null) {
-        final legs = await (_db.select(_db.transactions)
-              ..where((t) => t.transferGroup.equals(tx.transferGroup!)))
-            .get();
-        await (_db.delete(_db.transactions)
-              ..where((t) => t.transferGroup.equals(tx.transferGroup!)))
-            .go();
+        final legs = await (_db.select(
+          _db.transactions,
+        )..where((t) => t.transferGroup.equals(tx.transferGroup!))).get();
+        await (_db.delete(
+          _db.transactions,
+        )..where((t) => t.transferGroup.equals(tx.transferGroup!))).go();
         return DeletedTxBundle(transactions: legs);
       }
 
@@ -517,11 +556,12 @@ GROUP BY a.currency, t.kind
 
       if (tx.loanId != null &&
           (tx.kind == 'loan_in' || tx.kind == 'loan_out')) {
-        final pays = await (_db.select(_db.loanPayments)
-              ..where((p) => p.loanId.equals(tx.loanId!))
-              ..where((p) => p.accountId.equals(tx.accountId))
-              ..where((p) => p.amount.equals(tx.amount)))
-            .get();
+        final pays =
+            await (_db.select(_db.loanPayments)
+                  ..where((p) => p.loanId.equals(tx.loanId!))
+                  ..where((p) => p.accountId.equals(tx.accountId))
+                  ..where((p) => p.amount.equals(tx.amount)))
+                .get();
         if (pays.isNotEmpty) {
           LoanPayment? best;
           var bestDiff = 1 << 30;
@@ -535,13 +575,13 @@ GROUP BY a.currency, t.kind
           final matched = best;
           if (matched != null) {
             removedPay = matched;
-            final loan = await (_db.select(_db.loans)
-                  ..where((l) => l.id.equals(tx.loanId!)))
-                .getSingle();
+            final loan = await (_db.select(
+              _db.loans,
+            )..where((l) => l.id.equals(tx.loanId!))).getSingle();
             previousLoanStatus = loan.status;
-            await (_db.delete(_db.loanPayments)
-                  ..where((p) => p.id.equals(matched.id)))
-                .go();
+            await (_db.delete(
+              _db.loanPayments,
+            )..where((p) => p.id.equals(matched.id))).go();
             if (loan.status == 'closed') {
               await (_db.update(_db.loans)
                     ..where((l) => l.id.equals(tx.loanId!)))
@@ -563,7 +603,9 @@ GROUP BY a.currency, t.kind
   Future<void> restoreDeleted(DeletedTxBundle bundle) {
     return _db.transaction(() async {
       for (final t in bundle.transactions) {
-        await _db.into(_db.transactions).insert(
+        await _db
+            .into(_db.transactions)
+            .insert(
               TransactionsCompanion(
                 id: Value(t.id),
                 accountId: Value(t.accountId),
@@ -577,12 +619,15 @@ GROUP BY a.currency, t.kind
                 transferGroup: Value(t.transferGroup),
                 fxRateE4: Value(t.fxRateE4),
                 fxKind: Value(t.fxKind),
+                spaceId: Value(t.spaceId),
               ),
             );
       }
       final pay = bundle.loanPayment;
       if (pay != null) {
-        await _db.into(_db.loanPayments).insert(
+        await _db
+            .into(_db.loanPayments)
+            .insert(
               LoanPaymentsCompanion(
                 id: Value(pay.id),
                 loanId: Value(pay.loanId),
@@ -592,11 +637,8 @@ GROUP BY a.currency, t.kind
               ),
             );
         if (bundle.previousLoanStatus != null) {
-          await (_db.update(_db.loans)
-                ..where((l) => l.id.equals(pay.loanId)))
-              .write(
-            LoansCompanion(status: Value(bundle.previousLoanStatus!)),
-          );
+          await (_db.update(_db.loans)..where((l) => l.id.equals(pay.loanId)))
+              .write(LoansCompanion(status: Value(bundle.previousLoanStatus!)));
         }
       }
     });

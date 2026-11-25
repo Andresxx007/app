@@ -2,16 +2,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../agenda/agenda_providers.dart';
+import '../espacios/space_providers.dart';
 import 'hoy_repository.dart';
 import 'money_reminder_service.dart';
 
 /// Datos de «Hoy». Se recalculan solos cuando cambia algo que los alimenta.
 final hoyProvider = StreamProvider.autoDispose<HoyData>((ref) {
-  return HoyRepository(ref.watch(databaseProvider)).watch();
+  return HoyRepository(
+    ref.watch(databaseProvider),
+    spaceId: ref.watch(activeSpaceProvider),
+  ).watch();
 });
 
 final closeDayProvider = StreamProvider.autoDispose<CloseDayData>((ref) {
-  return HoyRepository(ref.watch(databaseProvider)).watchCloseDay();
+  return HoyRepository(
+    ref.watch(databaseProvider),
+    spaceId: ref.watch(activeSpaceProvider),
+  ).watchCloseDay();
 });
 
 final moneyReminderServiceProvider = Provider<MoneyReminderService>((ref) {

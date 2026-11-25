@@ -10,6 +10,7 @@ class CsvMovement {
     required this.category,
     required this.cents,
     required this.note,
+    this.space = '',
   });
 
   final DateTime date;
@@ -21,6 +22,7 @@ class CsvMovement {
   /// Con signo: positivo entra dinero, negativo sale.
   final int cents;
   final String note;
+  final String space;
 }
 
 /// CSV para Excel: separador `;`, coma decimal, UTF-8 con BOM, fin de línea CRLF.
@@ -35,6 +37,7 @@ class MovementsCsv {
     'Categoría',
     'Monto',
     'Nota',
+    'Espacio',
   ];
 
   /// 123456 → `1234,56`; −5 → `-0,05`. Aritmética entera, sin miles.
@@ -79,6 +82,7 @@ class MovementsCsv {
             field(r.category),
             amount(r.cents),
             field(r.note),
+            field(r.space),
           ].join(';'),
         )
         ..write('\r\n');

@@ -9,6 +9,8 @@ import '../../../core/money/money.dart';
 import '../../../core/money/recurrence.dart';
 import '../../../shared/widgets/amount_field.dart';
 import '../../../shared/widgets/safe_bottom.dart';
+import '../../espacios/space_field.dart';
+import '../../espacios/space_providers.dart';
 import '../data/finance_repository.dart';
 import '../data/recurring_repository.dart';
 import '../providers.dart';
@@ -31,6 +33,7 @@ class _RecurrenteFormScreenState extends ConsumerState<RecurrenteFormScreen> {
   String _kind = 'expense';
   int? _accountId;
   int? _categoryId;
+  int? _spaceId;
   RecurrenceFrequency _frequency = RecurrenceFrequency.monthly;
   int _dayOfMonth = DateTime.now().day;
   int _weekday = DateTime.now().weekday;
@@ -74,6 +77,7 @@ class _RecurrenteFormScreenState extends ConsumerState<RecurrenteFormScreen> {
       _kind = r.kind;
       _accountId = r.accountId;
       _categoryId = r.categoryId;
+      _spaceId = r.spaceId;
       final whole = r.amount ~/ 100;
       _amount.text = '$whole,${(r.amount % 100).toString().padLeft(2, '0')}';
       _frequency = recurringFrequency(r);
@@ -151,6 +155,7 @@ class _RecurrenteFormScreenState extends ConsumerState<RecurrenteFormScreen> {
           today: today,
           endDate: _endDate,
           remind: _remind,
+          spaceId: _spaceId,
         );
       } else {
         await repo.create(
@@ -165,8 +170,10 @@ class _RecurrenteFormScreenState extends ConsumerState<RecurrenteFormScreen> {
           today: today,
           endDate: _endDate,
           remind: _remind,
+          spaceId: _spaceId,
         );
       }
+      if (_spaceId != null) await rememberLastSpace(_spaceId!);
       if (mounted) context.pop();
     } catch (_) {
       if (!mounted) return;
@@ -294,7 +301,12 @@ class _RecurrenteFormScreenState extends ConsumerState<RecurrenteFormScreen> {
                   ],
                   onChanged: (v) => setState(() => _categoryId = v),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                SpaceField(
+                  value: _spaceId,
+                  onChanged: (id) => setState(() => _spaceId = id),
+                ),
+                const SizedBox(height: 4),
                 Text(
                   '¿Cada cuánto?',
                   style: Theme.of(context).textTheme.titleSmall,

@@ -45,14 +45,16 @@ END''';
 
   Future<List<CategorySpend>> expensesByCategory(
     DateTime month,
-    int rateE4,
-  ) async {
+    int rateE4, {
+    int? spaceId,
+  }) async {
     final start = DateTime(month.year, month.month).toUtc();
     final end = DateTime(month.year, month.month + 1).toUtc();
     final bob = _toBobExpr('t.amount', 'a.currency', rateE4);
 
-    final rows = await _db.customSelect(
-      '''
+    final rows = await _db
+        .customSelect(
+          '''
 SELECT t.category_id AS category_id,
        COALESCE(c.name, 'Sin categoría') AS name,
        COALESCE(SUM($bob), 0) AS amount_bob
@@ -61,15 +63,18 @@ INNER JOIN accounts a ON a.id = t.account_id
 LEFT JOIN categories c ON c.id = t.category_id
 WHERE t.kind = 'expense'
   AND t.date >= ? AND t.date < ?
+  ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY t.category_id, c.name
 ORDER BY amount_bob DESC
 ''',
-      variables: [
-        Variable.withDateTime(start),
-        Variable.withDateTime(end),
-      ],
-      readsFrom: {_db.transactions, _db.accounts, _db.categories},
-    ).get();
+          variables: [
+            Variable.withDateTime(start),
+            Variable.withDateTime(end),
+            if (spaceId != null) Variable.withInt(spaceId),
+          ],
+          readsFrom: {_db.transactions, _db.accounts, _db.categories},
+        )
+        .get();
 
     return [
       for (final r in rows)
@@ -83,7 +88,11 @@ ORDER BY amount_bob DESC
     ];
   }
 
-  Future<List<MonthFlow>> lastMonths(int count, int rateE4) async {
+  Future<List<MonthFlow>> lastMonths(
+    int count,
+    int rateE4, {
+    int? spaceId,
+  }) async {
     final now = DateTime.now();
     final bob = _toBobExpr('t.amount', 'a.currency', rateE4);
     final result = <MonthFlow>[];
@@ -92,21 +101,25 @@ ORDER BY amount_bob DESC
       final m = DateTime(now.year, now.month - i);
       final start = DateTime(m.year, m.month).toUtc();
       final end = DateTime(m.year, m.month + 1).toUtc();
-      final rows = await _db.customSelect(
-        '''
+      final rows = await _db
+          .customSelect(
+            '''
 SELECT t.kind AS kind, COALESCE(SUM($bob), 0) AS total_bob
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 WHERE t.date >= ? AND t.date < ?
   AND t.kind IN ('income', 'expense')
+  ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY t.kind
 ''',
-        variables: [
-          Variable.withDateTime(start),
-          Variable.withDateTime(end),
-        ],
-        readsFrom: {_db.transactions, _db.accounts},
-      ).get();
+            variables: [
+              Variable.withDateTime(start),
+              Variable.withDateTime(end),
+              if (spaceId != null) Variable.withInt(spaceId),
+            ],
+            readsFrom: {_db.transactions, _db.accounts},
+          )
+          .get();
 
       var income = 0;
       var expense = 0;

@@ -34,16 +34,17 @@ void main() {
         category: 'Comida',
         cents: -2550,
         note: 'Almuerzo; con Ana',
+        space: 'Pris Studio',
       ),
     ];
     final bytes = MovementsCsv.bytes(rows);
     expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
     final text = utf8.decode(bytes.skip(3).toList());
     final lines = text.split('\r\n');
-    expect(lines[0], 'Fecha;Cuenta;Moneda;Tipo;Categoría;Monto;Nota');
+    expect(lines[0], 'Fecha;Cuenta;Moneda;Tipo;Categoría;Monto;Nota;Espacio');
     expect(
       lines[1],
-      '2026-11-03;Efectivo;BOB;Gasto;Comida;-25,50;"Almuerzo; con Ana"',
+      '2026-11-03;Efectivo;BOB;Gasto;Comida;-25,50;"Almuerzo; con Ana";Pris Studio',
     );
   });
 }

@@ -12,6 +12,8 @@ import '../../core/money/quick_entry_parser.dart';
 import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../espacios/space_field.dart';
+import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
 import 'dictado/dictation_logic.dart';
 import 'dictado/dictation_sheet.dart';
@@ -38,6 +40,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
   late String _kind;
   int? _accountId;
   int? _categoryId;
+  int? _spaceId;
   final _amount = TextEditingController();
   final _note = TextEditingController();
   DateTime _date = DateTime.now();
@@ -89,6 +92,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
       _kind = tx!.kind;
       _accountId = tx.accountId;
       _categoryId = tx.categoryId;
+      _spaceId = tx.spaceId;
       final whole = tx.amount ~/ 100;
       final frac = (tx.amount.abs() % 100).toString().padLeft(2, '0');
       _amount.text = '$whole,$frac';
@@ -277,6 +281,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           date: _date,
           categoryId: _categoryId,
           note: note,
+          spaceId: _spaceId,
         );
       } else {
         await repo.addTransaction(
@@ -286,8 +291,10 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           date: _date,
           categoryId: _categoryId,
           note: note,
+          spaceId: _spaceId,
         );
       }
+      if (_spaceId != null) await rememberLastSpace(_spaceId!);
       ref.invalidate(monthSummaryProvider);
       ref.invalidate(accountsProvider);
       ref.invalidate(recentTransactionsProvider);
@@ -557,6 +564,10 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
             },
           ),
           const SizedBox(height: 16),
+          SpaceField(
+            value: _spaceId,
+            onChanged: (id) => setState(() => _spaceId = id),
+          ),
           TextField(
             controller: _note,
             decoration: const InputDecoration(

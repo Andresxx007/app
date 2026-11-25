@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
+import '../espacios/space_filter_bar.dart';
 import '../../core/backup/backup_policy.dart';
 import '../../core/backup/backup_providers.dart';
 import '../../core/db/database.dart';
@@ -175,6 +176,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                         .fadeIn(duration: 280.ms)
                         .slideY(begin: -0.06, end: 0, curve: Curves.easeOutCubic),
                     const SizedBox(height: 12),
+                    const SpaceFilterBar(),
 
                     // —— Avisos: respaldo y tipo de cambio ——
                     if (backup != null &&
