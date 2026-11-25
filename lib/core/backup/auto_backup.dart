@@ -16,6 +16,7 @@ class BackupPrefs {
   static const _kFolderUri = 'backup_folder_uri';
   static const _kFolderName = 'backup_folder_name';
   static const _kAutoFailed = 'backup_auto_failed';
+  static const _kIncludeReceipts = 'backup_include_receipts';
 
   DateTime? get lastBackupAt => _read(_kLast);
   DateTime? get firstSeenAt => _read(_kFirstSeen);
@@ -40,6 +41,11 @@ class BackupPrefs {
   }
 
   Future<void> setAutoFailed(bool v) => _p.setBool(_kAutoFailed, v);
+
+  /// ¿El respaldo lleva las fotos de los recibos? Apagado por defecto.
+  bool get includeReceipts => _p.getBool(_kIncludeReceipts) ?? false;
+
+  Future<void> setIncludeReceipts(bool v) => _p.setBool(_kIncludeReceipts, v);
 
   Future<void> setFolder(String uri, String name) async {
     await _p.setString(_kFolderUri, uri);

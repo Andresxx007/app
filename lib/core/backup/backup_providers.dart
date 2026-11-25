@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/recibos/receipt_providers.dart';
 import '../providers.dart';
 import '../security/lock_timeout.dart';
 import 'auto_backup.dart';
@@ -14,7 +15,10 @@ import 'backup_service.dart';
 import 'recovery_code.dart';
 
 final backupServiceProvider = Provider<BackupService>((ref) {
-  return BackupService(ref.watch(databaseProvider));
+  return BackupService(
+    ref.watch(databaseProvider),
+    receipts: ref.watch(receiptRepositoryProvider),
+  );
 });
 
 final backupFolderProvider =
@@ -80,13 +84,15 @@ class BackupCoordinator {
   /// Al abrir la app o volver a primer plano. No hace nada si no toca.
   Future<AutoBackupOutcome> runAutoIfDue() async {
     final backup = _ref.read(backupServiceProvider);
+    final prefs = await _prefs();
     final runner = AutoBackupRunner(
-      prefs: await _prefs(),
+      prefs: prefs,
       folder: _ref.read(backupFolderProvider),
       readCode: _ref.read(recoveryStoreProvider).readCode,
       createBackup: (code, at) => backup.createBackupFile(
         passphrase: normalizeRecoveryCode(code),
         at: at,
+        includeReceipts: prefs.includeReceipts,
       ),
     );
     final outcome = await runner.runIfDue(DateTime.now());
@@ -101,7 +107,10 @@ class BackupCoordinator {
     if (code == null) return null;
     final res = await _ref
         .read(backupServiceProvider)
-        .exportAndShare(passphrase: normalizeRecoveryCode(code));
+        .exportAndShare(
+          passphrase: normalizeRecoveryCode(code),
+          includeReceipts: (await _prefs()).includeReceipts,
+        );
     if (res.completed) {
       await (await _prefs()).markBackedUp(DateTime.now());
     }

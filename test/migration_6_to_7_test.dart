@@ -6,7 +6,7 @@ import 'package:sqlite3/sqlite3.dart' as sql;
 
 /// Base tal como quedaba en el esquema 6 (solo las tablas que importan para
 /// comprobar que la migración 7 no pierde datos).
-sql.Database _schema6() {
+sql.Database schema6() {
   final raw = sql.sqlite3.openInMemory();
   raw.execute('''
 CREATE TABLE planned_purchases (
@@ -79,7 +79,7 @@ CREATE TABLE exchange_rates (
 
 void main() {
   test('migra 6 → 7 sin perder datos y crea RecurringRules vacía', () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema6()));
+    final db = AppDatabase(NativeDatabase.opened(schema6()));
 
     final accounts = await (db.select(db.accounts)
           ..orderBy([(a) => OrderingTerm.asc(a.id)]))
@@ -112,7 +112,7 @@ void main() {
   });
 
   test('después de migrar se puede guardar y leer un recurrente', () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema6()));
+    final db = AppDatabase(NativeDatabase.opened(schema6()));
     final id = await db.into(db.recurringRules).insert(
           RecurringRulesCompanion.insert(
             title: 'Internet',

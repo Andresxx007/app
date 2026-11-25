@@ -2,8 +2,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme.dart';
+import '../../core/backup/auto_backup.dart';
 import '../../core/backup/backup_providers.dart';
 import '../../core/backup/backup_service.dart';
 import '../../core/money/money.dart';
@@ -11,6 +13,7 @@ import '../../core/providers.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import '../agenda/agenda_providers.dart';
+import '../recibos/receipt_providers.dart';
 import 'restore_flow.dart';
 
 class RespaldoScreen extends ConsumerStatefulWidget {
@@ -24,6 +27,9 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
   var _busy = false;
   String? _sizeLabel;
   var _reminderOn = false;
+  var _includeReceipts = false;
+  int _receiptCount = 0;
+  int _receiptBytes = 0;
 
   @override
   void initState() {
@@ -34,6 +40,10 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
   Future<void> _loadMeta() async {
     final bytes = await ref.read(backupServiceProvider).databaseSizeBytes();
     final mb = bytes / (1024 * 1024);
+    final receipts = ref.read(receiptRepositoryProvider);
+    final receiptCount = await receipts.count();
+    final receiptBytes = await receipts.totalBytes();
+    final prefs = await SharedPreferences.getInstance();
     final events = await ref.read(allEventsProvider.future);
     final hasReminder = events.any(
       (e) => e.title == 'Respaldar Bitácora' && e.repeat == 'weekly' && !e.done,
@@ -44,7 +54,30 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
           ? '${Money.formatDecimal(bytes / 1024, digits: 1)} KB'
           : '${Money.formatDecimal(mb)} MB';
       _reminderOn = hasReminder;
+      _receiptCount = receiptCount;
+      _receiptBytes = receiptBytes;
+      _includeReceipts = BackupPrefs(prefs).includeReceipts;
     });
+  }
+
+  Future<void> _toggleReceipts(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await BackupPrefs(prefs).setIncludeReceipts(value);
+    if (mounted) setState(() => _includeReceipts = value);
+  }
+
+  String get _receiptsHint {
+    if (_receiptCount == 0) {
+      return 'Todavía no tienes recibos. Si activas esto, tus próximos '
+          'respaldos los llevarán.';
+    }
+    final mb = _receiptBytes / (1024 * 1024);
+    final size = mb < 0.1
+        ? '${Money.formatDecimal(_receiptBytes / 1024, digits: 1)} KB'
+        : '${Money.formatDecimal(mb)} MB';
+    final s = _receiptCount == 1 ? '1 recibo' : '$_receiptCount recibos';
+    return 'Hoy tienes $s: el respaldo pesaría unos $size más. Sin esto, '
+        'el respaldo no lleva las fotos y las perderías al cambiar de teléfono.';
   }
 
   void _say(String text) {
@@ -249,6 +282,7 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
             Text('Movimientos: ${c.transactions}'),
             Text('Eventos de agenda: ${c.events}'),
             Text('Notas: ${c.notes}'),
+            ...backupCheckExtraLines(c).map((l) => Text(l)),
             const SizedBox(height: 10),
             Text(
               'Tu base actual no se tocó.',
@@ -418,6 +452,23 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
             icon: const Icon(Icons.ios_share_rounded),
             label: Text(_busy ? 'Trabajando…' : 'Respaldar ahora'),
           ),
+          const SizedBox(height: 14),
+          card([
+            SwitchListTile.adaptive(
+              key: const ValueKey('backup-include-receipts'),
+              contentPadding: EdgeInsets.zero,
+              value: _includeReceipts,
+              onChanged: _busy ? null : _toggleReceipts,
+              title: Text(
+                'Incluir recibos en el respaldo',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: tokens.text,
+                ),
+              ),
+              subtitle: Text(_receiptsHint, key: const ValueKey('receipts-hint')),
+            ),
+          ]),
           const SizedBox(height: 18),
           card([
             Text(

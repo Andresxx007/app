@@ -544,6 +544,10 @@ GROUP BY a.currency, t.kind
       )..where((t) => t.id.equals(id))).getSingleOrNull();
       if (tx == null) return null;
 
+      final receipts = await (_db.select(
+        _db.attachments,
+      )..where((a) => a.transactionId.equals(id))).get();
+
       if (tx.transferGroup != null) {
         final legs = await (_db.select(
           _db.transactions,
@@ -555,7 +559,11 @@ GROUP BY a.currency, t.kind
         await (_db.delete(
           _db.transactions,
         )..where((t) => t.transferGroup.equals(tx.transferGroup!))).go();
-        return DeletedTxBundle(transactions: legs, fx: fx.isEmpty ? null : fx);
+        return DeletedTxBundle(
+          transactions: legs,
+          fx: fx.isEmpty ? null : fx,
+          attachments: receipts,
+        );
       }
 
       LoanPayment? removedPay;
@@ -603,6 +611,7 @@ GROUP BY a.currency, t.kind
         transactions: [tx],
         loanPayment: removedPay,
         previousLoanStatus: previousLoanStatus,
+        attachments: receipts,
       );
     });
   }
@@ -633,6 +642,21 @@ GROUP BY a.currency, t.kind
       if (bundle.fx != null) {
         await FxLedgerRepository(_db).reattachTransfer(bundle.fx!);
       }
+      // Los archivos del recibo siguen en disco hasta que vence el «Deshacer».
+      for (final r in bundle.attachments) {
+        await _db
+            .into(_db.attachments)
+            .insert(
+              AttachmentsCompanion.insert(
+                id: Value(r.id),
+                transactionId: r.transactionId,
+                relativePath: r.relativePath,
+                bytes: r.bytes,
+                createdAt: r.createdAt,
+              ),
+              mode: InsertMode.insertOrIgnore,
+            );
+      }
       final pay = bundle.loanPayment;
       if (pay != null) {
         await _db
@@ -661,7 +685,11 @@ class DeletedTxBundle {
     this.loanPayment,
     this.previousLoanStatus,
     this.fx,
+    this.attachments = const [],
   });
+
+  /// Recibos del movimiento (solo las filas; los archivos no se tocan).
+  final List<Attachment> attachments;
 
   /// Lo que se quitó del libro de dólares con esta transferencia.
   final FxDetached? fx;

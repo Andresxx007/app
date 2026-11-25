@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,9 @@ import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import '../espacios/space_field.dart';
 import '../espacios/space_providers.dart';
+import '../recibos/receipt_cipher.dart';
+import '../recibos/receipt_providers.dart';
+import '../recibos/receipts_field.dart';
 import 'data/finance_repository.dart';
 import 'dictado/dictation_logic.dart';
 import 'dictado/dictation_sheet.dart';
@@ -44,6 +49,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
   DateTime _date = DateTime.now();
+  List<Uint8List> _pendingReceipts = const [];
   bool _saving = false;
   bool _syncedAccount = false;
   bool _loadedEdit = false;
@@ -272,6 +278,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
     try {
       final repo = ref.read(financeRepositoryProvider);
       final note = _note.text.trim().isEmpty ? null : _note.text.trim();
+      int? newId;
       if (_editing) {
         await repo.updateTransaction(
           id: widget.editId!,
@@ -284,7 +291,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           spaceId: _spaceId,
         );
       } else {
-        await repo.addTransaction(
+        newId = await repo.addTransaction(
           accountId: _accountId!,
           kind: _kind,
           amount: cents,
@@ -295,6 +302,17 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
         );
       }
       if (_spaceId != null) await rememberLastSpace(_spaceId!);
+      var receiptsFailed = false;
+      if (newId != null && _pendingReceipts.isNotEmpty) {
+        final receipts = ref.read(receiptRepositoryProvider);
+        for (final bytes in _pendingReceipts) {
+          try {
+            await receipts.attach(newId, bytes);
+          } on ReceiptException {
+            receiptsFailed = true;
+          }
+        }
+      }
       ref.invalidate(monthSummaryProvider);
       ref.invalidate(accountsProvider);
       ref.invalidate(recentTransactionsProvider);
@@ -303,9 +321,12 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _editing
-                ? 'Movimiento actualizado'
-                : (_kind == 'expense' ? 'Gasto guardado' : 'Ingreso guardado'),
+            (_editing
+                    ? 'Movimiento actualizado'
+                    : (_kind == 'expense'
+                          ? 'Gasto guardado'
+                          : 'Ingreso guardado')) +
+                (receiptsFailed ? '. No se pudo guardar algún recibo.' : ''),
           ),
         ),
       );
@@ -577,7 +598,12 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
             ),
             textCapitalization: TextCapitalization.sentences,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
+          ReceiptsField(
+            transactionId: widget.editId,
+            pending: _pendingReceipts,
+            onPendingChanged: (list) => setState(() => _pendingReceipts = list),
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(

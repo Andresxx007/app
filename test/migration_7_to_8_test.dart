@@ -6,7 +6,7 @@ import 'package:sqlite3/sqlite3.dart' as sql;
 
 /// Base tal como quedaba en el esquema 7 (solo las tablas que importan para
 /// comprobar que la migración 8 no pierde datos).
-sql.Database _schema7() {
+sql.Database schema7() {
   final raw = sql.sqlite3.openInMemory();
   raw.execute('''
 CREATE TABLE planned_purchases (
@@ -87,7 +87,7 @@ CREATE TABLE recurring_rules (
 
 void main() {
   test('migra 7 → 8 sin perder datos y crea las tablas nuevas vacías', () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema7()));
+    final db = AppDatabase(NativeDatabase.opened(schema7()));
 
     final accounts = await (db.select(db.accounts)
           ..orderBy([(a) => OrderingTerm.asc(a.id)]))
@@ -121,7 +121,7 @@ void main() {
 
   test('después de migrar se guarda una propuesta con sus valores por defecto',
       () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema7()));
+    final db = AppDatabase(NativeDatabase.opened(schema7()));
     final id = await db.into(db.pendingEntries).insert(
           PendingEntriesCompanion.insert(
             source: 'notification',
@@ -169,7 +169,7 @@ void main() {
 
   test('comercio aprendido: nombre único y borrar la categoría no rompe nada',
       () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema7()));
+    final db = AppDatabase(NativeDatabase.opened(schema7()));
     await db.into(db.merchantRules).insert(
           MerchantRulesCompanion.insert(
             normalizedName: 'ana maria mamani quispe',

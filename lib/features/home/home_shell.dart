@@ -1,12 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../captura/diagnostic_strip.dart';
+import '../recibos/receipt_providers.dart';
 
-class HomeShell extends StatelessWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
+
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+
+  @override
+  void initState() {
+    super.initState();
+    // Limpia fotos de recibos que quedaron sin movimiento (por ejemplo, tras
+    // borrar una cuenta). Si falla, no pasa nada: se reintenta la próxima vez.
+    Future<void>(() async {
+      try {
+        await ref.read(receiptRepositoryProvider).purgeOrphans();
+      } catch (_) {}
+    });
+  }
 
   void _goBranch(int index) {
     navigationShell.goBranch(

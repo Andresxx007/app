@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 /// Base tal como quedaba en el esquema 8, con datos de todo tipo.
-sql.Database _schema8() {
+sql.Database schema8() {
   final raw = sql.sqlite3.openInMemory();
   raw.execute('''
 CREATE TABLE accounts (
@@ -78,7 +78,7 @@ CREATE TABLE recurring_rules (
 
 void main() {
   test('migra 8 → 9 sin perder datos y deja todo en «Personal»', () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema8()));
+    final db = AppDatabase(NativeDatabase.opened(schema8()));
 
     final spaces = await db.select(db.spaces).get();
     expect(spaces, hasLength(1));
@@ -146,7 +146,7 @@ void main() {
       'idx_goalc_purchase',
       'idx_attach_tx',
     };
-    final migrated = AppDatabase(NativeDatabase.opened(_schema8()));
+    final migrated = AppDatabase(NativeDatabase.opened(schema8()));
     expect(await indexes(migrated), containsAll(wanted));
     await migrated.close();
 
@@ -167,7 +167,7 @@ void main() {
 
   test('borrar un movimiento borra sus recibos (cascada) y los aportes quedan',
       () async {
-    final db = AppDatabase(NativeDatabase.opened(_schema8()));
+    final db = AppDatabase(NativeDatabase.opened(schema8()));
     await db.into(db.attachments).insert(
           AttachmentsCompanion.insert(
             transactionId: 1,

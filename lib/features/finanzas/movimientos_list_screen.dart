@@ -17,6 +17,7 @@ import '../../shared/widgets/safe_bottom.dart';
 import '../dolares/fx_ledger_repository.dart';
 import '../espacios/space_filter_bar.dart';
 import '../espacios/space_providers.dart';
+import '../recibos/receipt_providers.dart';
 import 'data/finance_repository.dart';
 import 'loan_providers.dart';
 import 'movement_filters.dart';
@@ -71,7 +72,7 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
 
     ref.invalidate(loansProvider);
     messenger.clearSnackBars();
-    messenger.showSnackBar(
+    final controller = messenger.showSnackBar(
       SnackBar(
         content: Text(
           bundle.transactions.length > 1
@@ -87,6 +88,15 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
         ),
       ),
     );
+    // Los archivos del recibo se borran cuando ya no se puede deshacer.
+    if (bundle.attachments.isNotEmpty) {
+      final receipts = ref.read(receiptRepositoryProvider);
+      controller.closed.then((reason) {
+        if (reason != SnackBarClosedReason.action) {
+          receipts.purgeOrphans();
+        }
+      });
+    }
   }
 
   /// Exporta lo que se ve (mismos filtros) como CSV para Excel.
@@ -188,6 +198,8 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
         b.account.id: b.account,
     };
     final tokens = context.tokens;
+    final withReceipts =
+        ref.watch(transactionsWithReceiptsProvider).value ?? const <int>{};
 
     return Scaffold(
       appBar: AppBar(
@@ -423,8 +435,27 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                               ? t.note!
                               : movementKindLabel(t.kind),
                         ),
-                        subtitle: Text(
-                          '${acc?.name ?? 'Cuenta'} · ${DateFormat('d MMM y · HH:mm', 'es_BO').format(t.date.toLocal())}',
+                        subtitle: Text.rich(
+                          TextSpan(
+                            children: [
+                              if (withReceipts.contains(t.id))
+                                const WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Padding(
+                                    padding: EdgeInsets.only(right: 4),
+                                    child: Icon(
+                                      Icons.attach_file_rounded,
+                                      size: 16,
+                                      semanticLabel: 'Tiene recibo',
+                                    ),
+                                  ),
+                                ),
+                              TextSpan(
+                                text:
+                                    '${acc?.name ?? 'Cuenta'} · ${DateFormat('d MMM y · HH:mm', 'es_BO').format(t.date.toLocal())}',
+                              ),
+                            ],
+                          ),
                         ),
                         trailing: MoneyText(
                           t.amount,

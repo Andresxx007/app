@@ -9,6 +9,7 @@ import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
 import 'package:sqlite3/open.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../backup/receipt_backup.dart';
 import '../security/db_key_service.dart';
 
 /// Archivo cifrado nuevo. El legado plano era `bitacora.sqlite`.
@@ -300,10 +301,14 @@ Future<void> exportPlaintextCopy({
 
 /// Respaldo portable cifrado con contraseña del usuario (SQLCipher).
 /// El archivo **no** empieza con "SQLite format 3".
+///
+/// [onExported] (opcional) corre con la copia ya hecha y adjunta como ackup;
+/// sirve para sumar o quitar los recibos. Sin él, la copia es idéntica a la base.
 Future<void> exportWithPassphrase({
   required String deviceKey,
   required String passphrase,
   required String destPath,
+  Future<void> Function(Database db)? onExported,
 }) async {
   final src = await encryptedDbFile();
   if (!await src.exists()) {
@@ -324,6 +329,7 @@ Future<void> exportWithPassphrase({
       "KEY '${_escape(passphrase)}'",
     );
     db.execute("SELECT sqlcipher_export('backup')");
+    if (onExported != null) await onExported(db);
     db.execute('PRAGMA backup.user_version = $version');
     db.execute('DETACH DATABASE backup');
   } finally {
@@ -359,11 +365,16 @@ Future<String?> firstPassphraseThatOpens(
 }
 
 /// Abre un respaldo con contraseña y lo reexporta cifrado con la clave del dispositivo.
+///
+/// Con [receipts], las fotos que lleve el respaldo se vuelven a guardar cifradas
+/// en este teléfono y la tabla temporal de fotos no pasa a la base. Sin él (por
+/// ejemplo en «Probar restauración») no se escribe nada fuera de [stagingPath].
 Future<void> importPassphraseBackupToStaging({
   required String sourcePath,
   required String passphrase,
   required String deviceKey,
   required String stagingPath,
+  ReceiptBackupBridge? receipts,
 }) async {
   await setupSqlCipherMainIsolate();
   final staging = File(stagingPath);
@@ -382,12 +393,22 @@ Future<void> importPassphraseBackupToStaging({
     final version =
         src.select('PRAGMA main.user_version;').first.values.first as int? ?? 0;
 
+    final restored = await restoreReceiptsFromBackup(src, receipts);
+
     final hex = DbKeyService.keyHex(deviceKey);
     src.execute(
       "ATTACH DATABASE '${_escape(stagingPath)}' AS staging "
       "KEY \"x'$hex'\"",
     );
     src.execute("SELECT sqlcipher_export('staging')");
+    if (receipts != null) {
+      cleanReceiptsInStaging(src, restored);
+      try {
+        src.execute('VACUUM staging');
+      } catch (_) {
+        // Solo achica el archivo; si no se puede, la base queda igual de válida.
+      }
+    }
     src.execute('PRAGMA staging.user_version = $version');
     src.execute('DETACH DATABASE staging');
   } finally {

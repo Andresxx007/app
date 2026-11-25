@@ -7,7 +7,7 @@ import 'package:sqlite3/sqlite3.dart' as sql;
 /// Crea una base con las tablas tal como estaban en el esquema 5
 /// (solo las que la migración 6 toca, más movimientos para comprobar
 /// que no se pierden datos).
-sql.Database _schema5() {
+sql.Database schema5() {
   final raw = sql.sqlite3.openInMemory();
   raw.execute('''
 CREATE TABLE planned_purchases (
@@ -66,7 +66,7 @@ CREATE TABLE transactions (
 void main() {
   test('migra 5 → 6 sin perder datos y deja el interés en cuentas de banco',
       () async {
-    final raw = _schema5();
+    final raw = schema5();
     raw.execute(
       "INSERT INTO exchange_rates (kind, bob_per_usd_e4, date) "
       "VALUES ('official', 69600, 1700000000), "
@@ -107,7 +107,7 @@ void main() {
   });
 
   test('quita los tipos de cambio de ejemplo y no inventa uno nuevo', () async {
-    final raw = _schema5();
+    final raw = schema5();
     raw.execute(
       "INSERT INTO exchange_rates (kind, bob_per_usd_e4, date) "
       "VALUES ('official', 69600, 1700000000), "
@@ -120,7 +120,7 @@ void main() {
   });
 
   test('conserva los tipos de cambio que el usuario sí guardó', () async {
-    final raw = _schema5();
+    final raw = schema5();
     raw.execute(
       "INSERT INTO exchange_rates (kind, bob_per_usd_e4, date) "
       "VALUES ('official', 69600, 1700000000), "

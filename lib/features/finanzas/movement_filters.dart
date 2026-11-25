@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../core/db/database.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/money_text.dart';
+import '../recibos/receipts_field.dart';
 import 'data/finance_repository.dart';
 
 /// Filtro compartido: nombre, monto y rango de fechas.
@@ -131,6 +132,7 @@ Future<void> showMovementDetail(
                   tx.note!.trim().isNotEmpty &&
                   tx.note!.trim() != title)
                 _line(ctx, 'Nota', tx.note!.trim()),
+              ReceiptsStrip(transactionId: tx.id),
             ],
           ),
         ),

@@ -11,6 +11,7 @@ import '../db/open_encrypted_database.dart';
 import '../security/db_key_service.dart';
 import '../security/lock_timeout.dart';
 import 'backup_policy.dart';
+import 'receipt_backup.dart';
 import 'recovery_code.dart';
 
 class BackupExportResult {
@@ -31,6 +32,11 @@ class BackupCheck {
     required this.transactions,
     required this.events,
     required this.notes,
+    this.spaces = 0,
+    this.fxLots = 0,
+    this.goalContributions = 0,
+    this.receipts = 0,
+    this.receiptPhotos = 0,
   });
 
   final int schemaVersion;
@@ -38,7 +44,29 @@ class BackupCheck {
   final int transactions;
   final int events;
   final int notes;
+
+  /// Espacios, lotes del libro de dólares y aportes a metas (1.7).
+  final int spaces;
+  final int fxLots;
+  final int goalContributions;
+
+  /// Recibos anotados en el respaldo, y cuántos llevan la foto dentro.
+  final int receipts;
+  final int receiptPhotos;
+
+  bool get hasReceipts => receipts > 0;
 }
+
+/// Líneas extra de «Probar restauración»: solo lo que el respaldo trae de 1.7.
+List<String> backupCheckExtraLines(BackupCheck c) => [
+      if (c.spaces > 0) 'Espacios: ${c.spaces}',
+      if (c.fxLots > 0) 'Lotes del libro de dólares: ${c.fxLots}',
+      if (c.goalContributions > 0) 'Aportes a metas: ${c.goalContributions}',
+      if (c.receipts > 0)
+        c.receiptPhotos > 0
+            ? 'Recibos: ${c.receipts} (con foto)'
+            : 'Recibos: ${c.receipts} (sin fotos en este respaldo)',
+    ];
 
 /// Ningún código o contraseña probado abre el archivo. SQLCipher no distingue
 /// «código equivocado» de «archivo que no es un respaldo».
@@ -61,11 +89,13 @@ List<String> passphraseCandidates(String input) {
 }
 
 class BackupService {
-  BackupService(this._db, {DbKeyService? keys})
-      : _keys = keys ?? DbKeyService();
+  BackupService(this._db, {DbKeyService? keys, ReceiptBackupBridge? receipts})
+      : _keys = keys ?? DbKeyService(),
+        _receipts = receipts;
 
   final AppDatabase _db;
   final DbKeyService _keys;
+  final ReceiptBackupBridge? _receipts;
 
   Future<File> databaseFile() => encryptedDbFile();
 
@@ -79,9 +109,13 @@ class BackupService {
 
   /// Crea el archivo cifrado con [passphrase] en la carpeta temporal.
   /// Quien lo llama debe borrarlo cuando termine de usarlo.
+  ///
+  /// Con [includeReceipts] el archivo lleva las fotos de los recibos (más
+  /// grande); sin él no lleva ni fotos ni filas de recibos.
   Future<File> createBackupFile({
     required String passphrase,
     DateTime? at,
+    bool includeReceipts = false,
   }) async {
     if (passphrase.trim().length < 10) {
       throw ArgumentError('La contraseña del respaldo es muy corta');
@@ -96,6 +130,11 @@ class BackupService {
       deviceKey: key,
       passphrase: passphrase.trim(),
       destPath: out.path,
+      onExported: (db) => writeReceiptsIntoBackup(
+        db,
+        include: includeReceipts,
+        bridge: _receipts,
+      ),
     );
     return out;
   }
@@ -103,9 +142,14 @@ class BackupService {
   /// Exporta respaldo cifrado con [passphrase] y lo comparte.
   Future<BackupExportResult> exportAndShare({
     required String passphrase,
+    bool includeReceipts = false,
   }) async {
     final now = DateTime.now();
-    final out = await createBackupFile(passphrase: passphrase, at: now);
+    final out = await createBackupFile(
+      passphrase: passphrase,
+      at: now,
+      includeReceipts: includeReceipts,
+    );
     final stamp = DateFormat('yyyy-MM-dd_HHmm').format(now);
     try {
       final shared = await ExternalActivity.run(() => SharePlus.instance.share(
@@ -180,12 +224,18 @@ class BackupService {
           ))
             r['name'] as String,
         };
+        int countIf(String table) => names.contains(table) ? count(table) : 0;
         return BackupCheck(
           schemaVersion: version,
           accounts: count('accounts'),
           transactions: count('transactions'),
           events: count('events'),
-          notes: names.contains('notes') ? count('notes') : 0,
+          notes: countIf('notes'),
+          spaces: countIf('spaces'),
+          fxLots: countIf('fx_lots'),
+          goalContributions: countIf('goal_contributions'),
+          receipts: countIf('attachments'),
+          receiptPhotos: countIf(receiptBlobsTable),
         );
       } finally {
         db.dispose();
@@ -309,6 +359,7 @@ class BackupService {
             passphrase: candidate,
             deviceKey: key,
             stagingPath: staging.path,
+            receipts: _receipts,
           );
           opened = true;
           break;
@@ -415,3 +466,4 @@ class BackupService {
     return f.length();
   }
 }
+

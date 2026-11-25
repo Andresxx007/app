@@ -452,6 +452,7 @@ Future<bool> _confirmReplace(
           Text('• Movimientos: ${check.transactions}'),
           Text('• Eventos de agenda: ${check.events}'),
           Text('• Notas: ${check.notes}'),
+          ...backupCheckExtraLines(check).map((l) => Text('• $l')),
           if (warnReplace) ...[
             const SizedBox(height: 12),
             Text(
