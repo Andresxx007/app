@@ -1,22 +1,38 @@
 import 'package:bitacora/app/locale.dart';
 import 'package:bitacora/app/theme.dart';
+import 'package:bitacora/core/capture/capture_inbox.dart';
 import 'package:bitacora/core/capture/capture_models.dart';
 import 'package:bitacora/core/capture/capture_providers.dart';
+import 'package:bitacora/core/db/database.dart';
+import 'package:bitacora/core/providers.dart';
 import 'package:bitacora/features/ajustes/salud_alarmas_screen.dart';
 import 'package:bitacora/features/captura/captura_diagnostico_screen.dart';
 import 'package:bitacora/features/captura/captura_screen.dart';
 import 'package:bitacora/features/captura/diagnostic_strip.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_capture_channel.dart';
 
 void main() {
-  setUpAll(() async => initializeDateFormatting('es_BO'));
+  setUpAll(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    await initializeDateFormatting('es_BO');
+  });
+
+  late AppDatabase db;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    db = AppDatabase(NativeDatabase.memory());
+  });
 
   Future<void> pump(
     WidgetTester tester,
@@ -38,7 +54,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [captureChannelProvider.overrideWithValue(fake)],
+        overrides: [
+          captureChannelProvider.overrideWithValue(fake),
+          databaseProvider.overrideWithValue(db),
+        ],
         child: MaterialApp.router(
           routerConfig: router,
           theme: buildTheme(Brightness.light),
@@ -164,6 +183,83 @@ void main() {
       expect(find.text('Desactivada'), findsOneWidget);
       await unmount(tester);
     });
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 250)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    testWidgets('cada app marcada pregunta «¿A qué cuenta corresponde?» y lo guarda',
+        (tester) async {
+      final acc = await tester.runAsync(
+        () => db.into(db.accounts).insert(
+              AccountsCompanion.insert(
+                name: 'Banco Uno',
+                type: 'bank',
+                currency: 'BOB',
+              ),
+            ),
+      ) as int;
+      final fake = FakeCaptureChannel(
+        permission: true,
+        enabled: true,
+        apps: [
+          const SeenApp(package: 'bo.banco.uno', label: 'Banco Uno', selected: true),
+          const SeenApp(package: 'com.otra.app', label: 'Otra'),
+        ],
+      );
+      await pump(tester, fake, const CapturaScreen());
+      await settle(tester);
+      // Solo la app marcada pregunta por la cuenta.
+      expect(find.text('¿A qué cuenta corresponde?'), findsOneWidget);
+      await tester.tap(find.text('¿A qué cuenta corresponde?'));
+      await settle(tester);
+      await tester.tap(find.text('Banco Uno (BOB)').last);
+      await settle(tester);
+      final saved = await tester.runAsync(() => const CaptureAccountPrefs().all());
+      expect(saved, {'bo.banco.uno': acc});
+      await unmount(tester);
+    });
+
+    testWidgets('desactivar borra la cola, las marcas y las cuentas por app',
+        (tester) async {
+      final fake = FakeCaptureChannel(
+        permission: true,
+        enabled: true,
+        apps: [const SeenApp(package: 'bo.banco.uno', selected: true)],
+      );
+      fake.queue.add(
+        QueuedNotification(
+          id: 'q1',
+          package: 'bo.banco.uno',
+          title: 'Abono',
+          text: 'Recibiste Bs 1,00',
+          time: DateTime(2026, 11, 25),
+        ),
+      );
+      await tester.runAsync(
+        () => const CaptureAccountPrefs().set('bo.banco.uno', 7),
+      );
+      await pump(tester, fake, const CapturaScreen());
+      await tester.ensureVisible(find.text('Desactivar y borrar'));
+      await tester.tap(find.text('Desactivar y borrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Desactivar y borrar'),
+        ),
+      );
+      await settle(tester);
+      expect(fake.queue, isEmpty);
+      expect(fake.apps, isEmpty);
+      final saved = await tester.runAsync(() => const CaptureAccountPrefs().all());
+      expect(saved, isEmpty);
+      await unmount(tester);
+    });
   });
 
   group('modo diagnóstico', () {
@@ -263,7 +359,10 @@ void main() {
     Future<void> row(WidgetTester tester, FakeCaptureChannel fake) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [captureChannelProvider.overrideWithValue(fake)],
+          overrides: [
+          captureChannelProvider.overrideWithValue(fake),
+          databaseProvider.overrideWithValue(db),
+        ],
           child: MaterialApp(
             theme: buildTheme(Brightness.light),
             home: const Scaffold(body: CaptureHealthTile()),

@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/capture/capture_inbox.dart';
 import '../../core/capture/capture_models.dart';
 import '../../core/capture/capture_providers.dart';
 import '../../core/security/lock_timeout.dart';
+import '../finanzas/providers.dart';
+import 'por_confirmar_providers.dart';
 import 'diagnostic_strip.dart';
 
 /// Texto de la primera vez (spec, sección 6).
@@ -27,6 +30,7 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
     with WidgetsBindingObserver {
   CaptureStatus? _status;
   List<SeenApp> _apps = const [];
+  Map<String, int> _appAccounts = const {};
   Timer? _poll;
   var _busy = false;
 
@@ -54,6 +58,7 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
     final ch = ref.read(captureChannelProvider);
     final s = await ch.status();
     final apps = s.enabled && s.permission ? await ch.seenApps() : <SeenApp>[];
+    final accounts = await const CaptureAccountPrefs().all();
     if (!mounted) return;
     ref
         .read(diagnosticProvider.notifier)
@@ -61,6 +66,7 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
     setState(() {
       _status = s;
       _apps = apps;
+      _appAccounts = accounts;
     });
   }
 
@@ -92,6 +98,12 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
 
   Future<void> _toggleApp(SeenApp app, bool value) async {
     await ref.read(captureChannelProvider).setSelected(app.package, value);
+    if (!value) await const CaptureAccountPrefs().set(app.package, null);
+    await _refresh();
+  }
+
+  Future<void> _setAppAccount(SeenApp app, int? accountId) async {
+    await const CaptureAccountPrefs().set(app.package, accountId);
     await _refresh();
   }
 
@@ -121,6 +133,7 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
     if (ok != true) return;
     await ref.read(diagnosticProvider.notifier).stop();
     await ref.read(captureChannelProvider).setEnabled(false);
+    await ref.read(captureInboxProvider).clearAppAccounts();
     await _refresh();
   }
 
@@ -139,14 +152,18 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
                 _Box(
                   icon: Icons.lock_outline_rounded,
                   child: Text(
-                    '$capturaIntroText\n\nEn esta versión Bitácora solo '
-                    'prepara la captura: todavía no propone ni registra '
-                    'movimientos.',
+                    '$capturaIntroText\n\nCaptura experimental: lo que entienda '
+                    'aparece en «Por confirmar». Nada se registra hasta que '
+                    'lo aceptes.',
                     style: TextStyle(color: t.text, height: 1.35),
                   ),
                 ),
                 const SizedBox(height: 12),
                 _statusCard(context, s),
+                if (s.enabled) ...[
+                  const SizedBox(height: 12),
+                  _pendingTile(context),
+                ],
                 if (s.enabled && s.permission) ...[
                   const SizedBox(height: 18),
                   Text(
@@ -159,8 +176,8 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Marca solo las apps de tu banco o de pagos. De las demás '
-                    'no se guarda nada.',
+                    'Marca solo las apps de tu banco o de pagos y dile a qué '
+                    'cuenta corresponden. De las demás no se guarda nada.',
                     style: TextStyle(color: t.mutedText),
                   ),
                   const SizedBox(height: 10),
@@ -274,19 +291,83 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: t.cardBorder),
       ),
-      child: SwitchListTile.adaptive(
+      child: Column(
+        children: [
+          SwitchListTile.adaptive(
+            title: Text(
+              app.displayName,
+              style: TextStyle(fontWeight: FontWeight.w800, color: t.text),
+            ),
+            subtitle: Text(
+              app.label == null
+                  ? 'Nombre no disponible$seen'
+                  : '${app.package}$seen',
+              style: TextStyle(color: t.mutedText, fontSize: 12),
+            ),
+            value: app.selected,
+            onChanged: (v) => _toggleApp(app, v),
+          ),
+          if (app.selected) _accountPicker(context, app),
+        ],
+      ),
+    );
+  }
+
+  Widget _accountPicker(BuildContext context, SeenApp app) {
+    final accounts = (ref.watch(accountsProvider).asData?.value ?? const [])
+        .map((b) => b.account)
+        .toList();
+    final chosen = _appAccounts[app.package];
+    final value = accounts.any((a) => a.id == chosen) ? chosen : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: DropdownButtonFormField<int?>(
+        key: Key('captura-cuenta-${app.package}-${value ?? 'none'}'),
+        initialValue: value,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: '¿A qué cuenta corresponde?',
+        ),
+        items: [
+          const DropdownMenuItem<int?>(value: null, child: Text('Sin elegir')),
+          for (final a in accounts)
+            DropdownMenuItem<int?>(
+              value: a.id,
+              child: Text(
+                '${a.name} (${a.currency})',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        onChanged: (v) => _setAppAccount(app, v),
+      ),
+    );
+  }
+
+  Widget _pendingTile(BuildContext context) {
+    final t = context.tokens;
+    final n = ref.watch(porConfirmarCountProvider);
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: t.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: t.cardBorder),
+      ),
+      child: ListTile(
+        key: const Key('captura-por-confirmar'),
+        leading: Icon(Icons.inbox_outlined, color: t.accent),
         title: Text(
-          app.displayName,
+          'Por confirmar',
           style: TextStyle(fontWeight: FontWeight.w800, color: t.text),
         ),
         subtitle: Text(
-          app.label == null
-              ? 'Nombre no disponible$seen'
-              : '${app.package}$seen',
-          style: TextStyle(color: t.mutedText, fontSize: 12),
+          n == 0 ? 'No hay pagos por confirmar.' : '$n por revisar',
+          style: TextStyle(color: t.mutedText),
         ),
-        value: app.selected,
-        onChanged: (v) => _toggleApp(app, v),
+        trailing: Icon(Icons.chevron_right_rounded, color: t.mutedText),
+        onTap: () => context.push('/por-confirmar'),
       ),
     );
   }

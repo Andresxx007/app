@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/db/database.dart';
 import '../../core/money/bank_yield.dart';
-import '../../core/money/money.dart';
 import 'data/bank_yield_service.dart';
 import 'providers.dart';
 
@@ -169,36 +167,6 @@ class _InteresCardState extends ConsumerState<InteresCard> {
     if (mounted) setState(() => _noticeDismissed = true);
   }
 
-  Future<void> _decide(YieldProposal p, {required bool register}) async {
-    setState(() => _busy = true);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final service = await ref.read(bankYieldServiceProvider.future);
-      if (register) {
-        final ok = await service.register(p);
-        if (ok) {
-          ref.invalidate(accountsProvider);
-          ref.invalidate(allTransactionsProvider);
-          ref.invalidate(monthSummaryProvider);
-        }
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              ok ? 'Interés registrado' : 'Ese interés ya estaba resuelto',
-            ),
-          ),
-        );
-      } else {
-        await service.ignore(p);
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Interés ignorado')),
-        );
-      }
-      ref.invalidate(yieldProposalProvider(a.id));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +222,6 @@ class _InteresCardState extends ConsumerState<InteresCard> {
         a.yieldTaxBps == BankYield.referenceTaxBps;
     final showNotice =
         !_noticeDismissed && service != null && !service.noticeSeen(a.id);
-    final proposal = ref.watch(yieldProposalProvider(a.id)).asData?.value;
 
     return shell([
       Row(
@@ -320,19 +287,10 @@ class _InteresCardState extends ConsumerState<InteresCard> {
       const SizedBox(height: 8),
       Text(
         'Cómo se calcula: el saldo con que cierra cada día × tasa anual ÷ 360 '
-        'días, menos la retención. Al cerrar el mes te lo propongo; tú decides.',
+        'días, menos la retención. Al cerrar el mes la propuesta llega a '
+        '«Por confirmar»; tú decides.',
         style: text.bodySmall,
       ),
-      if (proposal != null) ...[
-        const SizedBox(height: 14),
-        _ProposalBox(
-          proposal: proposal,
-          currency: a.currency,
-          busy: _busy,
-          onRegister: () => _decide(proposal, register: true),
-          onIgnore: () => _decide(proposal, register: false),
-        ),
-      ],
       const SizedBox(height: 10),
       Wrap(
         spacing: 8,
@@ -354,79 +312,4 @@ class _InteresCardState extends ConsumerState<InteresCard> {
 
   static String _pct(int bps) =>
       BankYield.formatBps(bps).replaceAll(' %', '');
-}
-
-class _ProposalBox extends StatelessWidget {
-  const _ProposalBox({
-    required this.proposal,
-    required this.currency,
-    required this.busy,
-    required this.onRegister,
-    required this.onIgnore,
-  });
-
-  final YieldProposal proposal;
-  final String currency;
-  final bool busy;
-  final VoidCallback onRegister;
-  final VoidCallback onIgnore;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final month = DateFormat('MMMM y', 'es_BO').format(proposal.periodEnd);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: tokens.chipFill,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: tokens.accent.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Interés por confirmar · $month',
-            style: TextStyle(color: tokens.mutedText, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            Money.formatSigned(proposal.netCents, currency, income: true),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: tokens.income,
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${Money.format(proposal.grossCents, currency)} de interés '
-            '− ${Money.format(proposal.taxCents, currency)} de retención · '
-            '${proposal.days} días',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(44, 48)),
-                  onPressed: busy ? null : onRegister,
-                  child: const Text('Registrar'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48)),
-                  onPressed: busy ? null : onIgnore,
-                  child: const Text('Ignorar'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }

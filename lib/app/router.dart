@@ -16,6 +16,7 @@ import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
 import '../features/dolares/dolares_screen.dart';
 import '../features/espacios/espacios_screen.dart';
+import '../features/captura/por_confirmar_screen.dart';
 import '../features/pasanaku/pasanaku_detail_screen.dart';
 import '../features/pasanaku/pasanaku_form_screen.dart';
 import '../features/pasanaku/pasanaku_list_screen.dart';
@@ -152,6 +153,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/ajustes/captura',
         builder: (context, state) => const CapturaScreen(),
+      ),
+      GoRoute(
+        path: '/por-confirmar',
+        builder: (context, state) => const PorConfirmarScreen(),
       ),
       GoRoute(
         path: '/ajustes/captura/diagnostico',

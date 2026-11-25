@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../captura/por_confirmar_screen.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
@@ -62,6 +64,7 @@ class _HoyBody extends ConsumerWidget {
         ),
         const NotificationsOffStrip(),
         const CloseDayAskCard(),
+        const PorConfirmarCard(),
         if (data.isEmpty)
           Padding(
             padding: const EdgeInsets.all(24),
