@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
+import '../dolares/fx_unrealized.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/section_search_bar.dart';
 import 'data/investment_repository.dart';
@@ -103,6 +104,7 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
                 data: (nw) => _NetWorthCard(
                   snapshot: nw,
                   second: ref.watch(netWorthSecondProvider).asData?.value,
+                  fx: ref.watch(fxUnrealizedProvider),
                 )
                     .animate()
                     .fadeIn()
@@ -158,12 +160,15 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
 }
 
 class _NetWorthCard extends StatelessWidget {
-  const _NetWorthCard({required this.snapshot, this.second});
+  const _NetWorthCard({required this.snapshot, this.second, this.fx});
 
   final NetWorthSnapshot snapshot;
 
   /// Patrimonio con el otro tipo de cambio (solo si difiere más de 2 %).
   final ({String label, int rateE4, int totalBob})? second;
+
+  /// Ganancia no realizada por el cambio del dólar (solo si hay libro y cambio).
+  final FxUnrealized? fx;
 
   @override
   Widget build(BuildContext context) {
@@ -249,6 +254,28 @@ class _NetWorthCard extends StatelessWidget {
             Text(
               'Con el cambio ${second!.label} (Bs ${Money.formatRate(second!.rateE4)}): '
               '${Money.format(second!.totalBob.abs(), 'BOB')}',
+              style: const TextStyle(
+                color: AppColors.heroMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (fx != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              fxUnrealizedLabel(fx!),
+              key: const ValueKey('nw-fx-gain'),
+              style: TextStyle(
+                color: fx!.gainBobCents >= 0 ? night.income : night.expense,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              fxUnrealizedDetail(fx!, netWorthBobCents: total),
+              key: const ValueKey('nw-fx-detail'),
               style: const TextStyle(
                 color: AppColors.heroMuted,
                 fontSize: 12,
