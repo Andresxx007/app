@@ -29,7 +29,7 @@ class SecureScreen {
     try {
       await _channel.invokeMethod(enabled ? 'enable' : 'disable');
     } catch (e) {
-      debugPrint('SecureScreen: $e');
+      if (kDebugMode) debugPrint('SecureScreen: $e');
     }
   }
 }
@@ -46,7 +46,7 @@ class AppWindow {
     try {
       return await _channel.invokeMethod<bool>('moveToBack') ?? false;
     } catch (e) {
-      debugPrint('AppWindow: $e');
+      if (kDebugMode) debugPrint('AppWindow: $e');
       return false;
     }
   }
@@ -57,7 +57,7 @@ class AppWindow {
     try {
       return await _channel.invokeMethod<bool>('canUseFullScreen') ?? true;
     } catch (e) {
-      debugPrint('AppWindow: $e');
+      if (kDebugMode) debugPrint('AppWindow: $e');
       return true;
     }
   }
@@ -69,7 +69,7 @@ class AppWindow {
       return await _channel.invokeMethod<bool>('openFullScreenSettings') ??
           false;
     } catch (e) {
-      debugPrint('AppWindow: $e');
+      if (kDebugMode) debugPrint('AppWindow: $e');
       return false;
     }
   }
@@ -80,7 +80,7 @@ class AppWindow {
     try {
       return await _channel.invokeMethod<bool>('isDeviceLocked') ?? false;
     } catch (e) {
-      debugPrint('AppWindow: $e');
+      if (kDebugMode) debugPrint('AppWindow: $e');
       return false;
     }
   }

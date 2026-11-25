@@ -123,7 +123,7 @@ class CategoriasScreen extends ConsumerWidget {
                       'Nueva categoría',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
+                            color: context.tokens.text,
                           ),
                     ),
                     const SizedBox(height: 16),
@@ -152,15 +152,15 @@ class CategoriasScreen extends ConsumerWidget {
                       decoration: InputDecoration(
                         labelText: 'Nombre',
                         hintText: 'Ej. Mascotas, Freelance…',
-                        prefixIcon: Icon(icon, color: AppColors.navy),
+                        prefixIcon: Icon(icon, color: context.tokens.text),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Elige un icono',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: context.tokens.text,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -179,8 +179,8 @@ class CategoriasScreen extends ConsumerWidget {
                           final selected = ic.codePoint == icon.codePoint;
                           return Material(
                             color: selected
-                                ? AppColors.navy
-                                : AppColors.softBlue,
+                                ? context.tokens.accent
+                                : context.tokens.chipFill,
                             borderRadius: BorderRadius.circular(12),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12),
@@ -188,8 +188,8 @@ class CategoriasScreen extends ConsumerWidget {
                               child: Icon(
                                 ic,
                                 color: selected
-                                    ? Colors.white
-                                    : AppColors.navy,
+                                    ? context.tokens.onAccent
+                                    : context.tokens.text,
                                 size: 22,
                               ),
                             ),
@@ -265,10 +265,10 @@ class _Section extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 17,
-                color: AppColors.navy,
+                color: context.tokens.text,
               ),
             ),
           ],
@@ -294,7 +294,7 @@ class _Section extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: AppColors.line),
+                  side: BorderSide(color: context.tokens.cardBorder),
                 ),
                 child: ListTile(
                   leading: Container(

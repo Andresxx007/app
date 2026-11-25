@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -45,8 +46,8 @@ Future<void> _atMost(Future<void> work, Duration limit) async {
   try {
     await work.timeout(limit);
   } on TimeoutException {
-    debugPrint('Arranque: una inicialización tardó más de $limit');
+    if (kDebugMode) debugPrint('Arranque: una inicialización tardó más de $limit');
   } catch (e) {
-    debugPrint('Arranque: $e');
+    if (kDebugMode) debugPrint('Arranque: $e');
   }
 }

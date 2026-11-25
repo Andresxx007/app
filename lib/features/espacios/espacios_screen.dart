@@ -241,6 +241,28 @@ class _SpaceTile extends ConsumerWidget {
         case 'unarchive':
           await repo.unarchive(usage.space.id);
         case 'delete':
+          final sure = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text('Eliminar «${usage.space.name}»'),
+              content: const Text(
+                'Solo se elimina si no tiene movimientos. Esto no se puede '
+                'deshacer.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  key: const ValueKey('espacio-confirmar-eliminar'),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Eliminar'),
+                ),
+              ],
+            ),
+          );
+          if (sure != true) return;
           final done = await repo.deleteIfUnused(usage.space.id);
           messenger.showSnackBar(
             SnackBar(

@@ -127,4 +127,32 @@ void main() {
     await unmount(tester);
     await db.close();
   });
+
+  testWidgets('Eliminar un espacio pide confirmación', (tester) async {
+    await SpaceRepository(db).create('Vacío');
+    await pump(tester, const EspaciosScreen());
+    Future<void> openDeleteDialog() async {
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+    }
+
+    await openDeleteDialog();
+    expect(find.text('Eliminar «Vacío»'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vacío'), findsOneWidget);
+
+    await openDeleteDialog();
+    await tester.tap(find.byKey(const ValueKey('espacio-confirmar-eliminar')));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Espacio eliminado'), findsOneWidget);
+    expect(find.text('Vacío'), findsNothing);
+    await unmount(tester);
+    await db.close();
+  });
 }

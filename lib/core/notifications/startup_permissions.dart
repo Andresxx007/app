@@ -41,7 +41,7 @@ class StartupPermissions {
           await Future<void>.delayed(const Duration(seconds: 1));
         }
       } catch (e) {
-        debugPrint('Permisos al inicio: $e');
+        if (kDebugMode) debugPrint('Permisos al inicio: $e');
       }
     });
   }
