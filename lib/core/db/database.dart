@@ -188,6 +188,55 @@ class RecurringRules extends Table {
   BoolColumn get active => boolean().withDefault(const Constant(true))();
 }
 
+/// Propuesta por confirmar (1.6). Nunca es un movimiento: solo pasa a
+/// [Transactions] cuando el usuario la acepta. No guarda el texto original de
+/// ninguna notificación; solo lo que se extrajo (monto, dirección, contraparte).
+class PendingEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// notification | recurring | interest | voice
+  TextColumn get source => text()();
+  TextColumn get kind => text()(); // expense | income
+
+  /// Centavos enteros, en [currency].
+  IntColumn get amount => integer()();
+  TextColumn get currency => text()();
+  TextColumn get counterparty => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+  IntColumn get accountId => integer()
+      .nullable()
+      .references(Accounts, #id, onDelete: KeyAction.setNull)();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get recurringId => integer()
+      .nullable()
+      .references(RecurringRules, #id, onDelete: KeyAction.setNull)();
+
+  /// Evita proponer dos veces lo mismo (hash, nunca el texto original).
+  TextColumn get dedupeKey => text().unique()();
+
+  /// pending | accepted | dismissed
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Comercios que el usuario ya categorizó (1.6): la próxima propuesta del mismo
+/// nombre llega con categoría y cuenta sugeridas.
+class MerchantRules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// Nombre normalizado (minúsculas, sin tildes, palabras ordenadas).
+  TextColumn get normalizedName => text().unique()();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get accountId => integer()
+      .nullable()
+      .references(Accounts, #id, onDelete: KeyAction.setNull)();
+  IntColumn get hits => integer().withDefault(const Constant(1))();
+}
+
 @DriftDatabase(tables: [
   Accounts,
   Categories,
@@ -202,13 +251,15 @@ class RecurringRules extends Table {
   Events,
   Notes,
   RecurringRules,
+  PendingEntries,
+  MerchantRules,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? openEncryptedExecutor());
 
   /// Única fuente de verdad para migraciones y validación de respaldos.
-  static const int currentSchemaVersion = 7;
+  static const int currentSchemaVersion = 8;
 
   /// Valores de ejemplo que sembraban versiones anteriores (no eran reales).
   static const legacySeedOfficialE4 = 69600;
@@ -222,6 +273,9 @@ class AppDatabase extends _$AppDatabase {
         onCreate: (m) async {
           await m.createAll();
           await _createIndexes();
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_pending_status ON pending_entries(status, created_at)',
+          );
           await _seed();
         },
         onUpgrade: (m, from, to) async {
@@ -246,11 +300,24 @@ class AppDatabase extends _$AppDatabase {
           if (from < 7) {
             await _migrateTo7(m);
           }
+          if (from < 8) {
+            await _migrateTo8(m);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  /// 1.6 Captura automática: propuestas por confirmar y comercios aprendidos.
+  /// Solo tablas nuevas; no toca datos existentes.
+  Future<void> _migrateTo8(Migrator m) async {
+    await m.createTable(pendingEntries);
+    await m.createTable(merchantRules);
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_pending_status ON pending_entries(status, created_at)',
+    );
+  }
 
   /// 1.5 Hoy: pagos recurrentes. Solo tabla nueva; no toca datos existentes.
   Future<void> _migrateTo7(Migrator m) async {

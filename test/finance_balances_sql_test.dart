@@ -1,4 +1,4 @@
-import 'package:bitacora/core/db/database.dart';
+﻿import 'package:bitacora/core/db/database.dart';
 import 'package:bitacora/features/finanzas/data/finance_repository.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -17,8 +17,8 @@ void main() {
     await db.close();
   });
 
-  test('watchAccountBalances agrega en SQL con schema 7', () async {
-    expect(AppDatabase.currentSchemaVersion, 7);
+  test('watchAccountBalances agrega en SQL con schema 8', () async {
+    expect(AppDatabase.currentSchemaVersion, 8);
 
     final a = await db.into(db.accounts).insert(
           AccountsCompanion.insert(

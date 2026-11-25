@@ -1,4 +1,4 @@
-import 'package:bitacora/core/db/database.dart';
+﻿import 'package:bitacora/core/db/database.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,8 +90,7 @@ void main() {
     expect(await db.select(db.recurringRules).get(), isEmpty);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 7);
-    expect(AppDatabase.currentSchemaVersion, 7);
+    expect(version.read<int>('user_version'), AppDatabase.currentSchemaVersion);
 
     final idx = await db
         .customSelect(
