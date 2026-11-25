@@ -124,3 +124,58 @@ Qué falló (mensaje exacto y captura):
 ```
 
 Nota: la restauración manual con código quedó en pausa por decisión del dueño (fallaba «con espacio y sin espacio»). Se anota el resultado igual, pero no bloquea la 1.5b.
+
+---
+
+# 1.6a — Captura automática (APK 1.6.0+27)
+
+Esta entrega NO propone ni registra movimientos. Sirve para comprobar que el servicio
+sobrevive en el Poco y para juntar ejemplos reales de cómo llegan los avisos de tus bancos.
+
+Instalación y permiso:
+
+- [ ] Instalar encima de la 1.5.3 conserva todos los datos (esquema 7 → 8).
+- [ ] Mi cuenta → «Captura automática» abre la pantalla con el texto «Bitácora leerá solo las notificaciones de las apps que elijas…».
+- [ ] «Activar captura» te lleva a los ajustes del sistema; al activar el acceso y volver, dice «Captura activa».
+- [ ] Salud de alarmas muestra la fila «Captura activa» con «Escuchando…».
+
+Lista de apps (usa tus apps reales: Banco Económico, BNB, GanaMóvil, BISA, Yape, Yolo Pago):
+
+- [ ] Hacer que cada app publique una notificación y ver que aparece en la lista.
+- [ ] Anotar si algún nombre sale como «com.…» (paquete) en vez de nombre. Anotar el paquete exacto.
+- [ ] Marcar solo las apps de dinero; las demás quedan sin marcar.
+
+Modo diagnóstico (copiar el resultado y pasárselo al asistente):
+
+- [ ] «Encender modo diagnóstico» muestra la franja amarilla también en Resumen, Agenda, etc.
+- [ ] Pagar o recibir Bs 1 con cada app y ver la notificación en la pantalla.
+- [ ] «Copiar»: los números de 6 o más cifras salen en ceros; cambiar a mano los nombres de personas.
+- [ ] Se apaga solo a los 30 minutos (franja desaparece).
+- [ ] Cerrar la app desde Recientes y abrirla: el diagnóstico quedó apagado.
+
+Supervivencia (lo más importante):
+
+- [ ] Dejar el teléfono 3–4 horas bloqueado. Al volver, Salud de alarmas sigue en «Escuchando» y «Última notificación vista» es reciente.
+- [ ] Reiniciar el teléfono, SIN abrir Bitácora. Hacer que una app marcada publique algo. Abrir Bitácora: «Captura activa» y «Última notificación vista» es de después del reinicio.
+- [ ] Si dice «El teléfono detuvo el servicio»: tocar «Reconectar». Anotar si funcionó y cuánto tardó en pasar.
+
+Desactivar:
+
+- [ ] «Desactivar y borrar» pide confirmación, deja la captura en «Desactivada» y borra la lista de apps.
+- [ ] Al volver a activar, la lista empieza vacía.
+
+Ejemplos de pago HECHO (hacen falta, solo tenemos recibidos): pagar Bs 1 entre tus propias cuentas con cada app y copiar el diagnóstico.
+
+Formato para pasar resultados:
+
+```
+PRUEBAS 1.6.0+27 EN POCO X8 PRO
+Instalar encima, datos intactos: [ ]
+Permiso concedido y «Captura activa»: [ ]
+Apps que aparecieron (nombre → paquete):
+Diagnóstico copiado (pegar aquí, nombres cambiados):
+3–4 horas bloqueado, sigue escuchando: [ ]
+Tras reiniciar, vio la notificación: [ ]
+«Reconectar» hizo falta: [ ] (cuánto tardó)
+Qué falló (mensaje exacto y captura):
+```
