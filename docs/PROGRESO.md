@@ -55,3 +55,28 @@ antes de cada commit · nada de ✅ sin ejecutar.
 | 1.8-3b Pasanaku | hecho | 512 pruebas en verde; pasanaku_test (24: fechas semanal/quincenal/mensual, 8 personas turno 3 cuota 100 → 800 el día 19, 5/10/12/2/7/30 rondas, validaciones, pago y cobro con y sin movimiento, deshacer, eliminar, avisos), pasanaku_widgets_test (14). Sin probar en teléfono real: avisos del día anterior y menú de compartir. Interpretación (pedida por ti: «5, 10 o 12 personas, que sea opcional»): el cuaderno se construye aunque la encuesta de validación no se hiciera; participantes con atajos 5/10/12 y «Otro número» (2–30); opcional = no aparece nada hasta crearlo (solo la fila «Pasanaku» en Mi cuenta). Decisiones: (1) pago y cobro pueden anotar movimiento solo si el grupo tiene cuenta y el usuario deja marcada la casilla; (2) en mi turno también pago mi cuota, así que la ronda guarda dos movimientos (se agregó la columna collection_transaction_id a PasanakuRounds dentro del esquema 10 aún sin publicar, sin tocar migraciones anteriores); (3) las demás rondas dicen «Participante n» y se renombran tocando; (4) mensual suma meses calendario desde el inicio (31 ene → 28 feb → 31 mar); (5) avisos: 09:00 del día anterior a cada cuota pendiente y a mi cobro, dentro del tope diario de 3 avisos; (6) «Recordar» por WhatsApp usa el mismo menú de compartir, nunca envía solo; (7) no se valida saldo al anotar el gasto de la cuota. |
 | 1.8-4 Cierre 1.8 (APK 1.8.0+29) | hecho | Informe en docs/INFORME_1_8.md. APK dist/bitacora-1.8.0+29.apk, SHA256 69AE948BC137B83D058F241B474C69C05E6224EE87468851DE2E3786F3499385. Permisos idénticos a 1.7.0+28. 512 pruebas en verde, analyze sin avisos. |
 | C1–C11 Cierre de calidad (APK 1.9.0+30) | hecho | Informe en docs/INFORME_FINAL.md. 517 pruebas en verde, analyze sin avisos. C1/C2: sin red fuera del BCB; debugPrint solo en debug. C3: migraciones 5-9 a 10 y respaldo nuevo en verde. C4: test/performance_test.dart con 20.000 movimientos; el resumen del mes y la edición ya no cargan el historial (lista Movimientos aún lo carga: 384 ms en la PC, decisión del dueño). C5: categorias_screen usa el tema; colores fijos restantes son de marca/decisión del dueño. C6: eliminar espacio pide confirmación. C7: sin cambios; falta una frase de qué hace la app y no se pide tipo de cambio inicial (decisión del dueño). C8: llave en android/upload-keystore.jks + key.properties, fuera de git. C9: README, CHANGELOG, PRUEBAS_MANUALES 1.9. C10: arm64-v8a 31,1 MB vs universal 84,9 MB. C11: dist/bitacora-1.9.0+30.apk SHA256 C00A05BA46C266DEFA259DCBAC756C708B4532666CFA34C78B3ABC7025A1C64D (y arm64-v8a 9F47DD095B9B78F24D511E1D757B99E6A785306C5A66FD65FC03675A41F19C36). |
+
+
+---
+
+# Corrida 1.10 — candidata de uso diario (rama `feature/1.10`, desde `release/closing`)
+
+Autorizada por el dueño el 25/11/2026 (mensaje tras el informe final). Mismas reglas. Sin cambio de
+esquema previsto (si hace falta uno: parar). `READ_EXTERNAL_STORAGE` NO se toca.
+
+## Plan
+| Paso | Estado | Notas |
+|---|---|---|
+| A1 Extractor | hecho | `lib/core/capture/payment_extractor.dart`; `test/payment_extractor_test.dart` (22) recorre todos los .txt de la carpeta: monto+dirección 7 de 7 muestras reales, contraparte 7 de 7 (incluye las 2 variantes de Yolo Pago). Formatos de monto y ambigüedad probados. Los paquetes Android son desconocidos (`(?)`): hoy el formato se reconoce por el texto; el mapa `packages` de cada formato está vacío a la espera del modo diagnóstico. Pagos hechos: solo ejemplos escritos a mano (no hay muestra real). |
+| A2 Ingesta | pendiente | canal nativo `peekQueue`/`ackQueue` (sin permisos nuevos), servicio Dart, dedupeKey |
+| A3 Cuenta por app | pendiente | shared_preferences; aviso de moneda distinta |
+| A4 Bandeja «Por confirmar» | pendiente | `/por-confirmar`, tarjeta en Hoy, MerchantRules |
+| A5 Interés en la bandeja | pendiente | quitar tarjeta duplicada del detalle de cuenta |
+| A6 Pruebas de pantalla de captura | pendiente | |
+| B1 Primera apertura | pendiente | |
+| B2 Paginar Movimientos | pendiente | |
+| B3 Ganancia por el cambio del dólar | pendiente | |
+| B4 Contraste y tokens de búsqueda | pendiente | |
+| B5 Recuperar foto (retrieveLostData) | pendiente | |
+| B6 Diálogo eliminar con préstamos ligados | pendiente | |
+| C Entrega 1.10.0+31 | pendiente | APK universal + arm64, INFORME_1_10, PRUEBAS_MANUALES, CHANGELOG, README |
