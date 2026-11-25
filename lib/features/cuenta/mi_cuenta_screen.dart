@@ -191,6 +191,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 const CloseDaySettingsTile(),
                 _tile(
                   context,
+                  icon: Icons.notifications_active_outlined,
+                  title: 'Captura automática',
+                  subtitle: 'Leer avisos de tus apps de banco',
+                  onTap: () => context.push('/ajustes/captura'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.phonelink_setup_rounded,
                   title: 'Salud de alarmas',
                   subtitle: 'Permisos y prueba',

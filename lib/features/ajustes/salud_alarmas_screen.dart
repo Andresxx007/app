@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/theme.dart';
+import '../../core/capture/capture_models.dart';
+import '../../core/capture/capture_providers.dart';
 import '../../core/notifications/money_reminders.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../core/security/secure_screen.dart';
@@ -124,6 +126,7 @@ class _SaludAlarmasScreenState extends ConsumerState<SaludAlarmasScreen>
                   },
                 ),
                 const _MoneyRemindersTile(),
+                const CaptureHealthTile(),
                 const SizedBox(height: 12),
                 Text('Ajustes manuales en HyperOS',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -135,6 +138,8 @@ class _SaludAlarmasScreenState extends ConsumerState<SaludAlarmasScreen>
                   'Notificaciones de pantalla completa: Notificaciones → Bitácora',
                   'Bloquear Bitácora en Recientes (candado) para que no la mate el sistema',
                   'Permite que Bitácora interrumpa el modo No molestar',
+                  'Captura automática: con Autoinicio y la app bloqueada en '
+                      'Recientes, el sistema no desconecta el servicio',
                 ])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -227,12 +232,91 @@ class _MoneyRemindersTileState extends ConsumerState<_MoneyRemindersTile> {
   }
 }
 
+/// Estado de la captura automática: activa, detenida por el teléfono o sin
+/// acceso. Si el usuario no la activó, es solo informativo (no es un error).
+class CaptureHealthTile extends ConsumerStatefulWidget {
+  const CaptureHealthTile({super.key});
+
+  @override
+  ConsumerState<CaptureHealthTile> createState() => _CaptureHealthTileState();
+}
+
+class _CaptureHealthTileState extends ConsumerState<CaptureHealthTile> {
+  CaptureStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final s = await ref.read(captureChannelProvider).status();
+    if (!mounted) return;
+    setState(() => _status = s);
+  }
+
+  Future<void> _fix(CaptureStatus s) async {
+    final ch = ref.read(captureChannelProvider);
+    if (!s.permission) {
+      await ExternalActivity.run(() async {
+        await ch.openSettings();
+        await Future<void>.delayed(const Duration(seconds: 1));
+      });
+    } else {
+      await ch.rebind();
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _status;
+    if (s == null) {
+      return const _PermTile(
+        ok: true,
+        neutral: true,
+        title: 'Captura activa',
+        subtitle: 'Revisando…',
+        onFix: _noop,
+      );
+    }
+    if (!s.enabled) {
+      return const _PermTile(
+        ok: true,
+        neutral: true,
+        title: 'Captura activa',
+        subtitle: 'No la activaste. Está en Mi cuenta → Captura automática.',
+        onFix: _noop,
+      );
+    }
+    final ok = s.listening;
+    final subtitle = !s.permission
+        ? 'Falta el acceso a notificaciones: no se lee ningún aviso.'
+        : !s.connected
+            ? 'El teléfono detuvo el servicio. Toca «Arreglar» para '
+                'reconectarlo.'
+            : 'Escuchando. Última notificación vista: '
+                '${captureAgo(s.lastEventAt, DateTime.now())}.';
+    return _PermTile(
+      ok: ok,
+      title: 'Captura activa',
+      subtitle: subtitle,
+      onFix: () => _fix(s),
+    );
+  }
+}
+
+void _noop() {}
+
 class _PermTile extends StatelessWidget {
   const _PermTile({
     required this.ok,
     required this.title,
     required this.subtitle,
     required this.onFix,
+    this.neutral = false,
   });
 
   final bool ok;
@@ -240,23 +324,29 @@ class _PermTile extends StatelessWidget {
   final String subtitle;
   final VoidCallback onFix;
 
+  /// Informativo: sin verde ni rojo, sin botón.
+  final bool neutral;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final color = neutral
+        ? tokens.mutedText
+        : (ok ? tokens.income : tokens.expense);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
       color: tokens.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: (ok ? tokens.income : tokens.expense).withValues(alpha: 0.35),
-        ),
+        side: BorderSide(color: color.withValues(alpha: 0.35)),
       ),
       child: ListTile(
         leading: Icon(
-          ok ? Icons.check_circle : Icons.error_outline,
-          color: ok ? tokens.income : tokens.expense,
+          neutral
+              ? Icons.info_outline
+              : (ok ? Icons.check_circle : Icons.error_outline),
+          color: color,
         ),
         title: Text(title),
         subtitle: Text(subtitle),

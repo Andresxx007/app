@@ -11,6 +11,8 @@ import '../features/ajustes/acerca_screen.dart';
 import '../features/ajustes/privacidad_screen.dart';
 import '../features/ajustes/respaldo_screen.dart';
 import '../features/ajustes/salud_alarmas_screen.dart';
+import '../features/captura/captura_diagnostico_screen.dart';
+import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
 import '../features/cuenta/mi_cuenta_screen.dart';
 import '../features/search/search_screen.dart';
@@ -141,6 +143,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/ajustes/salud-alarmas',
         builder: (context, state) => const SaludAlarmasScreen(),
+      ),
+      GoRoute(
+        path: '/ajustes/captura',
+        builder: (context, state) => const CapturaScreen(),
+      ),
+      GoRoute(
+        path: '/ajustes/captura/diagnostico',
+        builder: (context, state) => const CapturaDiagnosticoScreen(),
       ),
       GoRoute(
         path: '/ajustes/respaldo',
