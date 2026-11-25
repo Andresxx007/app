@@ -161,10 +161,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Color _color(SearchKind kind, AppTokens tokens) => switch (kind) {
         SearchKind.note => tokens.accent,
         SearchKind.transaction => tokens.accent,
-        SearchKind.event => const Color(0xFF5B8DEF),
+        SearchKind.event => tokens.warning,
         SearchKind.loan => tokens.income,
         SearchKind.account => tokens.accent,
-        SearchKind.investment => const Color(0xFFF7931A),
+        SearchKind.investment => tokens.accent,
       };
 }
 

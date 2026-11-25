@@ -470,7 +470,7 @@ ThemeData buildTheme(Brightness brightness) {
       hintStyle: manrope(
         size: 14,
         weight: FontWeight.w500,
-        color: tokens.mutedText.withValues(alpha: 0.85),
+        color: tokens.mutedText,
       ),
       prefixIconColor: tokens.accent,
       suffixIconColor: tokens.mutedText,

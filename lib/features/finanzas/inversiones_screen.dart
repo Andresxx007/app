@@ -326,7 +326,7 @@ class _NetWorthCard extends StatelessWidget {
           Text(
             'Cuentas + inversiones + préstamos a favor − deudas',
             style: TextStyle(
-              color: AppColors.heroText.withValues(alpha: 0.55),
+              color: AppColors.heroMuted,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
