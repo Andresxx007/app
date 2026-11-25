@@ -153,6 +153,14 @@ GROUP BY loan_id
     });
   }
 
+  /// Préstamos que nacieron de dividir un gasto (ver sourceTransactionId).
+  Future<List<Loan>> loansForSource(int transactionId) {
+    return (_db.select(_db.loans)
+          ..where((l) => l.sourceTransactionId.equals(transactionId))
+          ..orderBy([(l) => OrderingTerm.asc(l.id)]))
+        .get();
+  }
+
   Future<int> createLoan({
     required String person,
     required String direction,
@@ -164,6 +172,7 @@ GROUP BY loan_id
     String? note,
     int? accountId,
     bool touchAccount = true,
+    int? sourceTransactionId,
   }) async {
     // La transacción solo escribe SQL (sin diálogos ni alarmas).
     final loanId = await _db.transaction(() async {
@@ -177,6 +186,7 @@ GROUP BY loan_id
               startDate: startDate.toUtc(),
               dueDate: Value(dueDate?.toUtc()),
               note: Value(note),
+              sourceTransactionId: Value(sourceTransactionId),
             ),
           );
 

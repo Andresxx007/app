@@ -11,15 +11,21 @@ import '../../core/icons/category_icons.dart';
 import '../../core/money/bank_templates.dart';
 import '../../core/money/money.dart';
 import '../../core/money/quick_entry_parser.dart';
+import '../../core/money/split.dart';
+import '../../core/share/collection_message.dart';
 import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../compartir/collection_sheet.dart';
+import '../dividir/split_providers.dart';
+import '../dividir/split_sheet.dart';
 import '../espacios/space_field.dart';
 import '../espacios/space_providers.dart';
 import '../recibos/receipt_cipher.dart';
 import '../recibos/receipt_providers.dart';
 import '../recibos/receipts_field.dart';
 import 'data/finance_repository.dart';
+import 'loan_providers.dart';
 import 'dictado/dictation_logic.dart';
 import 'dictado/dictation_sheet.dart';
 import 'providers.dart';
@@ -50,6 +56,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
   final _note = TextEditingController();
   DateTime _date = DateTime.now();
   List<Uint8List> _pendingReceipts = const [];
+  SplitPlan? _split;
   bool _saving = false;
   bool _syncedAccount = false;
   bool _loadedEdit = false;
@@ -217,6 +224,42 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
     );
   }
 
+  String _accountCurrency() {
+    final list = ref.read(accountsProvider).value ?? const <AccountBalance>[];
+    for (final b in list) {
+      if (b.account.id == _accountId) return b.account.currency;
+    }
+    return 'BOB';
+  }
+
+  int? _typedCents() {
+    try {
+      final c = Money.parse(_amount.text);
+      return c > 0 ? c : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get _splitStale => _split != null && _split!.totalCents != _typedCents();
+
+  Future<void> _openSplit() async {
+    final cents = _typedCents();
+    if (cents == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Escribe primero el monto del gasto.')),
+      );
+      return;
+    }
+    final plan = await showSplitSheet(
+      context,
+      totalCents: cents,
+      currency: _accountCurrency() == 'USD' ? 'USD' : 'BOB',
+      initial: _split,
+    );
+    if (plan != null && mounted) setState(() => _split = plan);
+  }
+
   Future<void> _save() async {
     if (_accountId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -274,6 +317,18 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
       }
     }
 
+    final split = (!_editing && _kind == 'expense') ? _split : null;
+    if (split != null && split.totalCents != cents) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Cambiaste el monto después de dividir. Toca «Dividir con…» otra vez.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       final repo = ref.read(financeRepositoryProvider);
@@ -290,6 +345,16 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           note: note,
           spaceId: _spaceId,
         );
+      } else if (split != null) {
+        newId = await ref.read(splitRepositoryProvider).saveSplitExpense(
+              accountId: _accountId!,
+              plan: split,
+              date: _date,
+              categoryId: _categoryId,
+              note: note,
+              spaceId: _spaceId,
+            );
+        ref.invalidate(loansProvider);
       } else {
         newId = await repo.addTransaction(
           accountId: _accountId!,
@@ -323,13 +388,24 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           content: Text(
             (_editing
                     ? 'Movimiento actualizado'
-                    : (_kind == 'expense'
-                          ? 'Gasto guardado'
-                          : 'Ingreso guardado')) +
+                    : (split != null
+                          ? 'Gasto dividido guardado'
+                          : (_kind == 'expense'
+                                ? 'Gasto guardado'
+                                : 'Ingreso guardado'))) +
                 (receiptsFailed ? '. No se pudo guardar algún recibo.' : ''),
           ),
         ),
       );
+      if (split != null) {
+        // El detalle se comparte solo si el usuario toca «Compartir».
+        await showShareTextSheet(
+          context,
+          title: 'Detalle para compartir',
+          initialText: splitMessage(concept: note ?? '', plan: split),
+        );
+        if (!mounted) return;
+      }
       context.pop();
     } catch (_) {
       if (!mounted) return;
@@ -395,6 +471,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
                   onTap: () => setState(() {
                     _kind = 'income';
                     _categoryId = null;
+                    _split = null;
                   }),
                 ),
               ),
@@ -543,7 +620,12 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
               },
               orElse: () => 'Bs',
             ),
+            onChanged: (_) {
+              if (_split != null) setState(() {});
+            },
           ),
+          if (isExpense && !_editing) _splitTile(tokens),
+          if (_editing) _linkedLoansNote(tokens),
           const SizedBox(height: 18),
           Text(
             'Categoría',
@@ -660,6 +742,68 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _splitTile(AppTokens tokens) {
+    final plan = _split;
+    final stale = _splitStale;
+    final String subtitle;
+    if (plan == null) {
+      subtitle = 'Opcional: lo de los demás queda como préstamos que te deben.';
+    } else if (stale) {
+      subtitle = 'Cambiaste el monto. Toca para dividir otra vez.';
+    } else {
+      subtitle = [
+        for (final s in plan.shares)
+          '${s.isMe ? 'Yo' : s.name} ${plainMoney(s.cents, plan.currency)}',
+      ].join(' · ');
+    }
+    return ListTile(
+      key: const ValueKey('movimiento-dividir'),
+      contentPadding: EdgeInsets.zero,
+      minVerticalPadding: 12,
+      leading: Icon(Icons.groups_2_outlined, color: tokens.accent),
+      title: const Text(
+        'Dividir con…',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(color: stale ? tokens.warning : tokens.mutedText),
+      ),
+      trailing: plan == null
+          ? const Icon(Icons.chevron_right_rounded)
+          : IconButton(
+              key: const ValueKey('movimiento-dividir-quitar'),
+              tooltip: 'Quitar la división',
+              onPressed: () => setState(() => _split = null),
+              icon: const Icon(Icons.close_rounded),
+            ),
+      onTap: _openSplit,
+    );
+  }
+
+  /// Al editar el gasto de una cuenta dividida: avisa de los préstamos ligados.
+  Widget _linkedLoansNote(AppTokens tokens) {
+    final loans = ref.watch(linkedLoansProvider(widget.editId!)).value;
+    if (loans == null || loans.isEmpty) return const SizedBox.shrink();
+    final names = loans.map((l) => l.person).join(', ');
+    return Container(
+      key: const ValueKey('movimiento-ligados'),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.chipFill,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tokens.cardBorder),
+      ),
+      child: Text(
+        'Este gasto es tu parte de una cuenta dividida. Lo que te deben '
+        '($names) está en Préstamos y no cambia si cambias este monto; '
+        'ajústalo allí si hace falta.',
+        style: TextStyle(color: tokens.mutedText),
       ),
     );
   }

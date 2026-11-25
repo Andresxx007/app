@@ -23,18 +23,29 @@ Future<void> showCollectionSheet(
   required String currency,
   required DateTime startDate,
 }) {
+  return showShareTextSheet(
+    context,
+    title: 'Recordar por WhatsApp',
+    initialText: collectionMessage(
+      person: person,
+      cents: cents,
+      currency: currency,
+      date: startDate,
+    ),
+  );
+}
+
+/// Muestra un texto editable y lo comparte solo al tocar «Compartir».
+Future<void> showShareTextSheet(
+  BuildContext context, {
+  required String title,
+  required String initialText,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _CollectionSheet(
-      initialText: collectionMessage(
-        person: person,
-        cents: cents,
-        currency: currency,
-        date: startDate,
-      ),
-    ),
+    builder: (_) => _CollectionSheet(title: title, initialText: initialText),
   );
 }
 
@@ -94,8 +105,9 @@ class RemindLoanButton extends StatelessWidget {
 }
 
 class _CollectionSheet extends ConsumerStatefulWidget {
-  const _CollectionSheet({required this.initialText});
+  const _CollectionSheet({required this.title, required this.initialText});
 
+  final String title;
   final String initialText;
 
   @override
@@ -142,10 +154,7 @@ class _CollectionSheetState extends ConsumerState<_CollectionSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Recordar por WhatsApp',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
               'Revisa el mensaje y cámbialo si quieres. Al tocar «Compartir» se '

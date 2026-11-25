@@ -178,6 +178,11 @@ class PrestamoDetailScreen extends ConsumerWidget {
                   LoanHealth.ok => tokens.income,
                 },
               ),
+              if (loan.sourceTransactionId != null)
+                const _InfoRow(
+                  label: 'Origen',
+                  value: 'Parte de una cuenta dividida',
+                ),
               _InfoRow(
                 label: 'Principal',
                 value: Money.format(loan.principal, loan.currency),

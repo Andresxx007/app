@@ -394,16 +394,26 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                         ),
                       ),
                       confirmDismiss: (_) async {
+                        final linked = await ref
+                            .read(loanRepositoryProvider)
+                            .loansForSource(t.id);
+                        if (!context.mounted) return false;
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
                             title: const Text('Eliminar movimiento'),
                             content: Text(
-                              t.transferGroup != null
-                                  ? 'Se borrarán las dos puntas de la transferencia.'
-                                  : t.loanId != null
-                                      ? 'Si es un cobro o pago, también se revertirá en el préstamo.'
-                                      : 'Esta acción se puede deshacer unos segundos.',
+                              (t.transferGroup != null
+                                      ? 'Se borrarán las dos puntas de la transferencia.'
+                                      : t.loanId != null
+                                          ? 'Si es un cobro o pago, también se revertirá en el préstamo.'
+                                          : 'Esta acción se puede deshacer unos segundos.') +
+                                  (linked.isEmpty
+                                      ? ''
+                                      : '\n\nEste gasto es tu parte de una cuenta '
+                                          'dividida. Los préstamos ligados '
+                                          '(${linked.map((l) => l.person).join(', ')}) '
+                                          'NO se borran: seguirán en Préstamos.'),
                             ),
                             actions: [
                               TextButton(
