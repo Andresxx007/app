@@ -14,6 +14,7 @@ import '../features/ajustes/salud_alarmas_screen.dart';
 import '../features/captura/captura_diagnostico_screen.dart';
 import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
+import '../features/dolares/dolares_screen.dart';
 import '../features/espacios/espacios_screen.dart';
 import '../features/cuenta/mi_cuenta_screen.dart';
 import '../features/search/search_screen.dart';
@@ -270,6 +271,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/ajustes/tipo-cambio',
         builder: (context, state) => const FxSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/dolares',
+        builder: (context, state) => const DolaresScreen(),
       ),
       GoRoute(
         path: '/cuenta/espacios',

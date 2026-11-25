@@ -174,6 +174,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 ),
                 _tile(
                   context,
+                  icon: Icons.attach_money_rounded,
+                  title: 'Dólares',
+                  subtitle: 'Libro de compras, costo y ganancia por el cambio',
+                  onTap: () => context.push('/dolares'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.folder_copy_outlined,
                   title: 'Espacios',
                   subtitle: 'Personal, negocio u otros',

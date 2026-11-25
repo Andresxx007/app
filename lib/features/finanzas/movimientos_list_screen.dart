@@ -14,6 +14,7 @@ import '../../core/export/movements_csv.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../dolares/fx_ledger_repository.dart';
 import '../espacios/space_filter_bar.dart';
 import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
@@ -58,8 +59,15 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
   Future<void> _delete(Transaction t) async {
     final repo = ref.read(financeRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
-    final bundle = await repo.deleteTransactionSmart(t.id);
-    if (bundle == null || !mounted) return;
+    final DeletedTxBundle? deleted;
+    try {
+      deleted = await repo.deleteTransactionSmart(t.id);
+    } on FxLedgerException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (deleted == null || !mounted) return;
+    final bundle = deleted;
 
     ref.invalidate(loansProvider);
     messenger.clearSnackBars();

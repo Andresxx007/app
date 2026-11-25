@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/db/database.dart';
 import '../../core/money/goal_projection.dart';
+import '../dolares/fx_ledger_repository.dart';
 import '../../core/money/daily_allowance.dart';
 import '../agenda/data/agenda_repository.dart';
 import '../finanzas/data/budget_purchase_repository.dart';
@@ -134,7 +135,11 @@ class CloseDayData {
 /// Arma la pantalla «Hoy» con consultas agregadas (sin traer todos los
 /// movimientos a Dart).
 class HoyRepository {
-  HoyRepository(this._db, {this.spaceId});
+  HoyRepository(this._db, {this.spaceId, this.fxRateE4});
+
+  /// Tipo de cambio guardado (Bs por USD × 10.000) para valorar el libro de
+  /// dólares; nulo si no hay.
+  final int? fxRateE4;
 
   final AppDatabase _db;
 
@@ -161,6 +166,9 @@ class HoyRepository {
             _db.recurringRules,
             _db.events,
             _db.budgets,
+            _db.plannedPurchases,
+            _db.goalContributions,
+            _db.fxLots,
           },
         )
         .watch()
@@ -343,8 +351,20 @@ LIMIT 2
         .get();
 
     final goal = await BudgetPurchaseRepository(_db).soonestGoal(now);
+    NarratorFx? fx;
+    if (fxRateE4 != null) {
+      final s = await FxLedgerRepository(_db).summary('USD', fxRateE4);
+      if (s.knownCostCents > 0 && s.valueBobCents != null) {
+        fx = NarratorFx(
+          usdCents: s.knownCostCents,
+          costBobCents: s.costBobCents,
+          valueBobCents: s.valueBobCents!,
+        );
+      }
+    }
     final phrases = narrate(
       NarratorInput(
+        fx: fx,
         goal: goal == null
             ? null
             : NarratorGoal(name: goal.name, monthLabel: goalMonthLabel(goal.date, now)),

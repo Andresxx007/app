@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../agenda/agenda_providers.dart';
+import '../dolares/dolares_providers.dart';
 import '../espacios/space_providers.dart';
 import 'hoy_repository.dart';
 import 'money_reminder_service.dart';
@@ -11,6 +12,7 @@ final hoyProvider = StreamProvider.autoDispose<HoyData>((ref) {
   return HoyRepository(
     ref.watch(databaseProvider),
     spaceId: ref.watch(activeSpaceProvider),
+    fxRateE4: ref.watch(fxLedgerRateProvider),
   ).watch();
 });
 

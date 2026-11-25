@@ -47,8 +47,22 @@ class NarratorGoal {
   final String monthLabel;
 }
 
+/// Libro de dólares con cambio de hoy (dato para una frase). Solo lo que tiene
+/// costo conocido.
+class NarratorFx {
+  const NarratorFx({
+    required this.usdCents,
+    required this.costBobCents,
+    required this.valueBobCents,
+  });
+  final int usdCents;
+  final int costBobCents;
+  final int valueBobCents;
+}
+
 class NarratorInput {
   const NarratorInput({
+    this.fx,
     this.topCategories = const [],
     this.budget,
     this.loansDueTomorrow = const [],
@@ -56,6 +70,7 @@ class NarratorInput {
   });
 
   final NarratorGoal? goal;
+  final NarratorFx? fx;
 
   /// Categorías con más gasto del mes, de mayor a menor (en Bs).
   final List<NarratorCategory> topCategories;
@@ -67,7 +82,7 @@ class NarratorInput {
 ///
 /// Reglas (sección 6 de la especificación): máximo 3 frases, solo si el dato
 /// existe, sin adjetivos ni juicios. Orden: lo que vence mañana, el
-/// presupuesto, la meta más cercana y, al final, las categorías.
+/// presupuesto, la meta más cercana, el libro de dólares y, al final, las categorías.
 List<String> narrate(NarratorInput input) {
   final out = <String>[];
 
@@ -104,6 +119,16 @@ List<String> narrate(NarratorInput input) {
   final g = input.goal;
   if (g != null && g.name.trim().isNotEmpty) {
     out.add('A este ritmo llegas a «${g.name.trim()}» en ${g.monthLabel}.');
+  }
+
+  final fx = input.fx;
+  if (fx != null && fx.usdCents > 0) {
+    final diff = fx.valueBobCents - fx.costBobCents;
+    out.add(
+      'Tus ${_m(fx.usdCents, 'USD')} te costaron ${_m(fx.costBobCents, 'BOB')}. '
+      'Hoy valen ${_m(fx.valueBobCents, 'BOB')}: '
+      '${diff < 0 ? '-' : '+'}${_m(diff.abs(), 'BOB')} por el cambio.',
+    );
   }
 
   final cats = input.topCategories.where((c) => c.cents > 0).toList();

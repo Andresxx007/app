@@ -6,6 +6,8 @@ import '../../app/theme.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/account_picker.dart';
 import '../../shared/widgets/amount_field.dart';
+import '../dolares/dolares_providers.dart';
+import '../dolares/fx_ledger_repository.dart';
 import '../espacios/space_field.dart';
 import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
@@ -121,6 +123,77 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     });
   }
 
+  /// Cambio × 10.000 que resulta de [bobCents] por [usdCents], redondeado.
+  int _impliedRateE4(int bobCents, int usdCents) =>
+      (bobCents * 20000 + usdCents) ~/ (usdCents * 2);
+
+  /// Libro de dólares: una compra (Bs → USD) pregunta si se registra; una
+  /// venta (USD → Bs) consume lotes por FIFO si el libro ya se usa.
+  Future<String?> _ledgerFollowUp({
+    required int group,
+    required String fromCur,
+    required String toCur,
+    required int amountFrom,
+    required int amountTo,
+    required int toAccountId,
+  }) async {
+    final ledger = ref.read(fxLedgerRepositoryProvider);
+    if (fromCur == 'BOB' && toCur == 'USD') {
+      final rate = _impliedRateE4(amountFrom, amountTo);
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('¿Registrar en el libro de dólares?'),
+          content: Text(
+            'Compraste ${Money.format(amountTo, 'USD')} a '
+            '${Money.formatRate(rate)} Bs por dólar. Si lo registras, el libro '
+            'recordará a qué cambio los compraste.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Ahora no'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Registrar'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true) return null;
+      await ledger.addLot(
+        asset: 'USD',
+        date: DateTime.now(),
+        qtyCents: amountTo,
+        rateE4: rate,
+        accountId: toAccountId,
+        transferGroup: group,
+      );
+      return 'Anotado en el libro de dólares';
+    }
+    if (fromCur == 'USD' && toCur == 'BOB' && await ledger.hasLots('USD')) {
+      try {
+        final d = await ledger.sell(
+          asset: 'USD',
+          qtyCents: amountFrom,
+          sellRateE4: _impliedRateE4(amountTo, amountFrom),
+          date: DateTime.now(),
+          transferGroup: group,
+        );
+        if (d.unknownCostCents > 0 && d.knownCostBobCents == 0) {
+          return 'Salió del libro de dólares (sin costo conocido)';
+        }
+        final g = d.gainBobCents;
+        return 'Libro de dólares: ${g >= 0 ? 'ganancia' : 'pérdida'} de '
+            '${Money.format(g.abs(), 'BOB')} por el cambio';
+      } on FxLedgerException catch (e) {
+        return 'No se anotó en el libro: ${e.message}';
+      }
+    }
+    return null;
+  }
+
   Future<void> _save(int rateE4, String fxKind, List<AccountBalance> list) async {
     final from = _find(list, _fromId);
     final to = _find(list, _toId);
@@ -164,7 +237,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
 
     setState(() => _saving = true);
     try {
-      await ref.read(financeRepositoryProvider).transfer(
+      final group = await ref.read(financeRepositoryProvider).transfer(
             fromId: from.account.id,
             toId: to.account.id,
             amountFrom: amountFrom,
@@ -181,10 +254,20 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
       ref.invalidate(allTransactionsProvider);
       ref.invalidate(monthSummaryProvider);
       if (!mounted) return;
+      final ledgerNote = await _ledgerFollowUp(
+        group: group,
+        fromCur: fromCur,
+        toCur: toCur,
+        amountFrom: amountFrom,
+        amountTo: amountTo,
+        toAccountId: to.account.id,
+      );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Listo: ${from.account.name} → ${to.account.name}',
+            'Listo: ${from.account.name} → ${to.account.name}'
+            '${ledgerNote == null ? '' : '. $ledgerNote'}',
           ),
         ),
       );

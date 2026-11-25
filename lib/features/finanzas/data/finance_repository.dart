@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/db/database.dart';
+import '../../dolares/fx_ledger_repository.dart';
 import '../../../core/money/bank_templates.dart';
 import '../../../core/money/money.dart';
 
@@ -455,7 +456,8 @@ GROUP BY a.currency, t.kind
         );
   }
 
-  Future<void> transfer({
+  /// Devuelve el id de la transferencia (el grupo de sus dos patas).
+  Future<int> transfer({
     required int fromId,
     required int toId,
     required int amountFrom,
@@ -499,6 +501,7 @@ GROUP BY a.currency, t.kind
               spaceId: Value(spaceId ?? AppDatabase.personalSpaceId),
             ),
           );
+      return outId;
     });
   }
 
@@ -545,10 +548,14 @@ GROUP BY a.currency, t.kind
         final legs = await (_db.select(
           _db.transactions,
         )..where((t) => t.transferGroup.equals(tx.transferGroup!))).get();
+        // Libro de dólares: puede bloquear el borrado o devolver lo que quitó.
+        final fx = await FxLedgerRepository(
+          _db,
+        ).detachTransfer(tx.transferGroup!);
         await (_db.delete(
           _db.transactions,
         )..where((t) => t.transferGroup.equals(tx.transferGroup!))).go();
-        return DeletedTxBundle(transactions: legs);
+        return DeletedTxBundle(transactions: legs, fx: fx.isEmpty ? null : fx);
       }
 
       LoanPayment? removedPay;
@@ -623,6 +630,9 @@ GROUP BY a.currency, t.kind
               ),
             );
       }
+      if (bundle.fx != null) {
+        await FxLedgerRepository(_db).reattachTransfer(bundle.fx!);
+      }
       final pay = bundle.loanPayment;
       if (pay != null) {
         await _db
@@ -650,7 +660,11 @@ class DeletedTxBundle {
     required this.transactions,
     this.loanPayment,
     this.previousLoanStatus,
+    this.fx,
   });
+
+  /// Lo que se quitó del libro de dólares con esta transferencia.
+  final FxDetached? fx;
 
   final List<Transaction> transactions;
   final LoanPayment? loanPayment;
