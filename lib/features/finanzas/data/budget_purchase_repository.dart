@@ -53,17 +53,33 @@ class BudgetPurchaseRepository {
     return (_db.select(_db.budgets)..where((b) => b.month.equals(month)))
         .watch()
         .asyncMap((budgets) async {
+      if (budgets.isEmpty) return const <BudgetProgress>[];
       final cats = await _db.select(_db.categories).get();
       final catMap = {for (final c in cats) c.id: c};
-      final accounts = await _db.select(_db.accounts).get();
-      final accountCurrency = {for (final a in accounts) a.id: a.currency};
       final start = DateTime.parse('$month-01').toUtc();
       final end = DateTime(start.year, start.month + 1).toUtc();
-      final txs = await (_db.select(_db.transactions)
-            ..where((t) => t.kind.equals('expense'))
-            ..where((t) => t.date.isBiggerOrEqualValue(start))
-            ..where((t) => t.date.isSmallerThanValue(end)))
-          .get();
+      final spentRows = await _db.customSelect(
+        '''
+SELECT t.category_id AS category_id, a.currency AS currency,
+       COALESCE(SUM(t.amount), 0) AS spent
+FROM transactions t
+INNER JOIN accounts a ON a.id = t.account_id
+WHERE t.kind = 'expense'
+  AND t.date >= ? AND t.date < ?
+  AND t.category_id IS NOT NULL
+GROUP BY t.category_id, a.currency
+''',
+        variables: [
+          Variable.withDateTime(start),
+          Variable.withDateTime(end),
+        ],
+        readsFrom: {_db.transactions, _db.accounts},
+      ).get();
+      final spentMap = <(int, String), int>{
+        for (final r in spentRows)
+          (r.read<int>('category_id'), r.read<String>('currency')):
+              r.read<int>('spent'),
+      };
 
       return [
         for (final b in budgets)
@@ -71,13 +87,7 @@ class BudgetPurchaseRepository {
             BudgetProgress(
               budget: b,
               category: catMap[b.categoryId]!,
-              spent: txs
-                  .where(
-                    (t) =>
-                        t.categoryId == b.categoryId &&
-                        accountCurrency[t.accountId] == b.currency,
-                  )
-                  .fold<int>(0, (s, t) => s + t.amount),
+              spent: spentMap[(b.categoryId, b.currency)] ?? 0,
             ),
       ]..sort((a, b) => b.ratio.compareTo(a.ratio));
     });

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme.dart';
 import '../../core/money/bank_templates.dart';
@@ -135,7 +134,7 @@ class BankCardVisual extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.manrope(
+                      style: TextStyle(fontFamily: 'Manrope',
                         color: _fg,
                         fontWeight: FontWeight.w800,
                         fontSize: compact ? 14 : 18,
@@ -146,7 +145,7 @@ class BankCardVisual extends StatelessWidget {
                   if (template.type == 'bank')
                     Text(
                       '••••  ••••  ••••  $digits',
-                      style: GoogleFonts.manrope(
+                      style: TextStyle(fontFamily: 'Manrope',
                         color: _fg,
                         fontWeight: FontWeight.w700,
                         letterSpacing: compact ? 0.4 : 1.1,
@@ -171,7 +170,7 @@ class BankCardVisual extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       balanceLabel!,
-                      style: GoogleFonts.fraunces(
+                      style: TextStyle(fontFamily: 'Manrope',
                         color: _fg,
                         fontWeight: FontWeight.w600,
                         fontSize: 22,
@@ -228,7 +227,7 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = GoogleFonts.manrope(
+    final style = TextStyle(fontFamily: 'Manrope',
       color: fg,
       fontWeight: FontWeight.w900,
       fontSize: compact ? 13 : 16,

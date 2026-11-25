@@ -17,13 +17,14 @@ class SectionSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return TextField(
       controller: controller,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: hint,
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.teal),
+        prefixIcon: Icon(Icons.search_rounded, color: tokens.accent),
         suffixIcon: controller.text.isEmpty
             ? null
             : IconButton(
@@ -35,15 +36,15 @@ class SectionSearchBar extends StatelessWidget {
                 icon: const Icon(Icons.close_rounded),
               ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: tokens.cardSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.line),
+          borderSide: BorderSide(color: tokens.cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.line),
+          borderSide: BorderSide(color: tokens.cardBorder),
         ),
       ),
     );

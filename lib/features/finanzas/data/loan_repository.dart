@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/db/database.dart';
-import '../../../core/notifications/alarm_service.dart';
-import '../../../core/notifications/notification_service.dart';
+import '../../../core/notifications/reminder_scheduler.dart';
 
+/// Interés **simple mensual**: cada bloque de 30 días desde el inicio cuenta
+/// como un mes (`días ~/ 30`). No es interés compuesto ni calendario civil.
+/// `interestBps` está en basis points (100 = 1 % mensual).
 int loanTotalOwed(Loan loan, DateTime now) {
   if (loan.interestBps == 0) return loan.principal;
   final months = now.toUtc().difference(loan.startDate).inDays ~/ 30;
@@ -56,11 +58,25 @@ class LoanView {
 }
 
 class LoanRepository {
-  LoanRepository(this._db, this._notifications, this._alarms);
+  LoanRepository(this._db, this._reminders);
 
   final AppDatabase _db;
-  final NotificationService _notifications;
-  final AlarmService _alarms;
+  final ReminderScheduler _reminders;
+
+  Stream<Map<int, int>> _watchPaidByLoan() {
+    return _db.customSelect(
+      '''
+SELECT loan_id AS loan_id, COALESCE(SUM(amount), 0) AS paid
+FROM loan_payments
+GROUP BY loan_id
+''',
+      readsFrom: {_db.loanPayments},
+    ).watch().map((rows) {
+      return {
+        for (final r in rows) r.read<int>('loan_id'): r.read<int>('paid'),
+      };
+    });
+  }
 
   Stream<List<LoanView>> watchLoans({bool includeClosed = false}) {
     final loansQ = _db.select(_db.loans)
@@ -69,49 +85,71 @@ class LoanRepository {
         (l) => OrderingTerm.asc(l.dueDate),
       ]);
 
-    return loansQ.watch().asyncMap((loans) async {
-      final payments = await _db.select(_db.loanPayments).get();
-      final now = DateTime.now();
-      final views = <LoanView>[];
-      for (final loan in loans) {
-        if (!includeClosed && loan.status == 'closed') continue;
-        final mine = payments.where((p) => p.loanId == loan.id).toList()
-          ..sort((a, b) => b.date.compareTo(a.date));
-        final owed = loanTotalOwed(loan, now);
-        final paid = loanPaid(mine);
-        final remaining = (owed - paid).clamp(0, 1 << 62);
-        views.add(
-          LoanView(
-            loan: loan,
-            payments: mine,
-            remaining: remaining,
-            paid: paid,
-            owed: owed,
-            health: loanHealth(loan, remaining, now),
-          ),
-        );
-      }
-      views.sort((a, b) {
-        final ac = a.loan.status == 'closed' ? 1 : 0;
-        final bc = b.loan.status == 'closed' ? 1 : 0;
-        if (ac != bc) return ac - bc;
-        final ad = a.loan.dueDate;
-        final bd = b.loan.dueDate;
-        if (ad == null && bd == null) return 0;
-        if (ad == null) return 1;
-        if (bd == null) return -1;
-        return ad.compareTo(bd);
+    return loansQ.watch().asyncExpand((loans) {
+      return _watchPaidByLoan().asyncMap((paidMap) async {
+        final now = DateTime.now();
+        final views = <LoanView>[];
+        for (final loan in loans) {
+          if (!includeClosed && loan.status == 'closed') continue;
+          final payments = await (_db.select(_db.loanPayments)
+                ..where((p) => p.loanId.equals(loan.id))
+                ..orderBy([(p) => OrderingTerm.desc(p.date)]))
+              .get();
+          final owed = loanTotalOwed(loan, now);
+          final paid = paidMap[loan.id] ?? loanPaid(payments);
+          final remaining = (owed - paid).clamp(0, 1 << 62);
+          views.add(
+            LoanView(
+              loan: loan,
+              payments: payments,
+              remaining: remaining,
+              paid: paid,
+              owed: owed,
+              health: loanHealth(loan, remaining, now),
+            ),
+          );
+        }
+        views.sort((a, b) {
+          final ac = a.loan.status == 'closed' ? 1 : 0;
+          final bc = b.loan.status == 'closed' ? 1 : 0;
+          if (ac != bc) return ac - bc;
+          final ad = a.loan.dueDate;
+          final bd = b.loan.dueDate;
+          if (ad == null && bd == null) return 0;
+          if (ad == null) return 1;
+          if (bd == null) return -1;
+          return ad.compareTo(bd);
+        });
+        return views;
       });
-      return views;
     });
   }
 
   Stream<LoanView?> watchLoan(int id) {
-    return watchLoans(includeClosed: true).map((list) {
-      for (final v in list) {
-        if (v.loan.id == id) return v;
-      }
-      return null;
+    final loanStream = (_db.select(_db.loans)..where((l) => l.id.equals(id)))
+        .watch()
+        .map((rows) => rows.isEmpty ? null : rows.first);
+    final paysStream = (_db.select(_db.loanPayments)
+          ..where((p) => p.loanId.equals(id))
+          ..orderBy([(p) => OrderingTerm.desc(p.date)]))
+        .watch();
+
+    return loanStream.asyncExpand((loan) {
+      if (loan == null) return Stream.value(null);
+      return paysStream.map((payments) {
+        final now = DateTime.now();
+        final owed = loanTotalOwed(loan, now);
+        final paid = loanPaid(payments);
+        final remaining = (owed - paid).clamp(0, 1 << 62);
+        return LoanView(
+          loan: loan,
+          payments: payments,
+          remaining: remaining,
+          paid: paid,
+          owed: owed,
+          health: loanHealth(loan, remaining, now),
+        );
+      });
     });
   }
 
@@ -126,9 +164,10 @@ class LoanRepository {
     String? note,
     int? accountId,
     bool touchAccount = true,
-  }) {
-    return _db.transaction(() async {
-      final loanId = await _db.into(_db.loans).insert(
+  }) async {
+    // La transacción solo escribe SQL (sin diálogos ni alarmas).
+    final loanId = await _db.transaction(() async {
+      final id = await _db.into(_db.loans).insert(
             LoansCompanion.insert(
               person: person,
               direction: direction,
@@ -142,7 +181,6 @@ class LoanRepository {
           );
 
       if (touchAccount && accountId != null) {
-        // lent: sale dinero; borrowed: entra dinero
         final kind = direction == 'lent' ? 'loan_out' : 'loan_in';
         await _db.into(_db.transactions).insert(
               TransactionsCompanion.insert(
@@ -155,22 +193,28 @@ class LoanRepository {
                       ? 'Préstamo a $person'
                       : 'Préstamo de $person',
                 ),
-                loanId: Value(loanId),
+                loanId: Value(id),
               ),
             );
       }
 
       if (dueDate != null) {
-        await _upsertDueEvent(
-          loanId: loanId,
+        await _upsertDueEventRow(
+          loanId: id,
           person: person,
           direction: direction,
           dueDate: dueDate,
         );
       }
 
-      return loanId;
+      return id;
     });
+
+    // Avisos/alarmas fuera de la transacción.
+    if (dueDate != null) {
+      await _scheduleDueEventSideEffects(loanId);
+    }
+    return loanId;
   }
 
   Future<void> registerPayment({
@@ -241,7 +285,7 @@ class LoanRepository {
     await _cancelDueEvents(loanId);
   }
 
-  Future<void> _upsertDueEvent({
+  Future<int> _upsertDueEventRow({
     required int loanId,
     required String person,
     required String direction,
@@ -260,9 +304,8 @@ class LoanRepository {
       9,
     ).toUtc();
 
-    late final int eventId;
     if (existing.isEmpty) {
-      eventId = await _db.into(_db.events).insert(
+      return _db.into(_db.events).insert(
             EventsCompanion.insert(
               title: title,
               type: 'task',
@@ -279,26 +322,33 @@ class LoanRepository {
               ),
             ),
           );
-    } else {
-      eventId = existing.first.id;
-      await (_db.update(_db.events)..where((e) => e.id.equals(eventId))).write(
-        EventsCompanion(
-          title: Value(title),
-          start: Value(start),
-          notifyMinutesBefore: const Value(3 * 24 * 60),
-          isImportant: const Value(true),
-          done: const Value(false),
-        ),
-      );
     }
 
-    final event = await (_db.select(_db.events)
-          ..where((e) => e.id.equals(eventId)))
-        .getSingle();
-    await _notifications.requestPermissions();
-    await _alarms.requestPermissions();
-    await _notifications.scheduleForEvent(event);
-    await _alarms.scheduleForEvent(event);
+    final eventId = existing.first.id;
+    await (_db.update(_db.events)..where((e) => e.id.equals(eventId))).write(
+      EventsCompanion(
+        title: Value(title),
+        start: Value(start),
+        notifyMinutesBefore: const Value(3 * 24 * 60),
+        isImportant: const Value(true),
+        done: const Value(false),
+      ),
+    );
+    return eventId;
+  }
+
+  Future<void> _scheduleDueEventSideEffects(int loanId) async {
+    final events = await (_db.select(_db.events)
+          ..where((e) => e.sourceType.equals('loan'))
+          ..where((e) => e.sourceId.equals(loanId)))
+        .get();
+    if (events.isEmpty) return;
+    final event = events.first;
+    try {
+      await _reminders.scheduleEvent(event);
+    } catch (_) {
+      // El préstamo ya está guardado; se reprograma al desbloquear.
+    }
   }
 
   Future<void> _cancelDueEvents(int loanId) async {
@@ -307,8 +357,7 @@ class LoanRepository {
           ..where((e) => e.sourceId.equals(loanId)))
         .get();
     for (final e in existing) {
-      await _notifications.cancelForEvent(e.id);
-      await _alarms.cancelForEvent(e.id);
+      await _reminders.cancelEvent(e.id);
       await (_db.update(_db.events)..where((x) => x.id.equals(e.id))).write(
         const EventsCompanion(done: Value(true)),
       );

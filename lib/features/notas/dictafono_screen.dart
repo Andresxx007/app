@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
@@ -260,8 +259,8 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? AppColors.cyan : AppColors.teal;
+    final t = context.tokens;
+    final accent = t.accent;
     final recording = _listening;
 
     if (!_loaded) {
@@ -272,15 +271,7 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
 
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: dark
-                ? const [Color(0xFF021526), AppColors.navyDeep, Color(0xFF031A2E)]
-                : const [Color(0xFFEAF4F7), AppColors.bgLight, Color(0xFFD9E8F0)],
-          ),
-        ),
+        decoration: BoxDecoration(color: t.pageBackground),
         child: SafeArea(
           child: Column(
             children: [
@@ -300,10 +291,11 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                         children: [
                           Text(
                             'Dictáfono',
-                            style: GoogleFonts.fraunces(
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
                               fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              color: dark ? Colors.white : AppColors.navy,
+                              fontWeight: FontWeight.w800,
+                              color: t.text,
                             ),
                           ),
                           Text(
@@ -329,18 +321,13 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: recording
-                      ? AppColors.expense.withValues(alpha: 0.14)
-                      : (dark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.white.withValues(alpha: 0.7)),
+                      ? t.expense.withValues(alpha: 0.14)
+                      : t.chipFill,
                   borderRadius: BorderRadius.circular(99),
                   border: Border.all(
                     color: recording
-                        ? AppColors.expense.withValues(alpha: 0.45)
-                        : Theme.of(context)
-                            .colorScheme
-                            .outline
-                            .withValues(alpha: 0.35),
+                        ? t.expense.withValues(alpha: 0.45)
+                        : t.cardBorder,
                   ),
                 ),
                 child: Row(
@@ -352,8 +339,8 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                         child: Container(
                           width: 10,
                           height: 10,
-                          decoration: const BoxDecoration(
-                            color: AppColors.expense,
+                          decoration: BoxDecoration(
+                            color: t.expense,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -363,12 +350,11 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                     const SizedBox(width: 8),
                     Text(
                       recording ? 'REC  $_timerLabel' : _timerLabel,
-                      style: GoogleFonts.manrope(
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.6,
-                        color: recording
-                            ? AppColors.expense
-                            : (dark ? Colors.white : AppColors.navy),
+                        color: recording ? t.expense : t.text,
                       ),
                     ),
                   ],
@@ -384,25 +370,14 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(28),
-                      color: dark
-                          ? const Color(0xFF0A2748).withValues(alpha: 0.92)
-                          : Colors.white.withValues(alpha: 0.92),
+                      color: t.cardSurface,
                       border: Border.all(
                         color: recording
                             ? accent.withValues(alpha: 0.55)
-                            : Theme.of(context)
-                                .colorScheme
-                                .outline
-                                .withValues(alpha: 0.4),
+                            : t.cardBorder,
                         width: recording ? 1.6 : 1,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: recording ? 0.18 : 0.06),
-                          blurRadius: 28,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
+                      boxShadow: t.cardShadows,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,11 +415,12 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                             minLines: null,
                             textAlignVertical: TextAlignVertical.top,
                             textCapitalization: TextCapitalization.sentences,
-                            style: GoogleFonts.manrope(
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
                               fontSize: 20,
                               height: 1.45,
                               fontWeight: FontWeight.w500,
-                              color: dark ? Colors.white : AppColors.navy,
+                              color: t.text,
                             ),
                             cursorColor: accent,
                             decoration: InputDecoration(
@@ -457,9 +433,7 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                                   ? 'Habla… el texto aparece aquí'
                                   : 'El texto de tu nota se verá aquí',
                               hintStyle: TextStyle(
-                                color: dark
-                                    ? AppColors.inkMutedDark
-                                    : AppColors.inkMutedLight,
+                                color: t.mutedText,
                                 fontSize: 20,
                                 fontWeight: FontWeight.w400,
                               ),
@@ -483,7 +457,7 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                         level: recording ? _level : 0.08,
                         t: _wave.value,
                         active: recording,
-                        color: recording ? AppColors.expense : accent,
+                        color: recording ? t.expense : accent,
                       ),
                       size: Size(MediaQuery.sizeOf(context).width, 56),
                     );
@@ -496,8 +470,8 @@ class _DictafonoScreenState extends ConsumerState<DictafonoScreen>
                   child: Text(
                     _error!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.expense,
+                    style: TextStyle(
+                      color: t.expense,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -583,7 +557,9 @@ class _RecordButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final scale = listening ? 1 + (pulse.value * 0.06) : 1.0;
+    final base = listening ? t.expense : t.accent;
     return GestureDetector(
       onTap: onPressed,
       child: Transform.scale(
@@ -593,17 +569,10 @@ class _RecordButton extends StatelessWidget {
           height: 88,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: listening
-                  ? const [Color(0xFFE85D5D), AppColors.expense]
-                  : const [AppColors.teal, Color(0xFF007A9E)],
-            ),
+            color: base,
             boxShadow: [
               BoxShadow(
-                color: (listening ? AppColors.expense : AppColors.teal)
-                    .withValues(alpha: 0.4),
+                color: base.withValues(alpha: 0.4),
                 blurRadius: 22,
                 offset: const Offset(0, 8),
               ),
@@ -611,7 +580,9 @@ class _RecordButton extends StatelessWidget {
           ),
           child: Icon(
             listening ? Icons.stop_rounded : Icons.mic_rounded,
-            color: Colors.white,
+            color: listening
+                ? (context.isDark ? t.pageBackground : t.cardSurface)
+                : t.onAccent,
             size: 40,
           ),
         ),
@@ -637,10 +608,9 @@ class _SideAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = emphasized
-        ? (dark ? AppColors.cyan : AppColors.royal)
-        : (active ? AppColors.teal : (dark ? Colors.white70 : AppColors.navy));
+    final t = context.tokens;
+    final dark = context.isDark;
+    final color = emphasized || active ? t.accent : t.text;
 
     return InkWell(
       onTap: onTap,

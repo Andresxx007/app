@@ -12,19 +12,55 @@ import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
+import 'interes_card.dart';
+import 'movement_filters.dart';
 import 'providers.dart';
 
-class CuentaDetailScreen extends ConsumerWidget {
+class CuentaDetailScreen extends ConsumerStatefulWidget {
   const CuentaDetailScreen({super.key, required this.accountId});
 
   final int accountId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CuentaDetailScreen> createState() => _CuentaDetailScreenState();
+}
+
+class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
+  String _query = '';
+  DateTime? _from;
+  DateTime? _to;
+
+  Future<void> _pickDate({required bool from}) async {
+    final now = DateTime.now();
+    final initial = (from ? _from : _to) ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: from ? 'Desde' : 'Hasta',
+      locale: const Locale('es', 'BO'),
+    );
+    if (picked == null) return;
+    setState(() {
+      final day = DateTime(picked.year, picked.month, picked.day);
+      if (from) {
+        _from = day;
+        if (_to != null && _to!.isBefore(day)) _to = day;
+      } else {
+        _to = day;
+        if (_from != null && _from!.isAfter(day)) _from = day;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accountId = widget.accountId;
     final detail = ref.watch(accountDetailProvider(accountId));
     final txs = ref.watch(accountTransactionsProvider(accountId));
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? AppColors.teal : AppColors.royal;
+    final tokens = context.tokens;
+    final accent = tokens.accent;
 
     return detail.when(
       loading: () => const Scaffold(
@@ -116,8 +152,9 @@ class CuentaDetailScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  color: Colors.white,
-                  border: Border.all(color: AppColors.line),
+                  color: tokens.cardSurface,
+                  border: Border.all(color: tokens.cardBorder),
+                  boxShadow: tokens.cardShadows,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,10 +175,14 @@ class CuentaDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     Text('Saldo en Bitácora',
                         style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 2),
                     MoneyText(
                       bal.balance,
                       currency: a.currency,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            color: tokens.text,
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
                     if (a.declaredBalance != null) ...[
                       const SizedBox(height: 12),
@@ -155,47 +196,159 @@ class CuentaDetailScreen extends ConsumerWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: diff > 0
-                                ? AppColors.income
-                                : AppColors.expense,
+                                ? tokens.income
+                                : tokens.expense,
                           ),
                         ),
                     ],
                   ],
                 ),
               ),
+              if (a.type == 'bank') ...[
+                const SizedBox(height: 14),
+                InteresCard(account: a),
+              ],
               const SizedBox(height: 20),
               Text('Movimientos',
                   style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              TextField(
+                decoration: const InputDecoration(
+                  hintText: 'Buscar por nombre o monto',
+                  prefixIcon: Icon(Icons.search_rounded),
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() => _query = v),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  InputChip(
+                    label: Text(
+                      _from == null
+                          ? 'Desde'
+                          : 'Desde ${DateFormat('d MMM', 'es_BO').format(_from!)}',
+                    ),
+                    selected: _from != null,
+                    onPressed: () => _pickDate(from: true),
+                    onDeleted: _from == null ? null : () => setState(() => _from = null),
+                  ),
+                  InputChip(
+                    label: Text(
+                      _to == null
+                          ? 'Hasta'
+                          : 'Hasta ${DateFormat('d MMM', 'es_BO').format(_to!)}',
+                    ),
+                    selected: _to != null,
+                    onPressed: () => _pickDate(from: false),
+                    onDeleted: _to == null ? null : () => setState(() => _to = null),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               txs.when(
                 loading: () => const CircularProgressIndicator(),
                 error: (e, _) => Text('$e'),
                 data: (list) {
+                  final shown = list.where((t) {
+                    return movementMatches(
+                      tx: t,
+                      query: _query,
+                      currency: a.currency,
+                      from: _from,
+                      to: _to,
+                    );
+                  }).toList();
                   if (list.isEmpty) {
                     return Text(
                       'Sin movimientos aún.',
                       style: Theme.of(context).textTheme.bodyMedium,
                     );
                   }
+                  if (shown.isEmpty) {
+                    return Text(
+                      'Ningún movimiento con ese filtro.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    );
+                  }
                   return Column(
                     children: [
-                      for (final t in list)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            t.note?.isNotEmpty == true
-                                ? t.note!
-                                : _label(t.kind),
-                          ),
-                          subtitle: Text(
-                            DateFormat('d MMM y · HH:mm', 'es_BO')
-                                .format(t.date.toLocal()),
-                          ),
-                          trailing: MoneyText(
-                            t.amount,
-                            currency: a.currency,
-                            signed: true,
-                            income: isIncomeKind(t.kind),
+                      for (final t in shown)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
+                            color: tokens.cardSurface,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => showMovementDetail(
+                                context,
+                                tx: t,
+                                accountName: a.name,
+                                currency: a.currency,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: tokens.chipFill,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        isIncomeKind(t.kind)
+                                            ? Icons.south_west_rounded
+                                            : Icons.north_east_rounded,
+                                        size: 18,
+                                        color: isIncomeKind(t.kind)
+                                            ? tokens.income
+                                            : tokens.expense,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            t.note?.trim().isNotEmpty == true
+                                                ? t.note!.trim()
+                                                : movementKindLabel(t.kind),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              color: tokens.text,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${movementKindLabel(t.kind)} · ${DateFormat('d MMM y · HH:mm', 'es_BO').format(t.date.toLocal())}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    MoneyText(
+                                      t.amount,
+                                      currency: a.currency,
+                                      signed: true,
+                                      income: isIncomeKind(t.kind),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -208,14 +361,6 @@ class CuentaDetailScreen extends ConsumerWidget {
       },
     );
   }
-
-  String _label(String kind) => switch (kind) {
-        'income' => 'Ingreso',
-        'expense' => 'Gasto',
-        'transfer_in' => 'Transferencia entrante',
-        'transfer_out' => 'Transferencia saliente',
-        _ => kind,
-      };
 
   Future<void> _rename(
     BuildContext context,

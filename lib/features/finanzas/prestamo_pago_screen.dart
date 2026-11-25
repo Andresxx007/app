@@ -162,7 +162,7 @@ class _PrestamoPagoScreenState extends ConsumerState<PrestamoPagoScreen> {
               Text(
                 'Falta ${Money.format(view.remaining, loan.currency)}',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.expense,
+                      color: context.tokens.expense,
                       fontWeight: FontWeight.w700,
                     ),
               ),
@@ -208,7 +208,7 @@ class _PrestamoPagoScreenState extends ConsumerState<PrestamoPagoScreen> {
                       'Ninguna cuenta en ${loan.currency == 'USD' ? 'USD' : 'Bs'} '
                       'tiene saldo para pagar. Agrega dinero o elige otra moneda.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.expense,
+                            color: context.tokens.expense,
                             fontWeight: FontWeight.w600,
                           ),
                     );
@@ -284,7 +284,8 @@ class _PrestamoPagoScreenState extends ConsumerState<PrestamoPagoScreen> {
               const SizedBox(height: 24),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: isLent ? AppColors.income : AppColors.royal,
+                  backgroundColor:
+                      isLent ? context.tokens.income : context.tokens.accent,
                 ),
                 onPressed: _saving
                     ? null

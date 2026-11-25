@@ -184,24 +184,24 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(0, 8, 0, safeBottom(context)),
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'Elige tu banco o billetera',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navy,
+                color: context.tokens.text,
               ),
             ),
           ),
           const SizedBox(height: 4),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'Toca una tarjeta. Si no está en la lista, usa “Mi banco” o “Mi billetera” y elige el color.',
               style: TextStyle(
-                color: AppColors.inkMutedLight,
+                color: context.tokens.mutedText,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -272,12 +272,12 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Vista previa',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: context.tokens.text,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -296,17 +296,17 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
                     _template.type == 'wallet'
                         ? 'Color de tu billetera'
                         : 'Color de tu banco',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
+                      color: context.tokens.text,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Elige el color que más se parezca a tu tarjeta o app',
                     style: TextStyle(
-                      color: AppColors.inkMutedLight,
+                      color: context.tokens.mutedText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -325,12 +325,12 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
                   ),
                 ],
                 const SizedBox(height: 22),
-                const Text(
+                Text(
                   'Datos de la cuenta',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: context.tokens.text,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -355,11 +355,11 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
                   textCapitalization: TextCapitalization.sentences,
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Moneda',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: context.tokens.text,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -434,6 +434,11 @@ class _ColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final onSwatch =
+        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+            ? (context.isDark ? tokens.text : tokens.cardSurface)
+            : (context.isDark ? tokens.pageBackground : tokens.text);
     return Material(
       color: color,
       shape: const CircleBorder(),
@@ -447,7 +452,7 @@ class _ColorDot extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: selected ? AppColors.navy : Colors.white,
+              color: selected ? tokens.text : tokens.cardSurface,
               width: selected ? 3 : 2,
             ),
             boxShadow: [
@@ -459,7 +464,7 @@ class _ColorDot extends StatelessWidget {
             ],
           ),
           child: selected
-              ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+              ? Icon(Icons.check_rounded, color: onSwatch, size: 20)
               : null,
         ),
       ),
@@ -480,6 +485,7 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
@@ -487,13 +493,13 @@ class _FilterChip extends StatelessWidget {
           label,
           style: TextStyle(
             fontWeight: FontWeight.w800,
-            color: selected ? Colors.white : AppColors.navy,
+            color: selected ? tokens.onAccent : tokens.text,
           ),
         ),
         selected: selected,
         onSelected: (_) => onTap(),
-        selectedColor: AppColors.navy,
-        backgroundColor: AppColors.softBlue,
+        selectedColor: tokens.accent,
+        backgroundColor: tokens.chipFill,
         showCheckmark: false,
       ),
     );

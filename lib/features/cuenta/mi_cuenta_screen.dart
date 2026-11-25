@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme.dart';
 import '../../core/providers.dart';
@@ -29,13 +28,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 20,
                 28,
               ),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [AppColors.navyDeep, AppColors.navy, AppColors.royal],
+                  colors: context.tokens.heroGradient,
                 ),
-                borderRadius: BorderRadius.vertical(
+                borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(28),
                 ),
               ),
@@ -44,10 +43,11 @@ class MiCuentaScreen extends ConsumerWidget {
                 children: [
                   Text(
                     'Mi cuenta',
-                    style: GoogleFonts.fraunces(
-                      color: Colors.white,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      color: AppColors.heroText,
                       fontSize: 28,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -55,11 +55,11 @@ class MiCuentaScreen extends ConsumerWidget {
                     children: [
                       CircleAvatar(
                         radius: 28,
-                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        backgroundColor: AppColors.heroText.withValues(alpha: 0.2),
                         child: Text(
                           name.isEmpty ? '?' : name[0].toUpperCase(),
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.heroText,
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
                           ),
@@ -73,7 +73,7 @@ class MiCuentaScreen extends ConsumerWidget {
                             Text(
                               name,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.heroText,
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -81,7 +81,7 @@ class MiCuentaScreen extends ConsumerWidget {
                             Text(
                               '@$user',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
+                                color: AppColors.heroMuted,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -103,7 +103,7 @@ class MiCuentaScreen extends ConsumerWidget {
             ),
             sliver: SliverList.list(
               children: [
-                _section('Perfil y seguridad'),
+                _section(context, 'Perfil y seguridad'),
                 _tile(
                   context,
                   icon: Icons.badge_outlined,
@@ -128,7 +128,7 @@ class MiCuentaScreen extends ConsumerWidget {
                       ref.read(authControllerProvider.notifier).lock(),
                 ),
                 const SizedBox(height: 16),
-                _section('Mis finanzas'),
+                _section(context, 'Mis finanzas'),
                 _tile(
                   context,
                   icon: Icons.account_balance_wallet_outlined,
@@ -152,6 +152,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 ),
                 _tile(
                   context,
+                  icon: Icons.event_repeat_rounded,
+                  title: 'Pagos recurrentes',
+                  subtitle: 'Alquiler, sueldo, internet…',
+                  onTap: () => context.push('/recurrentes'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.show_chart_rounded,
                   title: 'Inversiones',
                   subtitle: 'Portafolio y rendimiento',
@@ -172,7 +179,7 @@ class MiCuentaScreen extends ConsumerWidget {
                   onTap: () => context.push('/compras'),
                 ),
                 const SizedBox(height: 16),
-                _section('App y privacidad'),
+                _section(context, 'App y privacidad'),
                 _tile(
                   context,
                   icon: Icons.backup_outlined,
@@ -209,15 +216,15 @@ class MiCuentaScreen extends ConsumerWidget {
     );
   }
 
-  Widget _section(String title) {
+  Widget _section(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10, top: 4),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w800,
           fontSize: 15,
-          color: AppColors.navy,
+          color: context.tokens.text,
         ),
       ),
     );
@@ -230,33 +237,34 @@ class MiCuentaScreen extends ConsumerWidget {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final t = context.tokens;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      color: Colors.white,
+      color: t.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: t.cardBorder),
       ),
       child: ListTile(
         leading: Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.tealWash,
+            color: t.chipFill,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: AppColors.navy),
+          child: Icon(icon, color: t.accent),
         ),
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+            color: t.text,
           ),
         ),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.navy),
+        subtitle: Text(subtitle, style: TextStyle(color: t.mutedText)),
+        trailing: Icon(Icons.chevron_right_rounded, color: t.mutedText),
         onTap: onTap,
       ),
     );
@@ -273,11 +281,11 @@ class MiCuentaScreen extends ConsumerWidget {
       builder: (ctx) {
         final inset = MediaQuery.viewInsetsOf(ctx).bottom;
         return AlertDialog(
-          title: const Text(
+          title: Text(
             'Tu nombre',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: ctx.tokens.text,
             ),
           ),
           contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -288,9 +296,9 @@ class MiCuentaScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'Así te saludaremos en el resumen y en la pantalla de acceso.',
-                    style: TextStyle(color: AppColors.inkMutedLight),
+                    style: TextStyle(color: ctx.tokens.mutedText),
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -341,11 +349,11 @@ class MiCuentaScreen extends ConsumerWidget {
         return StatefulBuilder(
           builder: (context, setLocal) {
             return AlertDialog(
-              title: const Text(
+              title: Text(
                 'Cambiar contraseña',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: context.tokens.text,
                 ),
               ),
               contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -356,9 +364,9 @@ class MiCuentaScreen extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
+                      Text(
                         'Tu contraseña protege la base cifrada de Bitácora.',
-                        style: TextStyle(color: AppColors.inkMutedLight),
+                        style: TextStyle(color: context.tokens.mutedText),
                       ),
                       const SizedBox(height: 16),
                       TextField(
@@ -489,29 +497,33 @@ class _BioTileState extends ConsumerState<_BioTile> {
   @override
   Widget build(BuildContext context) {
     if (!_available) return const SizedBox.shrink();
+    final t = context.tokens;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      color: Colors.white,
+      color: t.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: t.cardBorder),
       ),
       child: SwitchListTile.adaptive(
         secondary: Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.tealWash,
+            color: t.chipFill,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Icon(Icons.fingerprint_rounded, color: AppColors.navy),
+          child: Icon(Icons.fingerprint_rounded, color: t.accent),
         ),
-        title: const Text(
+        title: Text(
           'Huella o rostro',
-          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+          style: TextStyle(fontWeight: FontWeight.w800, color: t.text),
         ),
-        subtitle: const Text('Entrar sin escribir la contraseña'),
+        subtitle: Text(
+          'Entrar sin escribir la contraseña',
+          style: TextStyle(color: t.mutedText),
+        ),
         value: _enabled ?? false,
         onChanged: (v) async {
           await ref.read(authControllerProvider.notifier).setBiometricEnabled(v);

@@ -37,14 +37,14 @@ class CategoriasScreen extends ConsumerWidget {
                 'Organiza tus movimientos con categorías e iconos. '
                 'Las predeterminadas también puedes archivarlas si no las usas.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.inkMutedLight,
+                      color: context.tokens.mutedText,
                     ),
               ),
               const SizedBox(height: 20),
               _Section(
                 title: 'Gastos',
                 icon: Icons.shopping_bag_outlined,
-                color: AppColors.expense,
+                color: context.tokens.expense,
                 categories: expense,
                 onArchive: (c) => _archive(context, ref, c),
               ),
@@ -52,7 +52,7 @@ class CategoriasScreen extends ConsumerWidget {
               _Section(
                 title: 'Ingresos',
                 icon: Icons.savings_outlined,
-                color: AppColors.income,
+                color: context.tokens.income,
                 categories: income,
                 onArchive: (c) => _archive(context, ref, c),
               ),

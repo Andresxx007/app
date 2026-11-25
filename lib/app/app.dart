@@ -2,13 +2,19 @@ import 'dart:async';
 
 import 'package:alarm/alarm.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/backup/auto_backup.dart';
+import '../core/backup/backup_providers.dart';
 import '../core/providers.dart';
+import '../core/security/lock_timeout.dart';
 import '../core/security/secure_screen.dart';
 import '../features/agenda/agenda_providers.dart';
+import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
+import 'theme_mode_provider.dart';
 
 class BitacoraApp extends ConsumerStatefulWidget {
   const BitacoraApp({super.key});
@@ -19,8 +25,8 @@ class BitacoraApp extends ConsumerStatefulWidget {
 
 class _BitacoraAppState extends ConsumerState<BitacoraApp>
     with WidgetsBindingObserver {
-  DateTime? _pausedAt;
-  static const _lockAfter = Duration(seconds: 30);
+  DateTime? _leftAt;
+  bool _leftForExternal = false;
   StreamSubscription<AlarmSettings>? _ringSub;
   bool _ringHooked = false;
 
@@ -28,6 +34,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    LockTimeout.load();
   }
 
   @override
@@ -50,24 +57,72 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
       if (ringing == null || !mounted) return;
       ref.read(goRouterProvider).go('/alarma', extra: ringing);
     });
+
+    // Tocar un aviso anticipado abre el evento.
+    ref.read(notificationServiceProvider).onNotificationTap = (payload) {
+      if (payload == null || !payload.startsWith('event:')) return;
+      final id = int.tryParse(payload.substring(6));
+      if (id == null) return;
+      final auth = ref.read(authControllerProvider);
+      if (auth.phase != AuthPhase.unlocked) return;
+      ref.read(goRouterProvider).push('/agenda/$id');
+    };
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _pausedAt = DateTime.now();
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        // Al volver, Flutter pasa otra vez por `hidden`: solo vale la
+        // primera salida, si no la hora se pisaría con «ahora».
+        if (_leftAt == null) {
+          _leftAt = DateTime.now();
+          _leftForExternal = ExternalActivity.active;
+        }
+        if (state == AppLifecycleState.paused &&
+            !_leftForExternal &&
+            LockTimeout.current == LockTimeout.immediately) {
+          _lockUnlessAlarm();
+        }
+      case AppLifecycleState.resumed:
+        SecureScreen.applyFromPrefs();
+        final left = _leftAt;
+        final external = _leftForExternal;
+        _leftAt = null;
+        _leftForExternal = false;
+        if (left != null &&
+            !external &&
+            LockTimeout.current.shouldLock(DateTime.now().difference(left))) {
+          _lockUnlessAlarm();
+        }
+        _runAutoBackup();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        break;
     }
-    if (state == AppLifecycleState.resumed) {
-      SecureScreen.applyFromPrefs();
-      final paused = _pausedAt;
-      _pausedAt = null;
-      final loc = ref.read(goRouterProvider).state.matchedLocation;
-      if (loc == '/alarma') return; // no bloquear la pantalla de alarma
-      if (paused != null && DateTime.now().difference(paused) > _lockAfter) {
-        ref.read(authControllerProvider.notifier).lock();
-      }
+  }
+
+  String _currentPath() {
+    try {
+      return ref.read(goRouterProvider).routerDelegate.currentConfiguration.uri.path;
+    } catch (_) {
+      return '';
     }
+  }
+
+  void _lockUnlessAlarm() {
+    if (_currentPath() == '/alarma') return; // la alarma suena aunque esté bloqueada
+    ref.read(authControllerProvider.notifier).lock();
+  }
+
+  /// Respaldo automático si toca (solo con la base abierta).
+  void _runAutoBackup() {
+    final auth = ref.read(authControllerProvider);
+    if (auth.phase != AuthPhase.unlocked) return;
+    ref.read(backupCoordinatorProvider).runAutoIfDue().catchError(
+          (Object _) => AutoBackupOutcome.failed,
+        );
   }
 
   @override
@@ -78,16 +133,28 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     ref.listen<AuthState>(authControllerProvider, (prev, next) {
       if (next.phase == AuthPhase.unlocked &&
           prev?.phase != AuthPhase.unlocked) {
-        ref.read(agendaRepositoryProvider).rescheduleAllUpcoming();
+        // Tras el primer frame: no bloquear el unlock; throttle 12 h (T5).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ref.read(agendaRepositoryProvider).rescheduleAllUpcoming();
+          _runAutoBackup();
+        });
       }
     });
 
+    final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
       title: 'Bitácora',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.light),
-      themeMode: ThemeMode.light,
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: themeMode,
+      locale: appLocale,
+      supportedLocales: appSupportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: systemOverlay(Theme.of(context)),
+        child: child ?? const SizedBox.shrink(),
+      ),
       routerConfig: router,
     );
   }

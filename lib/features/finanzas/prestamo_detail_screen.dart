@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -19,8 +19,8 @@ class PrestamoDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(loanDetailProvider(loanId));
     final accounts = ref.watch(accountsProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? AppColors.teal : AppColors.royal;
+    final tokens = context.tokens;
+    final accent = tokens.accent;
 
     return detail.when(
       loading: () => const Scaffold(
@@ -119,9 +119,7 @@ class PrestamoDetailScreen extends ConsumerWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: dark
-                        ? const [Color(0xFF0A3366), AppColors.navy]
-                        : const [Color(0xFF0A2A8A), Color(0xFF03244F)],
+                    colors: tokens.heroGradient,
                   ),
                 ),
                 child: Column(
@@ -129,13 +127,13 @@ class PrestamoDetailScreen extends ConsumerWidget {
                   children: [
                     Text(
                       view.isLent ? 'Te deben' : 'Debes',
-                      style: const TextStyle(color: Colors.white70),
+                      style: const TextStyle(color: AppColors.heroMuted),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       Money.format(view.remaining, loan.currency),
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
+                            color: AppColors.heroText,
                             fontWeight: FontWeight.w800,
                           ),
                     ),
@@ -145,8 +143,8 @@ class PrestamoDetailScreen extends ConsumerWidget {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 8,
-                        backgroundColor: Colors.white24,
-                        color: AppColors.cyan,
+                        backgroundColor: AppColors.heroText.withValues(alpha: 0.24),
+                        color: AppColors.heroText,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -154,7 +152,7 @@ class PrestamoDetailScreen extends ConsumerWidget {
                       '${Money.format(view.paid, loan.currency)} de '
                       '${Money.format(view.owed, loan.currency)}'
                       '${loan.interestBps > 0 ? ' (con interés)' : ''}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      style: const TextStyle(color: AppColors.heroMuted, fontSize: 13),
                     ),
                   ],
                 ),
@@ -169,10 +167,10 @@ class PrestamoDetailScreen extends ConsumerWidget {
                   LoanHealth.ok => 'Al día',
                 },
                 color: switch (view.health) {
-                  LoanHealth.overdue => AppColors.expense,
-                  LoanHealth.soon => const Color(0xFFD4880F),
+                  LoanHealth.overdue => tokens.expense,
+                  LoanHealth.soon => tokens.warning,
                   LoanHealth.closed => null,
-                  LoanHealth.ok => AppColors.income,
+                  LoanHealth.ok => tokens.income,
                 },
               ),
               _InfoRow(
@@ -182,7 +180,8 @@ class PrestamoDetailScreen extends ConsumerWidget {
               if (loan.interestBps > 0)
                 _InfoRow(
                   label: 'Interés mensual',
-                  value: '${(loan.interestBps / 100).toStringAsFixed(2)} %',
+                  value:
+                      '${Money.formatDecimal(loan.interestBps / 100)} % simple (cada 30 días)',
                 ),
               _InfoRow(
                 label: 'Inicio',
@@ -255,10 +254,7 @@ class _InfoRow extends StatelessWidget {
             child: Text(
               value,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: color ??
-                        (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : AppColors.navy),
+                    color: color ?? context.tokens.text,
                     fontWeight: FontWeight.w700,
                   ),
             ),

@@ -20,17 +20,19 @@ class AccountPickerCard extends StatelessWidget {
     required this.balance,
     required this.selected,
     required this.onTap,
-    this.accent = AppColors.teal,
+    this.accentColor,
   });
 
   final String label;
   final AccountBalance? balance;
   final bool selected;
   final VoidCallback onTap;
-  final Color accent;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final accent = accentColor ?? tokens.accent;
     final template = balance == null
         ? null
         : templateForAccount(
@@ -41,7 +43,9 @@ class AccountPickerCard extends StatelessWidget {
           );
 
     return Material(
-      color: selected ? AppColors.tealWash : Colors.white,
+      color: selected
+          ? accent.withValues(alpha: 0.12)
+          : tokens.cardSurface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -52,7 +56,7 @@ class AccountPickerCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? accent : AppColors.line,
+              color: selected ? accent : tokens.cardBorder,
               width: selected ? 1.8 : 1,
             ),
           ),
@@ -94,19 +98,19 @@ class AccountPickerCard extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.inkMutedLight,
+                        color: tokens.mutedText,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       balance?.account.name ?? 'Elegir cuenta',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: tokens.text,
                       ),
                     ),
                     if (balance != null)
@@ -118,9 +122,7 @@ class AccountPickerCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: accent == AppColors.expense
-                              ? AppColors.expense
-                              : AppColors.tealDark,
+                          color: accent,
                         ),
                       ),
                   ],
@@ -128,7 +130,7 @@ class AccountPickerCard extends StatelessWidget {
               ),
               Icon(
                 Icons.expand_more_rounded,
-                color: selected ? accent : AppColors.inkMutedLight,
+                color: selected ? accent : tokens.mutedText,
               ),
             ],
           ),
@@ -149,6 +151,7 @@ Future<AccountBalance?> showAccountSheet({
     showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) {
+      final tokens = ctx.tokens;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -158,16 +161,16 @@ Future<AccountBalance?> showAccountSheet({
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: tokens.text,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Toca la tarjeta de la cuenta',
-                style: TextStyle(color: AppColors.inkMutedLight),
+                style: TextStyle(color: tokens.mutedText),
               ),
               const SizedBox(height: 12),
               ConstrainedBox(
@@ -175,11 +178,11 @@ Future<AccountBalance?> showAccountSheet({
                   maxHeight: MediaQuery.sizeOf(ctx).height * 0.55,
                 ),
                 child: accounts.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(
                           'No hay cuentas. Crea una primero.',
-                          style: TextStyle(color: AppColors.inkMutedLight),
+                          style: TextStyle(color: tokens.mutedText),
                         ),
                       )
                     : ListView.separated(

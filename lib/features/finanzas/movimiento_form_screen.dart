@@ -19,10 +19,12 @@ class MovimientoFormScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialKind = 'expense',
     this.initialAccountId,
+    this.editId,
   });
 
   final String initialKind;
   final int? initialAccountId;
+  final int? editId;
 
   @override
   ConsumerState<MovimientoFormScreen> createState() =>
@@ -38,12 +40,59 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
   DateTime _date = DateTime.now();
   bool _saving = false;
   bool _syncedAccount = false;
+  bool _loadedEdit = false;
+
+  bool get _editing => widget.editId != null;
 
   @override
   void initState() {
     super.initState();
     _kind = widget.initialKind == 'income' ? 'income' : 'expense';
     _accountId = widget.initialAccountId;
+  }
+
+  Future<void> _loadForEdit() async {
+    if (_loadedEdit || widget.editId == null) return;
+    _loadedEdit = true;
+    final list = await ref.read(allTransactionsProvider.future);
+    Transaction? tx;
+    for (final t in list) {
+      if (t.id == widget.editId) {
+        tx = t;
+        break;
+      }
+    }
+    if (tx == null || !mounted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se encontró el movimiento')),
+        );
+        context.pop();
+      }
+      return;
+    }
+    if (tx.kind != 'income' && tx.kind != 'expense') {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Solo se pueden editar ingresos y gastos'),
+          ),
+        );
+        context.pop();
+      }
+      return;
+    }
+    setState(() {
+      _kind = tx!.kind;
+      _accountId = tx.accountId;
+      _categoryId = tx.categoryId;
+      final whole = tx.amount ~/ 100;
+      final frac = (tx.amount.abs() % 100).toString().padLeft(2, '0');
+      _amount.text = '$whole,$frac';
+      _note.text = tx.note ?? '';
+      _date = tx.date.toLocal();
+      _syncedAccount = true;
+    });
   }
 
   @override
@@ -108,7 +157,19 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           break;
         }
       }
-      if (picked != null && cents > picked.balance) {
+      var available = picked?.balance ?? 0;
+      if (_editing) {
+        final all = ref.read(allTransactionsProvider).value ?? [];
+        for (final t in all) {
+          if (t.id == widget.editId &&
+              t.accountId == _accountId &&
+              t.kind == 'expense') {
+            available += t.amount;
+            break;
+          }
+        }
+      }
+      if (picked != null && cents > available) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -123,30 +184,47 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
 
     setState(() => _saving = true);
     try {
-      await ref.read(financeRepositoryProvider).addTransaction(
-            accountId: _accountId!,
-            kind: _kind,
-            amount: cents,
-            date: _date,
-            categoryId: _categoryId,
-            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-          );
+      final repo = ref.read(financeRepositoryProvider);
+      final note = _note.text.trim().isEmpty ? null : _note.text.trim();
+      if (_editing) {
+        await repo.updateTransaction(
+          id: widget.editId!,
+          accountId: _accountId!,
+          kind: _kind,
+          amount: cents,
+          date: _date,
+          categoryId: _categoryId,
+          note: note,
+        );
+      } else {
+        await repo.addTransaction(
+          accountId: _accountId!,
+          kind: _kind,
+          amount: cents,
+          date: _date,
+          categoryId: _categoryId,
+          note: note,
+        );
+      }
       ref.invalidate(monthSummaryProvider);
       ref.invalidate(accountsProvider);
       ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(allTransactionsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _kind == 'expense' ? 'Gasto guardado' : 'Ingreso guardado',
+            _editing
+                ? 'Movimiento actualizado'
+                : (_kind == 'expense' ? 'Gasto guardado' : 'Ingreso guardado'),
           ),
         ),
       );
       context.pop();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        const SnackBar(content: Text('No se pudo guardar. Inténtalo de nuevo.')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -155,13 +233,21 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_editing && !_loadedEdit) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadForEdit());
+    }
     final accounts = ref.watch(accountsProvider);
     final categories = ref.watch(categoriesProvider(_kind));
     final isExpense = _kind == 'expense';
+    final tokens = context.tokens;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isExpense ? 'Registrar gasto' : 'Registrar ingreso'),
+        title: Text(
+          _editing
+              ? 'Editar movimiento'
+              : (isExpense ? 'Registrar gasto' : 'Registrar ingreso'),
+        ),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 8, 20, safeBottom(context)),
@@ -173,7 +259,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
                   selected: isExpense,
                   icon: Icons.south_west_rounded,
                   label: 'Gasto',
-                  color: AppColors.expense,
+                  color: tokens.expense,
                   onTap: () => setState(() {
                     _kind = 'expense';
                     _categoryId = null;
@@ -186,7 +272,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
                   selected: !isExpense,
                   icon: Icons.north_east_rounded,
                   label: 'Ingreso',
-                  color: AppColors.income,
+                  color: tokens.income,
                   onTap: () => setState(() {
                     _kind = 'income';
                     _categoryId = null;
@@ -198,17 +284,17 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           const SizedBox(height: 18),
           Text(
             isExpense ? 'Sale de esta cuenta' : 'Entra a esta cuenta',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: tokens.text,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Elige la tarjeta o billetera donde se mueve el dinero',
             style: TextStyle(
-              color: AppColors.inkMutedLight,
+              color: tokens.mutedText,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -223,25 +309,25 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.softBlue,
+                    color: tokens.chipFill,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.line),
+                    border: Border.all(color: tokens.cardBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Aún no tienes cuentas',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                          color: tokens.text,
                           fontSize: 16,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Registra cuánto tienes en cada banco o billetera para poder anotar ingresos y gastos.',
-                        style: TextStyle(color: AppColors.inkMutedLight),
+                        style: TextStyle(color: tokens.mutedText),
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
@@ -306,7 +392,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
                       'Saldo actual: ${Money.format(selected.balance, selected.account.currency)}',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: isExpense ? AppColors.expense : AppColors.tealDark,
+                        color: isExpense ? tokens.expense : tokens.income,
                       ),
                     ),
                   ],
@@ -315,12 +401,12 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
             },
           ),
           const SizedBox(height: 18),
-          const Text(
+          Text(
             'Monto',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: tokens.text,
             ),
           ),
           const SizedBox(height: 8),
@@ -340,12 +426,12 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
+          Text(
             'Categoría',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: tokens.text,
             ),
           ),
           const SizedBox(height: 8),
@@ -392,9 +478,9 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.calendar_month_outlined,
-              color: AppColors.teal,
+              color: tokens.accent,
             ),
             title: const Text(
               'Fecha',
@@ -432,7 +518,10 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor:
-                  isExpense ? AppColors.expense : AppColors.income,
+                  isExpense ? tokens.expense : tokens.income,
+              foregroundColor: context.isDark
+                  ? tokens.pageBackground
+                  : tokens.cardSurface,
             ),
             onPressed: _saving ? null : _save,
             icon: Icon(isExpense ? Icons.remove_rounded : Icons.add_rounded),
@@ -465,8 +554,9 @@ class _KindCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return Material(
-      color: selected ? color.withValues(alpha: 0.12) : Colors.white,
+      color: selected ? color.withValues(alpha: 0.12) : tokens.cardSurface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -476,7 +566,7 @@ class _KindCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? color : AppColors.line,
+              color: selected ? color : tokens.cardBorder,
               width: selected ? 2 : 1,
             ),
           ),
@@ -515,25 +605,26 @@ class _CatChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return ChoiceChip(
       avatar: icon == null
           ? null
           : Icon(
               icon,
               size: 18,
-              color: selected ? Colors.white : AppColors.navy,
+              color: selected ? tokens.onAccent : tokens.text,
             ),
       label: Text(
         label,
         style: TextStyle(
           fontWeight: FontWeight.w700,
-          color: selected ? Colors.white : AppColors.navy,
+          color: selected ? tokens.onAccent : tokens.text,
         ),
       ),
       selected: selected,
       onSelected: (_) => onTap(),
-      selectedColor: AppColors.navy,
-      backgroundColor: AppColors.softBlue,
+      selectedColor: tokens.accent,
+      backgroundColor: tokens.chipFill,
       showCheckmark: false,
     );
   }

@@ -1,12 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/db/database.dart';
 import '../../core/money/fx_service.dart';
 import '../../core/providers.dart';
+import 'data/bank_yield_service.dart';
 import 'data/finance_repository.dart';
 
 final financeRepositoryProvider = Provider<FinanceRepository>((ref) {
   return FinanceRepository(ref.watch(databaseProvider));
+});
+
+final bankYieldServiceProvider = FutureProvider<BankYieldService>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  return BankYieldService(ref.watch(financeRepositoryProvider), prefs);
+});
+
+/// Interés de un mes cerrado que el usuario aún no registró ni ignoró.
+/// Nada se inserta solo: la tarjeta de la cuenta pide confirmación.
+final yieldProposalProvider =
+    FutureProvider.family<YieldProposal?, int>((ref, accountId) async {
+  final detail = await ref.watch(accountDetailProvider(accountId).future);
+  if (detail == null) return null;
+  final service = await ref.watch(bankYieldServiceProvider.future);
+  return service.pendingFor(detail.account, DateTime.now());
 });
 
 final fxServiceProvider = Provider<FxService>((ref) {
@@ -20,7 +37,7 @@ enum FxPreference { official, parallel }
 class FinancePrefs {
   const FinancePrefs({
     this.totalDisplay = TotalDisplay.bob,
-    this.fxPreference = FxPreference.parallel,
+    this.fxPreference = FxPreference.official,
   });
 
   final TotalDisplay totalDisplay;
@@ -44,14 +61,52 @@ class FinancePrefs {
 }
 
 class FinancePrefsNotifier extends Notifier<FinancePrefs> {
+  static const _kDisplay = 'finance_total_display';
+  static const _kFx = 'finance_fx_preference';
+
   @override
-  FinancePrefs build() => const FinancePrefs();
+  FinancePrefs build() {
+    // Lectura síncrona no disponible; arrancamos default y hidratamos.
+    Future.microtask(_hydrate);
+    return const FinancePrefs();
+  }
 
-  void setTotalDisplay(TotalDisplay v) =>
-      state = state.copyWith(totalDisplay: v);
+  Future<void> _hydrate() async {
+    final prefs = await SharedPreferences.getInstance();
+    final display = prefs.getString(_kDisplay);
+    final fx = prefs.getString(_kFx);
+    state = FinancePrefs(
+      totalDisplay: switch (display) {
+        'usd' => TotalDisplay.usd,
+        'separate' => TotalDisplay.separate,
+        _ => TotalDisplay.bob,
+      },
+      fxPreference:
+          fx == 'parallel' ? FxPreference.parallel : FxPreference.official,
+    );
+  }
 
-  void setFxPreference(FxPreference v) =>
-      state = state.copyWith(fxPreference: v);
+  Future<void> setTotalDisplay(TotalDisplay v) async {
+    state = state.copyWith(totalDisplay: v);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _kDisplay,
+      switch (v) {
+        TotalDisplay.bob => 'bob',
+        TotalDisplay.usd => 'usd',
+        TotalDisplay.separate => 'separate',
+      },
+    );
+  }
+
+  Future<void> setFxPreference(FxPreference v) async {
+    state = state.copyWith(fxPreference: v);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _kFx,
+      v == FxPreference.official ? 'official' : 'parallel',
+    );
+  }
 }
 
 final financePrefsProvider =
@@ -70,6 +125,12 @@ final accountsProvider = StreamProvider<List<AccountBalance>>((ref) {
 final recentTransactionsProvider =
     StreamProvider<List<Transaction>>((ref) {
   return ref.watch(financeRepositoryProvider).watchRecentTransactions();
+});
+
+/// Historial completo (T6). Resumen sigue usando [recentTransactionsProvider]
+/// solo como “últimos” en la home.
+final allTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  return ref.watch(financeRepositoryProvider).watchAllTransactions();
 });
 
 final categoriesProvider =
@@ -99,13 +160,12 @@ final accountTransactionsProvider =
 });
 
 final monthSummaryProvider = FutureProvider<MonthSummary>((ref) async {
-  // Dependencias para invalidar al cambiar movimientos / FX / preferencias.
-  await ref.watch(recentTransactionsProvider.future);
+  // Refresca con cualquier cambio de cuentas o historial (no solo los últimos 20).
+  ref.watch(accountsProvider);
+  ref.watch(allTransactionsProvider);
   final rates = await ref.watch(fxRatesProvider.future);
   final prefs = ref.watch(financePrefsProvider);
-  final rateE4 = prefs.fxPreference == FxPreference.parallel
-      ? rates.parallelE4
-      : rates.officialE4;
+  final rateE4 = rates.activeE4(prefs.fxKind);
   return ref
       .read(financeRepositoryProvider)
       .monthSummary(DateTime.now(), rateE4);

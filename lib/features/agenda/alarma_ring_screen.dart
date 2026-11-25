@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
@@ -97,10 +96,11 @@ class _AlarmaRingScreenState extends ConsumerState<AlarmaRingScreen> {
                   children: [
                     Text(
                       time,
-                      style: GoogleFonts.fraunces(
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
                         fontSize: clockSize,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.heroText,
                         height: 1,
                       ),
                     ).animate().fadeIn().scale(begin: const Offset(0.94, 0.94)),

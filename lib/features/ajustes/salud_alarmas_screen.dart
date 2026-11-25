@@ -172,22 +172,21 @@ class _PermTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      color: dark ? const Color(0xFF0A3366) : Colors.white,
+      color: tokens.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: (ok ? AppColors.income : AppColors.expense)
-              .withValues(alpha: 0.35),
+          color: (ok ? tokens.income : tokens.expense).withValues(alpha: 0.35),
         ),
       ),
       child: ListTile(
         leading: Icon(
           ok ? Icons.check_circle : Icons.error_outline,
-          color: ok ? AppColors.income : AppColors.expense,
+          color: ok ? tokens.income : tokens.expense,
         ),
         title: Text(title),
         subtitle: Text(subtitle),

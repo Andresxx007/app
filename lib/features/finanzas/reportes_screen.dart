@@ -19,7 +19,6 @@ class ReportesScreen extends ConsumerWidget {
     final categories = ref.watch(categorySpendProvider);
     final flows = ref.watch(monthFlowsProvider);
     final portfolio = ref.watch(portfolioHistoryProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final monthLabel =
         DateFormat('MMMM yyyy', 'es_BO').format(DateTime.now());
 
@@ -40,16 +39,15 @@ class ReportesScreen extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Los gráficos usan tus gastos, ingresos e inversiones en bolivianos.',
               style: TextStyle(
-                color: AppColors.inkMutedLight,
+                color: context.tokens.mutedText,
                 fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 16),
             _SectionCard(
-              dark: dark,
               title: '¿En qué gastas?',
               subtitle: monthLabel[0].toUpperCase() + monthLabel.substring(1),
               icon: Icons.donut_large_rounded,
@@ -68,12 +66,12 @@ class ReportesScreen extends ConsumerWidget {
                     children: [
                       SizedBox(
                         height: 200,
-                        child: _CategoryPie(items: list, dark: dark),
+                        child: _CategoryPie(items: list),
                       ),
                       const SizedBox(height: 12),
                       for (var i = 0; i < list.length; i++)
                         _LegendRow(
-                          color: ChartPalette.at(i),
+                          color: ChartPalette.at(context, i),
                           label: list[i].name,
                           value: Money.format(list[i].amountBob, 'BOB'),
                         ),
@@ -84,7 +82,6 @@ class ReportesScreen extends ConsumerWidget {
             ).animate().fadeIn().slideY(begin: 0.04, end: 0),
             const SizedBox(height: 14),
             _SectionCard(
-              dark: dark,
               title: '¿Entras o sales más?',
               subtitle: 'Ingresos vs gastos · últimos 6 meses',
               icon: Icons.bar_chart_rounded,
@@ -103,14 +100,13 @@ class ReportesScreen extends ConsumerWidget {
                   }
                   return SizedBox(
                     height: 230,
-                    child: _FlowBars(items: list, dark: dark),
+                    child: _FlowBars(items: list),
                   );
                 },
               ),
             ).animate().fadeIn(delay: 60.ms),
             const SizedBox(height: 14),
             _SectionCard(
-              dark: dark,
               title: 'Cómo van tus inversiones',
               subtitle: 'Valor del portafolio en Bs',
               icon: Icons.show_chart_rounded,
@@ -127,7 +123,7 @@ class ReportesScreen extends ConsumerWidget {
                   }
                   return SizedBox(
                     height: 220,
-                    child: _PortfolioLine(points: points, dark: dark),
+                    child: _PortfolioLine(points: points),
                   );
                 },
               ),
@@ -141,14 +137,12 @@ class ReportesScreen extends ConsumerWidget {
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
-    required this.dark,
     required this.title,
     required this.subtitle,
     required this.icon,
     required this.child,
   });
 
-  final bool dark;
   final String title;
   final String subtitle;
   final IconData icon;
@@ -156,15 +150,15 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = dark ? AppColors.teal : AppColors.royal;
+    final tokens = context.tokens;
+    final accent = tokens.accent;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF0A3366) : Colors.white,
+        color: tokens.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: tokens.cardBorder),
+        boxShadow: tokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,15 +257,18 @@ class _LegendRow extends StatelessWidget {
 }
 
 class _CategoryPie extends StatelessWidget {
-  const _CategoryPie({required this.items, required this.dark});
+  const _CategoryPie({required this.items});
 
   final List<CategorySpend> items;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
     final total = items.fold<int>(0, (s, e) => s + e.amountBob);
     if (total <= 0) return const SizedBox.shrink();
+    final tokens = context.tokens;
+    final dark = context.isDark;
+    final lightText = dark ? tokens.text : tokens.cardSurface;
+    final darkText = dark ? tokens.pageBackground : tokens.text;
 
     return PieChart(
       PieChartData(
@@ -280,7 +277,7 @@ class _CategoryPie extends StatelessWidget {
         sections: [
           for (var i = 0; i < items.length; i++)
             PieChartSectionData(
-              color: ChartPalette.at(i),
+              color: ChartPalette.at(context, i),
               value: items[i].amountBob.toDouble(),
               title: total == 0
                   ? ''
@@ -289,7 +286,12 @@ class _CategoryPie extends StatelessWidget {
               titleStyle: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
-                color: dark ? Colors.white : AppColors.navy,
+                color: ThemeData.estimateBrightnessForColor(
+                          ChartPalette.at(context, i),
+                        ) ==
+                        Brightness.dark
+                    ? lightText
+                    : darkText,
               ),
             ),
         ],
@@ -299,13 +301,13 @@ class _CategoryPie extends StatelessWidget {
 }
 
 class _FlowBars extends StatelessWidget {
-  const _FlowBars({required this.items, required this.dark});
+  const _FlowBars({required this.items});
 
   final List<MonthFlow> items;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     final maxV = items
         .expand((m) => [m.incomeBob, m.expenseBob])
         .fold<int>(0, (a, b) => a > b ? a : b)
@@ -319,7 +321,7 @@ class _FlowBars extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           getDrawingHorizontalLine: (v) => FlLine(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+            color: tokens.cardBorder,
             strokeWidth: 1,
           ),
         ),
@@ -366,13 +368,13 @@ class _FlowBars extends StatelessWidget {
               barRods: [
                 BarChartRodData(
                   toY: items[i].incomeBob / 100.0,
-                  color: AppColors.income,
+                  color: tokens.income,
                   width: 8,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 BarChartRodData(
                   toY: items[i].expenseBob / 100.0,
-                  color: AppColors.expense,
+                  color: tokens.expense,
                   width: 8,
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -381,12 +383,13 @@ class _FlowBars extends StatelessWidget {
         ],
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => tokens.elevatedSurface,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final label = rodIndex == 0 ? 'Ingresos' : 'Gastos';
               return BarTooltipItem(
-                '$label\n${rod.toY.toStringAsFixed(2)}',
-                const TextStyle(
-                  color: Colors.white,
+                '$label\n${Money.formatDecimal(rod.toY)}',
+                TextStyle(
+                  color: tokens.text,
                   fontWeight: FontWeight.w700,
                 ),
               );
@@ -399,13 +402,14 @@ class _FlowBars extends StatelessWidget {
 }
 
 class _PortfolioLine extends StatelessWidget {
-  const _PortfolioLine({required this.points, required this.dark});
+  const _PortfolioLine({required this.points});
 
   final List<PortfolioPoint> points;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final line = tokens.accent;
     final spots = [
       for (var i = 0; i < points.length; i++)
         FlSpot(i.toDouble(), points[i].valueBob / 100.0),
@@ -422,7 +426,7 @@ class _PortfolioLine extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           getDrawingHorizontalLine: (v) => FlLine(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+            color: tokens.cardBorder,
             strokeWidth: 1,
           ),
         ),
@@ -473,7 +477,7 @@ class _PortfolioLine extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            color: dark ? AppColors.cyan : AppColors.royal,
+            color: line,
             barWidth: 3,
             dotData: const FlDotData(show: false),
             belowBarData: BarAreaData(
@@ -482,10 +486,8 @@ class _PortfolioLine extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  (dark ? AppColors.cyan : AppColors.royal)
-                      .withValues(alpha: 0.3),
-                  (dark ? AppColors.cyan : AppColors.royal)
-                      .withValues(alpha: 0.02),
+                  line.withValues(alpha: 0.3),
+                  line.withValues(alpha: 0.02),
                 ],
               ),
             ),

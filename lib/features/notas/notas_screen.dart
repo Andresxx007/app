@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
@@ -145,29 +144,26 @@ class _Empty extends StatelessWidget {
               height: 140,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFE8F4F6), Color(0xFFD0E8F0)],
-                ),
+                color: context.tokens.chipFill,
                 border: Border.all(
-                  color: AppColors.teal.withValues(alpha: 0.45),
+                  color: context.tokens.accent.withValues(alpha: 0.45),
                   width: 2,
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.graphic_eq_rounded,
                 size: 56,
-                color: AppColors.teal,
+                color: context.tokens.accent,
               ),
             ).animate().fadeIn().scale(begin: const Offset(0.9, 0.9)),
             const SizedBox(height: 22),
             Text(
               'Tu dictáfono personal',
-              style: GoogleFonts.fraunces(
+              style: TextStyle(
+                fontFamily: 'Manrope',
                 fontSize: 28,
-                fontWeight: FontWeight.w600,
-                color: AppColors.navy,
+                fontWeight: FontWeight.w800,
+                color: context.tokens.text,
               ),
               textAlign: TextAlign.center,
             ),
@@ -217,7 +213,7 @@ class _NoteCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
         elevation: 0,
         child: InkWell(
@@ -227,14 +223,9 @@ class _NoteCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 8, 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.line),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.teal.withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              color: context.tokens.cardSurface,
+              border: Border.all(color: context.tokens.cardBorder),
+              boxShadow: context.tokens.cardShadows,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,11 +236,7 @@ class _NoteCard extends StatelessWidget {
                   margin: const EdgeInsets.only(right: 12, top: 2),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(99),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [AppColors.cyan, AppColors.teal],
-                    ),
+                    color: context.tokens.accent,
                   ),
                 ),
                 Expanded(
@@ -260,11 +247,12 @@ class _NoteCard extends StatelessWidget {
                         view.note.body,
                         maxLines: 5,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.manrope(
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
                           fontSize: 16,
                           height: 1.4,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.navy,
+                          color: context.tokens.text,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -282,22 +270,22 @@ class _NoteCard extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.teal.withValues(alpha: 0.15),
+                                color: context.tokens.chipFill,
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.alarm_rounded,
-                                      size: 14, color: AppColors.tealDark),
+                                  Icon(Icons.alarm_rounded,
+                                      size: 14, color: context.tokens.accent),
                                   const SizedBox(width: 4),
                                   Text(
                                     DateFormat('d MMM · HH:mm', 'es_BO')
                                         .format(reminder.start.toLocal()),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.tealDark,
+                                      color: context.tokens.accent,
                                     ),
                                   ),
                                 ],
@@ -329,9 +317,9 @@ class _NoteCard extends StatelessWidget {
                     );
                     if (ok == true) onDelete();
                   },
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
-                    color: AppColors.inkMutedLight,
+                    color: context.tokens.mutedText,
                   ),
                 ),
               ],

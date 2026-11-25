@@ -1,16 +1,24 @@
-# bitacora
+# Bitácora
 
-A new Flutter project.
+App Android **offline** de finanzas (Bs/USD), agenda con alarmas y notas de voz.
 
-## Getting Started
+Lee `AGENTS.md` (reglas de código) y `REVISION_BITACORA.md` (plan de mejoras).
 
-This project is a starting point for a Flutter application.
+## Compilar
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Firma release: copia `android/key.properties.example` → `android/key.properties` y apunta a tu `.jks`. Sin eso, el build release **falla a propósito** (no firma con debug).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Respaldo
+
+Exporta desde **Mi cuenta → Respaldo**. Guarda el archivo en un lugar privado. Al restaurar, la app valida la versión del esquema.
+
+## Estado
+
+Versión actual: ver `pubspec.yaml`. Hallazgos y tareas priorizadas en `REVISION_BITACORA.md`.

@@ -21,7 +21,7 @@ class InversionDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(investmentDetailProvider(investmentId));
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
 
     return detail.when(
       loading: () => const Scaffold(
@@ -82,6 +82,7 @@ class InversionDetailScreen extends ConsumerWidget {
                       ref.invalidate(netWorthProvider);
                       ref.invalidate(accountsProvider);
                       ref.invalidate(recentTransactionsProvider);
+                      ref.invalidate(allTransactionsProvider);
                       ref.invalidate(monthSummaryProvider);
                       if (context.mounted) context.pop();
                     }
@@ -108,13 +109,9 @@ class InversionDetailScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  color: dark ? const Color(0xFF0A3366) : Colors.white,
-                  border: Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outline
-                        .withValues(alpha: 0.45),
-                  ),
+                  color: tokens.cardSurface,
+                  border: Border.all(color: tokens.cardBorder),
+                  boxShadow: tokens.cardShadows,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,16 +120,16 @@ class InversionDetailScreen extends ConsumerWidget {
                       children: [
                         CircleAvatar(
                           backgroundColor: (view.isCrypto
-                                  ? const Color(0xFFF7931A)
-                                  : AppColors.teal)
+                                  ? tokens.warning
+                                  : tokens.accent)
                               .withValues(alpha: 0.15),
                           child: Icon(
                             view.isCrypto
                                 ? Icons.currency_bitcoin_rounded
                                 : Icons.show_chart_rounded,
                             color: view.isCrypto
-                                ? const Color(0xFFF7931A)
-                                : AppColors.teal,
+                                ? tokens.warning
+                                : tokens.accent,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -161,8 +158,8 @@ class InversionDetailScreen extends ConsumerWidget {
                           ),
                           decoration: BoxDecoration(
                             color: (view.isActive
-                                    ? AppColors.income
-                                    : AppColors.inkMutedLight)
+                                    ? tokens.income
+                                    : tokens.mutedText)
                                 .withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(99),
                           ),
@@ -172,8 +169,8 @@ class InversionDetailScreen extends ConsumerWidget {
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                               color: view.isActive
-                                  ? AppColors.income
-                                  : AppColors.inkMutedLight,
+                                  ? tokens.income
+                                  : tokens.mutedText,
                             ),
                           ),
                         ),
@@ -189,18 +186,18 @@ class InversionDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Text(
                       '${gain >= 0 ? '+' : '−'}${Money.format(gain.abs(), inv.currency)}'
-                      '  ·  ${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}%',
+                      '  ·  ${pct >= 0 ? '+' : ''}${Money.formatDecimal(pct, digits: 1)}%',
                       style: TextStyle(
-                        color: gain >= 0 ? AppColors.income : AppColors.expense,
+                        color: gain >= 0 ? tokens.income : tokens.expense,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       view.kindLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.tealDark,
+                        color: tokens.accent,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -223,7 +220,7 @@ class InversionDetailScreen extends ConsumerWidget {
                         message:
                             'Actualiza el valor al menos una vez para ver la curva.',
                       )
-                    : _ValueLineChart(valuations: view.valuations, dark: dark),
+                    : _ValueLineChart(valuations: view.valuations),
               ),
               if (view.isActive) ...[
                 const SizedBox(height: 20),
@@ -398,6 +395,7 @@ class InversionDetailScreen extends ConsumerWidget {
       ref.invalidate(netWorthProvider);
       ref.invalidate(accountsProvider);
       ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(allTransactionsProvider);
       ref.invalidate(monthSummaryProvider);
       if (context.mounted) context.pop();
     } catch (_) {
@@ -431,13 +429,14 @@ class _ChartEmpty extends StatelessWidget {
 }
 
 class _ValueLineChart extends StatelessWidget {
-  const _ValueLineChart({required this.valuations, required this.dark});
+  const _ValueLineChart({required this.valuations});
 
   final List<InvestmentValuation> valuations;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final line = tokens.accent;
     final spots = <FlSpot>[];
     for (var i = 0; i < valuations.length; i++) {
       spots.add(FlSpot(i.toDouble(), valuations[i].value / 100.0));
@@ -454,7 +453,7 @@ class _ValueLineChart extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           getDrawingHorizontalLine: (v) => FlLine(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
+            color: tokens.cardBorder,
             strokeWidth: 1,
           ),
         ),
@@ -505,13 +504,13 @@ class _ValueLineChart extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            color: dark ? AppColors.cyan : AppColors.teal,
+            color: line,
             barWidth: 3,
             dotData: FlDotData(
               show: true,
               getDotPainter: (s, p, b, i) => FlDotCirclePainter(
                 radius: 3.5,
-                color: dark ? AppColors.cyan : AppColors.teal,
+                color: line,
                 strokeWidth: 0,
               ),
             ),
@@ -521,10 +520,8 @@ class _ValueLineChart extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  (dark ? AppColors.cyan : AppColors.teal)
-                      .withValues(alpha: 0.28),
-                  (dark ? AppColors.cyan : AppColors.teal)
-                      .withValues(alpha: 0.02),
+                  line.withValues(alpha: 0.28),
+                  line.withValues(alpha: 0.02),
                 ],
               ),
             ),
@@ -532,12 +529,13 @@ class _ValueLineChart extends StatelessWidget {
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => tokens.elevatedSurface,
             getTooltipItems: (spots) => [
               for (final s in spots)
                 LineTooltipItem(
-                  s.y.toStringAsFixed(2),
-                  const TextStyle(
-                    color: Colors.white,
+                  Money.formatDecimal(s.y),
+                  TextStyle(
+                    color: tokens.text,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

@@ -353,7 +353,7 @@ class _InversionFormScreenState extends ConsumerState<InversionFormScreen> {
                     : 'Ninguna cuenta tiene saldo para invertir. '
                         'Agrega dinero o desactiva el descuento.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.expense,
+                      color: context.tokens.expense,
                       fontWeight: FontWeight.w600,
                     ),
               )

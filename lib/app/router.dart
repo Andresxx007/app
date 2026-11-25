@@ -29,12 +29,16 @@ import '../features/finanzas/prestamo_form_screen.dart';
 import '../features/finanzas/prestamo_pago_screen.dart';
 import '../features/finanzas/prestamos_historial_screen.dart';
 import '../features/finanzas/prestamos_screen.dart';
+import '../features/finanzas/recurrentes/recurrente_form_screen.dart';
+import '../features/finanzas/recurrentes/recurrentes_screen.dart';
 import '../features/finanzas/reportes_screen.dart';
 import '../features/finanzas/resumen_screen.dart';
 import '../features/finanzas/transfer_screen.dart';
 import '../features/home/home_shell.dart';
+import '../features/hoy/hoy_screen.dart';
 import '../features/lock/db_error_screen.dart';
 import '../features/lock/login_screen.dart';
+import '../features/lock/recovery_code_screen.dart';
 import '../features/lock/register_screen.dart';
 import '../features/notas/dictafono_screen.dart';
 import '../features/notas/nota_escribir_screen.dart';
@@ -88,10 +92,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           if (loc == '/lock' || loc == '/alarma') return null;
           return '/lock';
         case AuthPhase.unlocked:
+          if (loc == '/alarma') return null;
+          // Código de recuperación sin confirmar: no se puede avanzar.
+          if (auth.recoveryPending) {
+            return loc == '/codigo' ? null : '/codigo';
+          }
           if (loc == '/splash' ||
               loc == '/setup' ||
               loc == '/lock' ||
-              loc == '/recuperar') {
+              loc == '/recuperar' ||
+              loc == '/codigo') {
             return '/resumen';
           }
           return null;
@@ -113,6 +123,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/lock',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/codigo',
+        builder: (context, state) => const RecoveryCodeScreen(),
       ),
       GoRoute(
         path: '/alarma',
@@ -229,6 +243,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/movimientos/editar/:id',
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          if (id == null) return _badId();
+          return MovimientoFormScreen(editId: id);
+        },
+      ),
+      GoRoute(
         path: '/transferir',
         builder: (context, state) => const TransferScreen(),
       ),
@@ -263,6 +285,26 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/reportes',
         builder: (context, state) => const ReportesScreen(),
+      ),
+      GoRoute(
+        path: '/hoy',
+        builder: (context, state) => const HoyScreen(),
+      ),
+      GoRoute(
+        path: '/recurrentes',
+        builder: (context, state) => const RecurrentesScreen(),
+      ),
+      GoRoute(
+        path: '/recurrentes/nuevo',
+        builder: (context, state) => const RecurrenteFormScreen(),
+      ),
+      GoRoute(
+        path: '/recurrentes/:id',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          return RecurrenteFormScreen(editId: id);
+        },
       ),
       GoRoute(
         path: '/agenda/nuevo',

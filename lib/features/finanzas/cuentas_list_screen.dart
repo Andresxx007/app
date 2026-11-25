@@ -50,22 +50,22 @@ class CuentasListScreen extends ConsumerWidget {
                   Icon(
                     Icons.account_balance_wallet_outlined,
                     size: 56,
-                    color: AppColors.navy.withValues(alpha: 0.35),
+                    color: context.tokens.mutedText.withValues(alpha: 0.6),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Aún no tienes cuentas',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
-                      color: AppColors.navy,
+                      color: context.tokens.text,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Agrega tu banco, billetera móvil o efectivo para llevar el control.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.inkMutedLight),
+                    style: TextStyle(color: context.tokens.mutedText),
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
@@ -116,13 +116,14 @@ class CuentasListScreen extends ConsumerWidget {
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 20),
                   decoration: BoxDecoration(
-                    color: AppColors.expense.withValues(alpha: 0.12),
+                    color: context.tokens.expense.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: const Icon(Icons.delete_outline, color: AppColors.expense),
+                  child:
+                      Icon(Icons.delete_outline, color: context.tokens.expense),
                 ),
                 child: Material(
-                  color: Colors.white,
+                  color: context.tokens.cardSurface,
                   borderRadius: BorderRadius.circular(18),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
@@ -149,17 +150,17 @@ class CuentasListScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   a.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
+                                    color: context.tokens.text,
                                     fontSize: 16,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '$typeLabel · ${a.currency == 'USD' ? 'USD' : 'Bs'}',
-                                  style: const TextStyle(
-                                    color: AppColors.inkMutedLight,
+                                  style: TextStyle(
+                                    color: context.tokens.mutedText,
                                     fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                   ),
@@ -169,9 +170,9 @@ class CuentasListScreen extends ConsumerWidget {
                                   hide
                                       ? '••••••'
                                       : Money.format(b.balance, a.currency),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
+                                    color: context.tokens.text,
                                     fontSize: 15,
                                   ),
                                 ),

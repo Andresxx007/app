@@ -60,13 +60,22 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                // Solo desarrollo local. NO subir a Play con firma debug.
-                signingConfigs.getByName("debug")
-            }
+            // Obliga firma real: evita APK release con llave de debug (T3).
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val releasing = allTasks.any {
+        (it.name.startsWith("assemble") || it.name.startsWith("bundle")) &&
+            it.name.contains("Release", ignoreCase = true)
+    }
+    if (releasing && !keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "Falta android/key.properties: no se firma release con la llave de debug. " +
+                "Copia key.properties.example → key.properties y apunta al .jks.",
+        )
     }
 }
 

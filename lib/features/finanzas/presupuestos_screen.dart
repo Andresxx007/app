@@ -186,16 +186,17 @@ class _BudgetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     final color = item.over
-        ? AppColors.expense
+        ? tokens.expense
         : item.warn80
-            ? const Color(0xFFD4880F)
-            : (dark ? AppColors.teal : AppColors.tealDark);
+            ? tokens.warning
+            : tokens.accent;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: dark ? const Color(0xFF0A3366) : Colors.white,
+        color: tokens.cardSurface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -46,14 +47,11 @@ class UserAuthService {
     await _s.write(key: _kName, value: name.trim());
   }
 
-  String _derive(String password, String salt, String? algo) {
-    if (algo == null || algo == CryptoKdf.algoId) {
-      return CryptoKdf.derive(password, salt);
-    }
+  Future<String> _derive(String password, String salt, String? algo) async {
     if (algo == _legacyAlgo) {
-      return _legacyHash(password, salt);
+      return Isolate.run(() => _legacyHash(password, salt));
     }
-    return CryptoKdf.derive(password, salt);
+    return CryptoKdf.deriveAsync(password, salt);
   }
 
   static String _legacyHash(String password, String salt) {
@@ -84,7 +82,10 @@ class UserAuthService {
     await _s.write(key: _kUser, value: user);
     await _s.write(key: _kSalt, value: salt);
     await _s.write(key: _kAlgo, value: CryptoKdf.algoId);
-    await _s.write(key: _kHash, value: CryptoKdf.derive(password, salt));
+    await _s.write(
+      key: _kHash,
+      value: await CryptoKdf.deriveAsync(password, salt),
+    );
     await _s.write(key: _kFails, value: '0');
     await _s.delete(key: _kLockUntil);
     return null;
@@ -120,7 +121,7 @@ class UserAuthService {
     final algo = await _s.read(key: _kAlgo) ?? _legacyAlgo;
 
     final saltForWork = salt ?? CryptoKdf.randomSalt();
-    final computed = _derive(password, saltForWork, algo);
+    final computed = await _derive(password, saltForWork, algo);
     final userOk = username.trim().toLowerCase() == savedUser;
     final passOk =
         salt != null && saved != null && CryptoKdf.secureEquals(saved, computed);
@@ -133,7 +134,7 @@ class UserAuthService {
         await _s.write(key: _kAlgo, value: CryptoKdf.algoId);
         await _s.write(
           key: _kHash,
-          value: CryptoKdf.derive(password, newSalt),
+          value: await CryptoKdf.deriveAsync(password, newSalt),
         );
       }
       return null;
@@ -165,7 +166,7 @@ class UserAuthService {
     final salt = CryptoKdf.randomSalt();
     await _s.write(key: _kSalt, value: salt);
     await _s.write(key: _kAlgo, value: CryptoKdf.algoId);
-    await _s.write(key: _kHash, value: CryptoKdf.derive(next, salt));
+    await _s.write(key: _kHash, value: await CryptoKdf.deriveAsync(next, salt));
     return null;
   }
 

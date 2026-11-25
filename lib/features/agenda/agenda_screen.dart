@@ -15,8 +15,7 @@ class AgendaScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ui = ref.watch(agendaUiProvider);
     final events = ref.watch(allEventsProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? AppColors.teal : AppColors.royal;
+    final accent = context.tokens.accent;
     final repo = ref.watch(agendaRepositoryProvider);
 
     final title = switch (ui.view) {
@@ -220,8 +219,6 @@ class _WeekStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final monday = selected.subtract(Duration(days: selected.weekday - 1));
     final labels = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-    final dark = Theme.of(context).brightness == Brightness.dark;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Row(
@@ -230,6 +227,8 @@ class _WeekStrip extends StatelessWidget {
             Expanded(
               child: Builder(
                 builder: (context) {
+                  final tokens = context.tokens;
+                  final onSurface = Theme.of(context).colorScheme.onSurface;
                   final day = monday.add(Duration(days: i));
                   final isSelected = day.year == selected.year &&
                       day.month == selected.month &&
@@ -245,11 +244,7 @@ class _WeekStrip extends StatelessWidget {
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? accent
-                            : (dark
-                                ? const Color(0xFF0A3366)
-                                : Colors.white),
+                        color: isSelected ? accent : tokens.cardSurface,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isToday && !isSelected
@@ -268,10 +263,8 @@ class _WeekStrip extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: isSelected
-                                  ? Colors.white70
-                                  : (dark
-                                      ? AppColors.inkMutedDark
-                                      : AppColors.inkMutedLight),
+                                  ? tokens.onAccent.withValues(alpha: 0.75)
+                                  : tokens.mutedText,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -279,9 +272,8 @@ class _WeekStrip extends StatelessWidget {
                             '${day.day}',
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: isSelected
-                                  ? Colors.white
-                                  : (dark ? Colors.white : AppColors.navy),
+                              color:
+                                  isSelected ? tokens.onAccent : onSurface,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -291,7 +283,7 @@ class _WeekStrip extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: hasEvents(day)
-                                  ? (isSelected ? AppColors.cyan : accent)
+                                  ? (isSelected ? tokens.onAccent : accent)
                                   : Colors.transparent,
                             ),
                           ),
@@ -328,7 +320,8 @@ class _MonthGrid extends StatelessWidget {
     final first = DateTime(month.year, month.month, 1);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final startOffset = first.weekday - 1; // Monday-based
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -370,9 +363,7 @@ class _MonthGrid extends StatelessWidget {
                 onTap: () => onSelect(day),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? accent
-                        : (dark ? const Color(0xFF0A3366) : Colors.white),
+                    color: isSelected ? accent : tokens.cardSurface,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Column(
@@ -382,9 +373,7 @@ class _MonthGrid extends StatelessWidget {
                         '$dayNum',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: isSelected
-                              ? Colors.white
-                              : (dark ? Colors.white : AppColors.navy),
+                          color: isSelected ? tokens.onAccent : onSurface,
                         ),
                       ),
                       if (has)
@@ -394,7 +383,7 @@ class _MonthGrid extends StatelessWidget {
                           margin: const EdgeInsets.only(top: 2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isSelected ? AppColors.cyan : accent,
+                            color: isSelected ? tokens.onAccent : accent,
                           ),
                         ),
                     ],
@@ -417,7 +406,8 @@ class _EventTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     final time = event.allDay
         ? 'Todo el día'
         : DateFormat('HH:mm').format(event.start.toLocal());
@@ -447,7 +437,7 @@ class _EventTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: dark ? const Color(0xFF0A3366) : Colors.white,
+        color: tokens.cardSurface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -458,7 +448,7 @@ class _EventTile extends ConsumerWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: event.isImportant
-                    ? AppColors.expense.withValues(alpha: 0.45)
+                    ? tokens.expense.withValues(alpha: 0.45)
                     : Theme.of(context)
                         .colorScheme
                         .outline
@@ -496,7 +486,7 @@ class _EventTile extends ConsumerWidget {
                               decoration: event.done
                                   ? TextDecoration.lineThrough
                                   : null,
-                              color: dark ? Colors.white : AppColors.navy,
+                              color: onSurface,
                             ),
                       ),
                       if (badges.isNotEmpty) ...[

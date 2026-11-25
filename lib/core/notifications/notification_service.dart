@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../db/database.dart';
+import 'reminder_plan.dart';
 
 class NotificationService {
   NotificationService();
@@ -13,6 +14,9 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _ready = false;
+
+  /// Callback al tocar un aviso (`payload` tipo `event:<id>`).
+  void Function(String? payload)? onNotificationTap;
 
   Future<void> init() async {
     if (kIsWeb) return;
@@ -31,6 +35,9 @@ class NotificationService {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       settings: const InitializationSettings(android: android),
+      onDidReceiveNotificationResponse: (response) {
+        onNotificationTap?.call(response.payload);
+      },
     );
 
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
@@ -66,27 +73,48 @@ class NotificationService {
     }
   }
 
-  Future<void> scheduleForEvent(Event e) async {
+  Future<void> scheduleForEvent(
+    Event e, {
+    int maxOccurrences = 8,
+    int horizonDays = 60,
+  }) async {
     if (!_ready || kIsWeb) return;
     await cancelForEvent(e.id);
     if (e.done || e.notifyMinutesBefore == null) return;
 
-    final now = tz.TZDateTime.now(tz.local);
-    final occurrences = _occurrences(e, now, days: 14).toList();
-    for (var i = 0; i < occurrences.length; i++) {
-      final when = occurrences[i]
-          .subtract(Duration(minutes: e.notifyMinutesBefore!));
-      if (!when.isAfter(now)) continue;
+    final now = DateTime.now();
+    final starts =
+        eventStarts(e, now, days: horizonDays, max: maxOccurrences).toList();
+    final slots = <ReminderSlot>[
+      for (var i = 0; i < starts.length; i++)
+        ReminderSlot(
+          event: e,
+          occurrenceIndex: i,
+          fireAt: starts[i].subtract(Duration(minutes: e.notifyMinutesBefore!)),
+          kind: ReminderKind.notice,
+        ),
+    ];
+    await scheduleSlots(e, slots);
+  }
 
-      final mins = e.notifyMinutesBefore!;
-      final body = mins >= 1440
-          ? 'En ${mins ~/ 1440} día(s)'
-          : mins >= 60
-              ? 'Empieza en ${mins ~/ 60} h'
-              : 'Empieza en $mins min';
+  Future<void> scheduleSlots(Event e, List<ReminderSlot> slots) async {
+    if (!_ready || kIsWeb || e.done || e.notifyMinutesBefore == null) return;
+    final now = tz.TZDateTime.now(tz.local);
+    final mins = e.notifyMinutesBefore!;
+    final body = mins >= 1440
+        ? 'En ${mins ~/ 1440} día(s)'
+        : mins >= 60
+            ? 'Empieza en ${mins ~/ 60} h'
+            : 'Empieza en $mins min';
+
+    for (final s in slots) {
+      if (s.kind != ReminderKind.notice) continue;
+      final when = tz.TZDateTime.from(s.fireAt, tz.local);
+      if (!when.isAfter(now)) continue;
+      if (s.occurrenceIndex < 0 || s.occurrenceIndex >= 100) continue;
 
       await _plugin.zonedSchedule(
-        id: noticeId(e.id, i),
+        id: noticeId(e.id, s.occurrenceIndex),
         scheduledDate: when,
         title: e.title,
         body: body,
@@ -134,58 +162,4 @@ class NotificationService {
     );
   }
 
-  Iterable<tz.TZDateTime> _occurrences(
-    Event e,
-    tz.TZDateTime from, {
-    int days = 14,
-  }) sync* {
-    final limit = from.add(Duration(days: days));
-    var localStart = e.start.toLocal();
-    var d = tz.TZDateTime(
-      tz.local,
-      localStart.year,
-      localStart.month,
-      localStart.day,
-      e.allDay ? 9 : localStart.hour,
-      e.allDay ? 0 : localStart.minute,
-    );
-
-    if (e.repeat == 'none') {
-      if (d.isAfter(from)) yield d;
-      return;
-    }
-
-    // Avanzar hasta cerca de "from"
-    while (d.isBefore(from.subtract(const Duration(days: 1)))) {
-      d = _next(d, e.repeat);
-      if (d.isAfter(limit)) return;
-    }
-
-    while (!d.isAfter(limit)) {
-      final ok = switch (e.repeat) {
-        'weekdays' => d.weekday <= 5,
-        _ => true,
-      };
-      if (ok && d.isAfter(from)) yield d;
-      d = _next(d, e.repeat);
-    }
-  }
-
-  tz.TZDateTime _next(tz.TZDateTime d, String repeat) {
-    return switch (repeat) {
-      'daily' || 'weekdays' => d.add(const Duration(days: 1)),
-      'weekly' => d.add(const Duration(days: 7)),
-      'monthly' => _addMonthsClamped(d, 1),
-      _ => d.add(const Duration(days: 3650)),
-    };
-  }
-
-  tz.TZDateTime _addMonthsClamped(tz.TZDateTime d, int months) {
-    final total = d.month - 1 + months;
-    final year = d.year + total ~/ 12;
-    final month = total % 12 + 1;
-    final lastDay = DateTime(year, month + 1, 0).day;
-    final day = d.day > lastDay ? lastDay : d.day;
-    return tz.TZDateTime(tz.local, year, month, day, d.hour, d.minute);
-  }
 }

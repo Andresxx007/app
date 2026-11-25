@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/db/database.dart';
 import '../../core/notifications/alarm_service.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../core/notifications/reminder_scheduler.dart';
 import '../../core/providers.dart';
 import 'data/agenda_repository.dart';
 
@@ -16,11 +17,17 @@ final alarmServiceProvider = Provider<AlarmService>((ref) {
   return service;
 });
 
+final reminderSchedulerProvider = Provider<ReminderScheduler>((ref) {
+  return PluginReminderScheduler(
+    ref.watch(notificationServiceProvider),
+    ref.watch(alarmServiceProvider),
+  );
+});
+
 final agendaRepositoryProvider = Provider<AgendaRepository>((ref) {
   return AgendaRepository(
     ref.watch(databaseProvider),
-    ref.watch(notificationServiceProvider),
-    ref.watch(alarmServiceProvider),
+    ref.watch(reminderSchedulerProvider),
   );
 });
 

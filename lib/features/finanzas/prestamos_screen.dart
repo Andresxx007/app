@@ -62,10 +62,8 @@ class _PrestamosScreenState extends ConsumerState<PrestamosScreen> {
           final lent = filtered.where((v) => v.isLent).toList();
           final borrowed = filtered.where((v) => !v.isLent).toList();
           final rateE4 = rates.maybeWhen(
-            data: (r) => prefs.fxPreference == FxPreference.parallel
-                ? r.parallelE4
-                : r.officialE4,
-            orElse: () => 100000,
+            data: (r) => r.activeE4(prefs.fxKind),
+            orElse: () => 0,
           );
 
           int sumBob(List<LoanView> items) {
@@ -100,7 +98,7 @@ class _PrestamosScreenState extends ConsumerState<PrestamosScreen> {
                     child: _SummaryChip(
                       label: 'Me deben',
                       amount: Money.format(sumBob(lent), 'BOB'),
-                      color: AppColors.income,
+                      color: context.tokens.income,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -108,7 +106,7 @@ class _PrestamosScreenState extends ConsumerState<PrestamosScreen> {
                     child: _SummaryChip(
                       label: 'Yo debo',
                       amount: Money.format(sumBob(borrowed), 'BOB'),
-                      color: AppColors.expense,
+                      color: context.tokens.expense,
                     ),
                   ),
                 ],
@@ -169,9 +167,10 @@ class _SummaryChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.tokens.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.tokens.cardBorder),
+        boxShadow: context.tokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -199,6 +198,8 @@ class _LoanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     final loan = view.loan;
     final due = loan.dueDate?.toLocal();
     String dueLabel = 'Sin fecha límite';
@@ -219,10 +220,10 @@ class _LoanCard extends StatelessWidget {
     }
 
     final healthColor = switch (view.health) {
-      LoanHealth.overdue => AppColors.expense,
-      LoanHealth.soon => const Color(0xFFD4880F),
-      LoanHealth.closed => AppColors.inkMutedLight,
-      LoanHealth.ok => AppColors.tealDark,
+      LoanHealth.overdue => tokens.expense,
+      LoanHealth.soon => tokens.warning,
+      LoanHealth.closed => tokens.mutedText,
+      LoanHealth.ok => tokens.accent,
     };
 
     final progress = view.owed <= 0 ? 1.0 : (view.paid / view.owed).clamp(0.0, 1.0);
@@ -230,7 +231,7 @@ class _LoanCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: tokens.cardSurface,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -249,8 +250,8 @@ class _LoanCard extends StatelessWidget {
                     CircleAvatar(
                       radius: 22,
                       backgroundColor: (view.isLent
-                              ? AppColors.income
-                              : AppColors.expense)
+                              ? tokens.income
+                              : tokens.expense)
                           .withValues(alpha: 0.12),
                       child: Text(
                         loan.person.isEmpty
@@ -259,8 +260,8 @@ class _LoanCard extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
                           color: view.isLent
-                              ? AppColors.income
-                              : AppColors.expense,
+                              ? tokens.income
+                              : tokens.expense,
                         ),
                       ),
                     ),
@@ -271,19 +272,19 @@ class _LoanCard extends StatelessWidget {
                         children: [
                           Text(
                             loan.person,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
+                              color: onSurface,
                             ),
                           ),
                           Text(
                             view.isLent
                                 ? 'Le prestaste'
                                 : 'Te prestó / tú debes',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.inkMutedLight,
+                              color: tokens.mutedText,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -342,7 +343,7 @@ class _LoanCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 6,
-                    backgroundColor: AppColors.softBlue,
+                    backgroundColor: tokens.chipFill,
                     color: healthColor,
                   ),
                 ),
@@ -354,9 +355,9 @@ class _LoanCard extends StatelessWidget {
                         context.push('/prestamos/${loan.id}/pago'),
                     child: Text(
                       view.isLent ? 'Registrar cobro' : 'Registrar pago',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.tealDark,
+                        color: tokens.accent,
                       ),
                     ),
                   ),
@@ -382,10 +383,10 @@ class _Amt extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: AppColors.inkMutedLight,
+            color: context.tokens.mutedText,
           ),
         ),
         const SizedBox(height: 2),

@@ -100,6 +100,7 @@ class _EventoFormScreenState extends ConsumerState<EventoFormScreen> {
     setState(() => _saving = true);
     try {
       final repo = ref.read(agendaRepositoryProvider);
+      final wantsReminders = _notifyMinutes != null || _important;
       if (widget.eventId == null) {
         await repo.createEvent(
           title: title,
@@ -127,11 +128,27 @@ class _EventoFormScreenState extends ConsumerState<EventoFormScreen> {
       }
       ref.invalidate(allEventsProvider);
       if (!mounted) return;
+      if (wantsReminders) {
+        final ok =
+            (await ref.read(reminderSchedulerProvider).permissionStatus()).ok;
+        if (!ok && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Evento guardado. Faltan permisos de avisos: ábrelos en Salud de alarmas.',
+              ),
+            ),
+          );
+        }
+      }
+      if (!mounted) return;
       context.pop();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        const SnackBar(
+          content: Text('No se pudo guardar el evento. Inténtalo de nuevo.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -140,7 +157,7 @@ class _EventoFormScreenState extends ConsumerState<EventoFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
     final editing = widget.eventId != null;
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -228,7 +245,7 @@ class _EventoFormScreenState extends ConsumerState<EventoFormScreen> {
               'Ocupa todo el día',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: dark ? Colors.white : AppColors.navy,
+                color: tokens.text,
               ),
             ),
             subtitle: const Text(
@@ -334,7 +351,7 @@ class _EventoFormScreenState extends ConsumerState<EventoFormScreen> {
               'Alarma a pantalla completa',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: dark ? Colors.white : AppColors.navy,
+                color: tokens.text,
               ),
             ),
             subtitle: Text(

@@ -72,7 +72,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     final results = ref.watch(scopedSearchProvider(widget.scope));
     final query = ref.watch(searchQueryProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
 
     return Scaffold(
       appBar: AppBar(
@@ -103,7 +103,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ],
       ),
       body: query.trim().length < 2
-          ? _Hint(dark: dark, scopeLabel: _scopeTitle)
+          ? _Hint(scopeLabel: _scopeTitle)
           : results.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('$e')),
@@ -126,10 +126,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     return ListTile(
                       leading: CircleAvatar(
                         backgroundColor:
-                            _color(hit.kind, dark).withValues(alpha: 0.15),
+                            _color(hit.kind, tokens).withValues(alpha: 0.15),
                         child: Icon(
                           _icon(hit.kind),
-                          color: _color(hit.kind, dark),
+                          color: _color(hit.kind, tokens),
                           size: 20,
                         ),
                       ),
@@ -158,19 +158,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         SearchKind.investment => Icons.show_chart_rounded,
       };
 
-  Color _color(SearchKind kind, bool dark) => switch (kind) {
-        SearchKind.note => dark ? AppColors.cyan : AppColors.royal,
-        SearchKind.transaction => AppColors.teal,
+  Color _color(SearchKind kind, AppTokens tokens) => switch (kind) {
+        SearchKind.note => tokens.accent,
+        SearchKind.transaction => tokens.accent,
         SearchKind.event => const Color(0xFF5B8DEF),
-        SearchKind.loan => AppColors.income,
-        SearchKind.account => AppColors.royal,
+        SearchKind.loan => tokens.income,
+        SearchKind.account => tokens.accent,
         SearchKind.investment => const Color(0xFFF7931A),
       };
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({required this.dark, required this.scopeLabel});
-  final bool dark;
+  const _Hint({required this.scopeLabel});
   final String scopeLabel;
 
   @override
@@ -182,7 +181,7 @@ class _Hint extends StatelessWidget {
           Icon(
             Icons.search_rounded,
             size: 56,
-            color: dark ? AppColors.teal : AppColors.royal,
+            color: context.tokens.accent,
           ),
           const SizedBox(height: 16),
           Text(

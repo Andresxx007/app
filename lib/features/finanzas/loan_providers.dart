@@ -7,8 +7,7 @@ import 'data/loan_repository.dart';
 final loanRepositoryProvider = Provider<LoanRepository>((ref) {
   return LoanRepository(
     ref.watch(databaseProvider),
-    ref.watch(notificationServiceProvider),
-    ref.watch(alarmServiceProvider),
+    ref.watch(reminderSchedulerProvider),
   );
 });
 

@@ -35,8 +35,9 @@ class InvestmentView {
     if (isCrypto) return 'Cripto';
     if (isYield) {
       final period = investment.interestPeriod == 'daily' ? 'diaria' : 'mensual';
-      final pct = (investment.interestBps / 100).toStringAsFixed(
-        investment.interestBps % 100 == 0 ? 0 : 2,
+      final pct = Money.formatDecimal(
+        investment.interestBps / 100,
+        digits: investment.interestBps % 100 == 0 ? 0 : 2,
       );
       return 'Rendimiento $pct% $period';
     }
@@ -253,17 +254,27 @@ class InvestmentRepository {
   }
 
   Future<NetWorthSnapshot> netWorth(int rateE4) async {
-    final accounts = await (_db.select(_db.accounts)
-          ..where((a) => a.archived.equals(false)))
-        .get();
-    final txs = await _db.select(_db.transactions).get();
+    final balRows = await _db.customSelect(
+      '''
+SELECT a.currency AS currency,
+       a.initial_balance + COALESCE(SUM(
+         CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
+              THEN t.amount ELSE -t.amount END), 0) AS balance
+FROM accounts a
+LEFT JOIN transactions t ON t.account_id = a.id
+WHERE a.archived = 0
+GROUP BY a.id
+''',
+      readsFrom: {_db.accounts, _db.transactions},
+    ).get();
     var accountsBob = 0;
-    for (final a in accounts) {
-      final bal = a.initialBalance +
-          txs
-              .where((t) => t.accountId == a.id)
-              .fold<int>(0, (s, t) => s + _signed(t.kind, t.amount));
-      accountsBob += Money.convert(bal, a.currency, 'BOB', rateE4);
+    for (final r in balRows) {
+      accountsBob += Money.convert(
+        r.read<int>('balance'),
+        r.read<String>('currency'),
+        'BOB',
+        rateE4,
+      );
     }
 
     final invs = await (_db.select(_db.investments)
@@ -278,13 +289,24 @@ class InvestmentRepository {
     final loans = await (_db.select(_db.loans)
           ..where((l) => l.status.equals('open')))
         .get();
-    final payments = await _db.select(_db.loanPayments).get();
+    final paidRows = await _db.customSelect(
+      '''
+SELECT loan_id AS loan_id, COALESCE(SUM(amount), 0) AS paid
+FROM loan_payments
+GROUP BY loan_id
+''',
+      readsFrom: {_db.loanPayments},
+    ).get();
+    final paidMap = {
+      for (final r in paidRows) r.read<int>('loan_id'): r.read<int>('paid'),
+    };
     final now = DateTime.now();
     var owedToMe = 0;
     var iOwe = 0;
     for (final loan in loans) {
-      final mine = payments.where((p) => p.loanId == loan.id).toList();
-      final rem = loanRemaining(loan, mine, now);
+      final paid = paidMap[loan.id] ?? 0;
+      final owed = loanTotalOwed(loan, now);
+      final rem = (owed - paid).clamp(0, 1 << 62);
       final bob = Money.convert(rem, loan.currency, 'BOB', rateE4);
       if (loan.direction == 'lent') {
         owedToMe += bob;
@@ -350,15 +372,5 @@ class InvestmentRepository {
           invs.fold<int>(0, (s, inv) => s + valueAsOf(inv, day)),
         ),
     ];
-  }
-
-  static int _signed(String kind, int amount) {
-    const positive = {
-      'income',
-      'transfer_in',
-      'loan_in',
-      'invest_in',
-    };
-    return positive.contains(kind) ? amount : -amount;
   }
 }

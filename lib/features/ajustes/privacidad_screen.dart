@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../core/providers.dart';
+import '../../core/security/lock_timeout.dart';
 import '../../core/security/secure_screen.dart';
 
 class PrivacidadScreen extends ConsumerStatefulWidget {
@@ -14,6 +15,7 @@ class PrivacidadScreen extends ConsumerStatefulWidget {
 
 class _PrivacidadScreenState extends ConsumerState<PrivacidadScreen> {
   bool? _secure;
+  LockTimeout _timeout = LockTimeout.defaultValue;
   var _loading = true;
   Map<String, String> _snap = {};
 
@@ -26,8 +28,10 @@ class _PrivacidadScreenState extends ConsumerState<PrivacidadScreen> {
   Future<void> _load() async {
     final v = await SecureScreen.isEnabled();
     final snap = await ref.read(userAuthServiceProvider).securitySnapshot();
+    final timeout = await LockTimeout.load();
     if (!mounted) return;
     setState(() {
+      _timeout = timeout;
       _secure = v;
       _snap = snap;
       _loading = false;
@@ -94,6 +98,29 @@ class _PrivacidadScreenState extends ConsumerState<PrivacidadScreen> {
                   value: _secure ?? true,
                   onChanged: _toggle,
                 ),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.lock_clock_outlined, color: accent),
+                  title: const Text('Bloquear al salir de la app'),
+                  subtitle: Text(
+                    'Pide la contraseña si pasas más de este tiempo fuera: '
+                    '${_timeout.label.toLowerCase()}.',
+                  ),
+                  trailing: DropdownButton<LockTimeout>(
+                    value: _timeout,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (final t in LockTimeout.values)
+                        DropdownMenuItem(value: t, child: Text(t.label)),
+                    ],
+                    onChanged: (t) async {
+                      if (t == null) return;
+                      setState(() => _timeout = t);
+                      await LockTimeout.save(t);
+                    },
+                  ),
+                ),
                 const SizedBox(height: 16),
                 Text(
                   'Protecciones activas',
@@ -119,7 +146,11 @@ class _PrivacidadScreenState extends ConsumerState<PrivacidadScreen> {
                       const Divider(height: 20),
                       _row('Base de datos', 'SQLCipher (cifrada en el teléfono)'),
                       const Divider(height: 20),
-                      _row('Tráfico HTTP', 'Bloqueado (solo HTTPS si hubiera)'),
+                      _row(
+                        'Internet',
+                        'Solo si pulsas «Consultar BCB» en Tipo de cambio. '
+                            'Sin servidor propio ni envío de tus datos.',
+                      ),
                     ],
                   ),
                 ),
@@ -146,10 +177,14 @@ class _PrivacidadScreenState extends ConsumerState<PrivacidadScreen> {
                     'Gestionar tu bitácora financiera y personal offline.\n\n'
                     '3. Cesiones\n'
                     'No compartimos datos con terceros. El micrófono solo se '
-                    'usa si activas dictado (speech-to-text del sistema).\n\n'
+                    'usa si activas dictado (speech-to-text del sistema). '
+                    'La app solo usa Internet si pulsas «Consultar BCB» para '
+                    'leer el tipo de cambio oficial publicado; no envía '
+                    'ninguno de tus datos.\n\n'
                     '4. Conservación\n'
                     'Hasta que desinstales la app o borres datos. Los '
-                    'respaldos exportados los controlas tú (archivo local).\n\n'
+                    'respaldos (cifrados con tu código de recuperación) los '
+                    'controlas tú: se guardan en la carpeta que elijas.\n\n'
                     '5. Seguridad (resumen técnico)\n'
                     'PBKDF2-HMAC-SHA256, Android Keystore, SQLCipher '
                     '(base de datos cifrada en reposo), FLAG_SECURE '

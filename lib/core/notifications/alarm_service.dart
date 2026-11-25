@@ -3,11 +3,19 @@ import 'dart:async';
 import 'package:alarm/alarm.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database.dart';
+import 'reminder_plan.dart';
 
 class AlarmService {
   AlarmService();
+
+  static const _legacyMigratedKey = 'alarms_id_scheme_v2';
+  /// IDs altos reservados (fuera del rango eventId * 100).
+  static const testAlarmId = 2147483000;
+  /// Tope de cancelación (cubre esquema viejo de 14 y nuevo de 8).
+  static const maxOccurrences = 20;
 
   bool _ready = false;
   StreamSubscription<AlarmSettings>? _ringSub;
@@ -22,6 +30,7 @@ class AlarmService {
       'Mantén la app abierta o sin restricciones de batería para que suenen las alarmas.',
     );
     _ready = true;
+    await cancelLegacyAlarmsOnce();
   }
 
   Future<void> requestPermissions() async {
@@ -30,30 +39,77 @@ class AlarmService {
     await Permission.scheduleExactAlarm.request();
   }
 
-  int alarmId(int eventId, [int occurrence = 0]) =>
-      eventId * 10 + 2 + occurrence;
+  /// Esquema nuevo: `eventId * 100 + occurrence` (ocurrencias < 100).
+  /// Evita colisiones entre eventos vecinos del esquema viejo (`*10+2`).
+  int alarmId(int eventId, [int occurrence = 0]) {
+    assert(occurrence >= 0 && occurrence < 100);
+    return eventId * 100 + occurrence;
+  }
+
+  /// Una sola vez: limpia alarmas del esquema viejo; se reprograman al desbloquear.
+  Future<void> cancelLegacyAlarmsOnce() async {
+    if (!_ready || kIsWeb) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_legacyMigratedKey) == true) return;
+
+    try {
+      final list = await Alarm.getAlarms();
+      for (final a in list) {
+        await Alarm.stop(a.id);
+      }
+    } catch (_) {
+      // No bloqueamos el arranque; se reprograma al desbloquear.
+    }
+    await prefs.setBool(_legacyMigratedKey, true);
+  }
 
   Future<void> cancelForEvent(int eventId) async {
     if (!_ready) return;
-    for (var i = 0; i < 14; i++) {
+    for (var i = 0; i < maxOccurrences; i++) {
       await Alarm.stop(alarmId(eventId, i));
+    }
+    // Esquema viejo por si quedó alguna.
+    for (var i = 0; i < maxOccurrences; i++) {
+      await Alarm.stop(eventId * 10 + 2 + i);
     }
   }
 
-  Future<void> scheduleForEvent(Event e) async {
+  Future<void> scheduleForEvent(
+    Event e, {
+    int maxOccurrences = 8,
+    int horizonDays = 60,
+  }) async {
     if (!_ready || kIsWeb) return;
     await cancelForEvent(e.id);
     if (e.done || !e.isImportant) return;
 
     final now = DateTime.now();
-    final starts = _nextStarts(e, now, days: 14).toList();
-    for (var i = 0; i < starts.length; i++) {
-      final when = starts[i];
-      if (!when.isAfter(now)) continue;
+    final starts =
+        eventStarts(e, now, days: horizonDays, max: maxOccurrences).toList();
+    final slots = <ReminderSlot>[
+      for (var i = 0; i < starts.length; i++)
+        ReminderSlot(
+          event: e,
+          occurrenceIndex: i,
+          fireAt: starts[i],
+          kind: ReminderKind.alarm,
+        ),
+    ];
+    await scheduleSlots(e, slots);
+  }
+
+  /// Programa alarmas ya filtradas por el plan global (sin cancelar de nuevo).
+  Future<void> scheduleSlots(Event e, List<ReminderSlot> slots) async {
+    if (!_ready || kIsWeb || e.done || !e.isImportant) return;
+    final now = DateTime.now();
+    for (final s in slots) {
+      if (s.kind != ReminderKind.alarm) continue;
+      if (!s.fireAt.isAfter(now)) continue;
+      if (s.occurrenceIndex < 0 || s.occurrenceIndex >= 100) continue;
       await Alarm.set(
         alarmSettings: AlarmSettings(
-          id: alarmId(e.id, i),
-          dateTime: when,
+          id: alarmId(e.id, s.occurrenceIndex),
+          dateTime: s.fireAt,
           assetAudioPath: 'assets/alarma.mp3',
           loopAudio: true,
           vibrate: true,
@@ -95,7 +151,6 @@ class AlarmService {
     await Alarm.set(
       alarmSettings: current.copyWith(
         dateTime: next,
-        // Keep same id so we can stop it again.
       ),
     );
   }
@@ -104,7 +159,7 @@ class AlarmService {
   Future<AlarmSettings> scheduleTest({int seconds = 60}) async {
     await requestPermissions();
     final settings = AlarmSettings(
-      id: 999002,
+      id: testAlarmId,
       dateTime: DateTime.now().add(Duration(seconds: seconds)),
       assetAudioPath: 'assets/alarma.mp3',
       loopAudio: true,
@@ -138,54 +193,6 @@ class AlarmService {
     if (!status.isGranted) {
       await Permission.ignoreBatteryOptimizations.request();
     }
-  }
-
-  Iterable<DateTime> _nextStarts(Event e, DateTime from, {int days = 14}) sync* {
-    final limit = from.add(Duration(days: days));
-    var local = e.start.toLocal();
-    var d = DateTime(
-      local.year,
-      local.month,
-      local.day,
-      e.allDay ? 9 : local.hour,
-      e.allDay ? 0 : local.minute,
-    );
-
-    if (e.repeat == 'none') {
-      if (d.isAfter(from)) yield d;
-      return;
-    }
-
-    while (d.isBefore(from.subtract(const Duration(days: 1)))) {
-      d = _step(d, e.repeat);
-      if (d.isAfter(limit)) return;
-    }
-
-    while (!d.isAfter(limit)) {
-      final ok = switch (e.repeat) {
-        'weekdays' => d.weekday <= 5,
-        _ => true,
-      };
-      if (ok && d.isAfter(from)) yield d;
-      d = _step(d, e.repeat);
-    }
-  }
-
-  DateTime _step(DateTime d, String repeat) => switch (repeat) {
-        'daily' || 'weekdays' => d.add(const Duration(days: 1)),
-        'weekly' => d.add(const Duration(days: 7)),
-        'monthly' => _addMonthsClamped(d, 1),
-        _ => d.add(const Duration(days: 3650)),
-      };
-
-  /// Evita que 31 ene → “32 feb” derive al día incorrecto.
-  DateTime _addMonthsClamped(DateTime d, int months) {
-    final total = d.month - 1 + months;
-    final year = d.year + total ~/ 12;
-    final month = total % 12 + 1;
-    final lastDay = DateTime(year, month + 1, 0).day;
-    final day = d.day > lastDay ? lastDay : d.day;
-    return DateTime(year, month, day, d.hour, d.minute, d.second);
   }
 
   void dispose() {

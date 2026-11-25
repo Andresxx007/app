@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/providers.dart';
@@ -55,9 +53,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.white,
-              AppColors.softBlue,
-              Color(0xFFDCE8F5),
+              AppColors.navyDeep,
+              AppColors.navy,
+              AppColors.royal,
               AppColors.navy,
             ],
             stops: [0.0, 0.35, 0.72, 1.0],
@@ -74,7 +72,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.navy.withValues(alpha: 0.25),
+                        color: AppColors.nightAccent.withValues(alpha: 0.22),
                         blurRadius: 40,
                         spreadRadius: 2,
                       ),
@@ -101,7 +99,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     .then(delay: 300.ms)
                     .shimmer(
                       duration: 1600.ms,
-                      color: Colors.white.withValues(alpha: 0.4),
+                      color: AppColors.heroText.withValues(alpha: 0.4),
                     )
                     .then()
                     .scale(
@@ -120,11 +118,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 const SizedBox(height: 28),
                 Text(
                   'Bitácora',
-                  style: GoogleFonts.fraunces(
-                    fontSize: 46,
-                    fontWeight: FontWeight.w600,
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 44,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: -0.8,
-                    color: AppColors.navy,
+                    color: AppColors.heroText,
                   ),
                 )
                     .animate()
@@ -134,10 +133,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 Text(
                   'Tu dinero, tu tiempo, tu historia',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.manrope(
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.tealDark,
+                    color: AppColors.nightText,
                     letterSpacing: 0.2,
                   ),
                 )
@@ -150,7 +150,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                   height: 36,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    color: AppColors.navy.withValues(alpha: 0.55),
+                    color: AppColors.nightAccent,
                   ),
                 ).animate().fadeIn(delay: 1100.ms),
               ],

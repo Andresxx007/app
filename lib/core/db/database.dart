@@ -20,6 +20,16 @@ class Accounts extends Table {
   IntColumn get declaredBalance => integer().nullable()();
   DateTimeColumn get declaredAt => dateTime().nullable()();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  /// Interés opcional (solo cuentas de banco). Nunca se activa solo.
+  BoolColumn get yieldEnabled =>
+      boolean().withDefault(const Constant(false))();
+
+  /// Tasa anual en basis points (200 = 2,00 %). Nulo = sin definir.
+  IntColumn get yieldRateBps => integer().nullable()();
+
+  /// Retención sobre el interés, en basis points (1300 = 13 %).
+  IntColumn get yieldTaxBps => integer().withDefault(const Constant(0))();
 }
 
 class Categories extends Table {
@@ -34,14 +44,19 @@ class Categories extends Table {
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get accountId => integer().references(Accounts, #id)();
-  IntColumn get categoryId => integer().nullable().references(Categories, #id)();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
   // expense | income | transfer_out | transfer_in | loan_out | loan_in | invest_out | invest_in
   TextColumn get kind => text()();
   IntColumn get amount => integer()();
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().nullable()();
-  IntColumn get loanId => integer().nullable().references(Loans, #id)();
-  IntColumn get investmentId => integer().nullable().references(Investments, #id)();
+  IntColumn get loanId =>
+      integer().nullable().references(Loans, #id, onDelete: KeyAction.setNull)();
+  IntColumn get investmentId => integer()
+      .nullable()
+      .references(Investments, #id, onDelete: KeyAction.setNull)();
   IntColumn get transferGroup => integer().nullable()();
   IntColumn get fxRateE4 => integer().nullable()();
   TextColumn get fxKind => text().nullable()(); // official | parallel
@@ -105,11 +120,14 @@ class PlannedPurchases extends Table {
 }
 
 /// Tipo de cambio propio. [kind]: official | parallel (FX dual desde Fase 1).
+/// [sourceLabel]: de dónde salió el valor (oficial | paralelo | otro).
 class ExchangeRates extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get kind => text().withDefault(const Constant('official'))();
   IntColumn get bobPerUsdE4 => integer()();
   DateTimeColumn get date => dateTime()();
+  TextColumn get sourceLabel =>
+      text().withDefault(const Constant('oficial'))();
 }
 
 class Budgets extends Table {
@@ -140,7 +158,34 @@ class Notes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get body => text()();
   DateTimeColumn get createdAt => dateTime()();
-  IntColumn get eventId => integer().nullable().references(Events, #id)();
+  IntColumn get eventId => integer()
+      .nullable()
+      .references(Events, #id, onDelete: KeyAction.setNull)();
+}
+
+/// Pago o ingreso que se repite (alquiler, sueldo, internet, cuotas).
+/// Nunca crea el movimiento solo: al llegar [nextDue] queda pendiente hasta que
+/// el usuario lo registra, lo cambia o lo omite (1.5).
+class RecurringRules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text().withLength(min: 1, max: 80)();
+  TextColumn get kind => text()(); // expense | income
+  IntColumn get accountId => integer().references(Accounts, #id)();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+
+  /// Centavos, siempre en la moneda de la cuenta.
+  IntColumn get amount => integer()();
+  TextColumn get frequency => text()(); // weekly | biweekly | monthly
+  IntColumn get dayOfMonth => integer().nullable()();
+  IntColumn get weekday => integer().nullable()(); // 1..7 (lunes = 1)
+
+  /// Próximo vencimiento: día local, guardado a medianoche local.
+  DateTimeColumn get nextDue => dateTime()();
+  DateTimeColumn get endDate => dateTime().nullable()();
+  BoolColumn get remind => boolean().withDefault(const Constant(true))();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
 }
 
 @DriftDatabase(tables: [
@@ -156,18 +201,27 @@ class Notes extends Table {
   Budgets,
   Events,
   Notes,
+  RecurringRules,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? openEncryptedExecutor());
 
+  /// Única fuente de verdad para migraciones y validación de respaldos.
+  static const int currentSchemaVersion = 7;
+
+  /// Valores de ejemplo que sembraban versiones anteriores (no eran reales).
+  static const legacySeedOfficialE4 = 69600;
+  static const legacySeedParallelE4 = 100000;
+
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => currentSchemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+          await _createIndexes();
           await _seed();
         },
         onUpgrade: (m, from, to) async {
@@ -182,8 +236,129 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(categories, categories.iconCode);
             await _backfillCategoryIcons();
           }
+          if (from < 5) {
+            await _scrubForeignKeyOrphans();
+            await _createIndexes();
+          }
+          if (from < 6) {
+            await _migrateTo6(m);
+          }
+          if (from < 7) {
+            await _migrateTo7(m);
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  /// 1.5 Hoy: pagos recurrentes. Solo tabla nueva; no toca datos existentes.
+  Future<void> _migrateTo7(Migrator m) async {
+    await m.createTable(recurringRules);
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_recurring_due ON recurring_rules(active, next_due)',
+    );
+  }
+
+  /// 1.4 Confianza: interés opcional por cuenta y origen del tipo de cambio.
+  Future<void> _migrateTo6(Migrator m) async {
+    await m.addColumn(accounts, accounts.yieldEnabled);
+    await m.addColumn(accounts, accounts.yieldRateBps);
+    await m.addColumn(accounts, accounts.yieldTaxBps);
+    // Las cuentas de banco ya generaban interés (2 % / 0,10 % y 13 % de
+    // retención). Siguen con esos valores, ahora visibles y editables.
+    await customStatement('''
+UPDATE accounts
+SET yield_enabled = 1,
+    yield_rate_bps = CASE WHEN currency = 'USD' THEN 10 ELSE 200 END,
+    yield_tax_bps = 1300
+WHERE type = 'bank'
+''');
+
+    await m.addColumn(exchangeRates, exchangeRates.sourceLabel);
+    await customStatement('''
+UPDATE exchange_rates
+SET source_label = CASE WHEN kind = 'parallel' THEN 'paralelo' ELSE 'oficial' END
+''');
+    // Quita los valores de ejemplo que nunca confirmó el usuario: una sola
+    // fila por tipo y exactamente 6,96 / 10,00.
+    final rows = await customSelect(
+      'SELECT id, kind, bob_per_usd_e4 AS rate FROM exchange_rates',
+    ).get();
+    final official = rows.where((r) => r.read<String>('kind') == 'official');
+    final parallel = rows.where((r) => r.read<String>('kind') == 'parallel');
+    final onlySeeds = official.length <= 1 &&
+        parallel.length <= 1 &&
+        official.every(
+          (r) => r.read<int>('rate') == legacySeedOfficialE4,
+        ) &&
+        parallel.every(
+          (r) => r.read<int>('rate') == legacySeedParallelE4,
+        );
+    if (onlySeeds && rows.isNotEmpty) {
+      await customStatement('DELETE FROM exchange_rates');
+    }
+  }
+
+  Future<void> _createIndexes() async {
+    const sql = [
+      'CREATE INDEX IF NOT EXISTS idx_tx_account_date ON transactions(account_id, date DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_tx_category_date ON transactions(category_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_tx_loan ON transactions(loan_id)',
+      'CREATE INDEX IF NOT EXISTS idx_tx_transfer ON transactions(transfer_group)',
+      'CREATE INDEX IF NOT EXISTS idx_loanpay_loan ON loan_payments(loan_id)',
+      'CREATE INDEX IF NOT EXISTS idx_events_start ON events(start)',
+      'CREATE INDEX IF NOT EXISTS idx_events_source ON events(source_type, source_id)',
+      'CREATE INDEX IF NOT EXISTS idx_budgets_month ON budgets(month, category_id)',
+      'CREATE INDEX IF NOT EXISTS idx_valuations_inv ON investment_valuations(investment_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_recurring_due ON recurring_rules(active, next_due)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
+
+  /// Limpia huérfanos antes de activar `foreign_keys` en bases ya existentes.
+  Future<void> _scrubForeignKeyOrphans() async {
+    await customStatement('''
+UPDATE transactions SET category_id = NULL
+WHERE category_id IS NOT NULL
+  AND category_id NOT IN (SELECT id FROM categories)
+''');
+    await customStatement('''
+UPDATE transactions SET loan_id = NULL
+WHERE loan_id IS NOT NULL
+  AND loan_id NOT IN (SELECT id FROM loans)
+''');
+    await customStatement('''
+UPDATE transactions SET investment_id = NULL
+WHERE investment_id IS NOT NULL
+  AND investment_id NOT IN (SELECT id FROM investments)
+''');
+    await customStatement('''
+UPDATE notes SET event_id = NULL
+WHERE event_id IS NOT NULL
+  AND event_id NOT IN (SELECT id FROM events)
+''');
+    await customStatement('''
+DELETE FROM loan_payments
+WHERE loan_id NOT IN (SELECT id FROM loans)
+   OR account_id NOT IN (SELECT id FROM accounts)
+''');
+    await customStatement('''
+DELETE FROM investment_valuations
+WHERE investment_id NOT IN (SELECT id FROM investments)
+''');
+    await customStatement('''
+DELETE FROM budgets
+WHERE category_id NOT IN (SELECT id FROM categories)
+''');
+    await customStatement('''
+DELETE FROM transactions
+WHERE account_id NOT IN (SELECT id FROM accounts)
+''');
+  }
 
   Future<void> _backfillCategoryIcons() async {
     final pairs = <(String, IconData)>[
@@ -247,20 +422,7 @@ class AppDatabase extends _$AppDatabase {
           iconCode: Value(Icons.attach_money_rounded.codePoint),
         ),
       ]);
-      // Tipos de cambio iniciales (6,96 oficial / 10,00 paralelo de ejemplo)
-      final now = DateTime.now().toUtc();
-      b.insertAll(exchangeRates, [
-        ExchangeRatesCompanion.insert(
-          kind: const Value('official'),
-          bobPerUsdE4: 69600,
-          date: now,
-        ),
-        ExchangeRatesCompanion.insert(
-          kind: const Value('parallel'),
-          bobPerUsdE4: 100000,
-          date: now,
-        ),
-      ]);
+      // Sin tipo de cambio por defecto: el primer uso pide un valor real.
     });
   }
 }

@@ -9,13 +9,46 @@ import 'package:sqlite3/sqlite3.dart';
 import '../db/database.dart';
 import '../db/open_encrypted_database.dart';
 import '../security/db_key_service.dart';
+import '../security/lock_timeout.dart';
+import 'backup_policy.dart';
+import 'recovery_code.dart';
 
 class BackupExportResult {
-  const BackupExportResult({required this.file, required this.portable});
+  const BackupExportResult({required this.portable, this.completed = true});
 
-  final File file;
-  /// true = se puede restaurar en otro teléfono; false = solo este Keystore.
+  /// true = cifrado con contraseña (sirve en otro teléfono).
   final bool portable;
+
+  /// false si el usuario cerró el menú de compartir sin elegir destino.
+  final bool completed;
+}
+
+/// Resultado de «Probar restauración»: nada se reemplaza, solo se mira.
+class BackupCheck {
+  const BackupCheck({
+    required this.schemaVersion,
+    required this.accounts,
+    required this.transactions,
+    required this.events,
+    required this.notes,
+  });
+
+  final int schemaVersion;
+  final int accounts;
+  final int transactions;
+  final int events;
+  final int notes;
+}
+
+/// Contraseñas a probar: el código normalizado y, por si es un respaldo viejo
+/// con contraseña propia, el texto tal cual.
+List<String> passphraseCandidates(String input) {
+  final raw = input.trim();
+  if (raw.isEmpty) return const [];
+  if (isValidRecoveryCode(raw)) {
+    return [normalizeRecoveryCode(raw), raw];
+  }
+  return [raw];
 }
 
 class BackupService {
@@ -25,10 +58,9 @@ class BackupService {
   final AppDatabase _db;
   final DbKeyService _keys;
 
-  /// Debe coincidir con AppDatabase.schemaVersion.
-  static const maxSupportedSchema = 3;
-
   Future<File> databaseFile() => encryptedDbFile();
+
+  int get _maxSchema => AppDatabase.currentSchemaVersion;
 
   Future<void> _checkpoint() async {
     try {
@@ -36,36 +68,131 @@ class BackupService {
     } catch (_) {}
   }
 
-  /// Respaldo para compartir. Prefiere portable (en claro); si falla, cifrado
-  /// solo-dispositivo y lo indica en [BackupExportResult.portable].
-  Future<BackupExportResult> exportAndShare() async {
+  /// Crea el archivo cifrado con [passphrase] en la carpeta temporal.
+  /// Quien lo llama debe borrarlo cuando termine de usarlo.
+  Future<File> createBackupFile({
+    required String passphrase,
+    DateTime? at,
+  }) async {
+    if (passphrase.trim().length < 10) {
+      throw ArgumentError('La contraseña del respaldo es muy corta');
+    }
     await _checkpoint();
     final key = await _keys.getOrCreateKey();
-    final stamp = DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now());
     final tmp = await getTemporaryDirectory();
-    final out = File(p.join(tmp.path, 'bitacora_$stamp.db'));
+    final out = File(
+      p.join(tmp.path, BackupPolicy.fileName(at ?? DateTime.now())),
+    );
+    await exportWithPassphrase(
+      deviceKey: key,
+      passphrase: passphrase.trim(),
+      destPath: out.path,
+    );
+    return out;
+  }
 
-    var portable = true;
+  /// Exporta respaldo cifrado con [passphrase] y lo comparte.
+  Future<BackupExportResult> exportAndShare({
+    required String passphrase,
+  }) async {
+    final now = DateTime.now();
+    final out = await createBackupFile(passphrase: passphrase, at: now);
+    final stamp = DateFormat('yyyy-MM-dd_HHmm').format(now);
     try {
-      await exportPlaintextCopy(key: key, destPath: out.path);
-    } catch (_) {
-      await exportEncryptedCopy(key: key, destPath: out.path);
-      portable = false;
+      final shared = await ExternalActivity.run(() => SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(out.path, mimeType: 'application/octet-stream')],
+          subject: 'Respaldo Bitácora $stamp',
+          text:
+              'Respaldo cifrado de Bitácora ($stamp). '
+              'Sin el código de recuperación no se puede abrir. '
+              'Guárdalo en un lugar privado.',
+        ),
+      ));
+      return BackupExportResult(
+        portable: true,
+        completed: shared.status != ShareResultStatus.dismissed,
+      );
+    } finally {
+      try {
+        if (await out.exists()) await out.delete();
+      } catch (_) {}
     }
+  }
 
-    final note = portable
-        ? 'Respaldo portable de Bitácora ($stamp). Guárdalo en un lugar privado.'
-        : 'Respaldo cifrado solo de este teléfono ($stamp). '
-            'No sirve en otro dispositivo; vuelve a exportar si puedes.';
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(out.path, mimeType: 'application/octet-stream')],
-        subject: 'Respaldo Bitácora $stamp',
-        text: note,
+  /// «Probar restauración»: descifra [path] con el código, abre una copia
+  /// temporal, revisa el esquema y cuenta filas. **No** toca la base actual.
+  Future<BackupCheck> checkBackup(String path, String codeOrPassphrase) async {
+    final src = File(path);
+    if (!await src.exists()) {
+      throw StateError('Archivo de respaldo no encontrado');
+    }
+    final key = await _keys.getOrCreateKey();
+    final tmpDir = await getTemporaryDirectory();
+    final staging = File(
+      p.join(
+        tmpDir.path,
+        'bitacora_check_${DateTime.now().millisecondsSinceEpoch}.sqlite',
       ),
     );
-    return BackupExportResult(file: out, portable: portable);
+    try {
+      var opened = false;
+      for (final candidate in passphraseCandidates(codeOrPassphrase)) {
+        try {
+          await importPassphraseBackupToStaging(
+            sourcePath: path,
+            passphrase: candidate,
+            deviceKey: key,
+            stagingPath: staging.path,
+          );
+          opened = true;
+          break;
+        } catch (_) {}
+      }
+      if (!opened) {
+        throw const FormatException(
+          'No se pudo abrir el respaldo. Revisa el código o el archivo.',
+        );
+      }
+      final db = await openEncryptedRaw(staging.path, key);
+      try {
+        final row = db.select('PRAGMA user_version;');
+        final version = row.isEmpty ? 0 : (row.first.values.first as int? ?? 0);
+        if (version > _maxSchema) {
+          throw FormatException(
+            'Este respaldo es de una versión más nueva ($version). '
+            'Actualiza Bitácora.',
+          );
+        }
+        _assertExpectedTables(db);
+        int count(String table) {
+          final r = db.select('SELECT COUNT(*) AS c FROM $table');
+          return r.first['c'] as int;
+        }
+        final names = {
+          for (final r in db.select(
+            "SELECT name FROM sqlite_master WHERE type='table'",
+          ))
+            r['name'] as String,
+        };
+        return BackupCheck(
+          schemaVersion: version,
+          accounts: count('accounts'),
+          transactions: count('transactions'),
+          events: count('events'),
+          notes: names.contains('notes') ? count('notes') : 0,
+        );
+      } finally {
+        db.dispose();
+      }
+    } finally {
+      for (final suffix in ['', '-wal', '-shm']) {
+        final f = File('${staging.path}$suffix');
+        try {
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+    }
   }
 
   void _validatePlainSqlite(File src) {
@@ -85,14 +212,36 @@ class BackupService {
     try {
       final row = db.select('PRAGMA user_version;');
       final version = row.isEmpty ? 0 : (row.first.values.first as int? ?? 0);
-      if (version > maxSupportedSchema) {
+      if (version > _maxSchema) {
         throw FormatException(
           'Este respaldo es de una versión más nueva ($version). '
           'Actualiza Bitácora e inténtalo de nuevo.',
         );
       }
+      _assertExpectedTables(db);
     } finally {
       db.dispose();
+    }
+  }
+
+  void _assertExpectedTables(Database db) {
+    final rows = db.select(
+      "SELECT name FROM sqlite_master WHERE type='table'",
+    );
+    final names = {for (final r in rows) r['name'] as String};
+    const required = {
+      'accounts',
+      'categories',
+      'transactions',
+      'loans',
+      'events',
+    };
+    for (final t in required) {
+      if (!names.contains(t)) {
+        throw FormatException(
+          'El respaldo no parece de Bitácora (falta la tabla $t)',
+        );
+      }
     }
   }
 
@@ -102,11 +251,12 @@ class BackupService {
       try {
         final row = db.select('PRAGMA user_version;');
         final version = row.isEmpty ? 0 : (row.first.values.first as int? ?? 0);
-        if (version > maxSupportedSchema) {
+        if (version > _maxSchema) {
           throw FormatException(
             'Este respaldo es de una versión más nueva ($version).',
           );
         }
+        _assertExpectedTables(db);
         return true;
       } finally {
         db.dispose();
@@ -116,8 +266,12 @@ class BackupService {
     }
   }
 
-  /// Reemplaza la base con [sourcePath] (plano o cifrado con la clave local).
-  Future<void> replaceDatabaseFrom(String sourcePath) async {
+  /// Reemplaza la base. [passphrase] hace falta si el archivo está cifrado
+  /// con contraseña de respaldo (no la clave del Keystore).
+  Future<void> replaceDatabaseFrom(
+    String sourcePath, {
+    String? passphrase,
+  }) async {
     final src = File(sourcePath);
     if (!await src.exists()) {
       throw StateError('Archivo de respaldo no encontrado');
@@ -135,22 +289,56 @@ class BackupService {
     final hdr = await raf.read(16);
     await raf.close();
     final isPlain = looksLikeSqliteHeader(hdr);
+
     if (isPlain) {
+      // Legado: respaldos viejos en claro.
       _validatePlainSqlite(src);
       await src.copy(staging.path);
       await encryptPlainFileInPlace(staging.path, key);
+    } else if (passphrase != null && passphrase.trim().isNotEmpty) {
+      var opened = false;
+      for (final candidate in passphraseCandidates(passphrase)) {
+        try {
+          await importPassphraseBackupToStaging(
+            sourcePath: sourcePath,
+            passphrase: candidate,
+            deviceKey: key,
+            stagingPath: staging.path,
+          );
+          opened = true;
+          break;
+        } catch (_) {}
+      }
+      if (!opened) {
+        throw FormatException(
+          'No se pudo abrir el respaldo. Revisa el código '
+          'o que el archivo sea un respaldo de Bitácora.',
+        );
+      }
+      // Validar versión del staging
+      final check = await openEncryptedRaw(staging.path, key);
+      try {
+        final row = check.select('PRAGMA user_version;');
+        final version = row.isEmpty ? 0 : (row.first.values.first as int? ?? 0);
+        if (version > _maxSchema) {
+          throw FormatException(
+            'Este respaldo es de una versión más nueva ($version).',
+          );
+        }
+        _assertExpectedTables(check);
+      } finally {
+        check.dispose();
+      }
     } else {
       final ok = await _tryValidateEncrypted(src, key);
       if (!ok) {
         throw FormatException(
-          'No se pudo abrir el respaldo. Si es de otro teléfono, exporta un '
-          'respaldo portable desde esa app (archivo .db en claro protegido por ti).',
+          'Este respaldo está cifrado. Indica la contraseña con la que lo exportaste.',
         );
       }
       await src.copy(staging.path);
     }
 
-    // Valida staging ANTES de tocar la DB en vivo.
     final stagingCheck = await openEncryptedRaw(staging.path, key);
     stagingCheck.dispose();
 
@@ -200,15 +388,13 @@ class BackupService {
           await safety.copy(dest.path);
           if (!await dest.exists()) {
             throw StateError(
-              'Falló el import y no se pudo restaurar la base anterior. '
-              'Copia de seguridad en: ${safety.path}',
+              'Falló el import y no se pudo restaurar la base anterior.',
             );
           }
           await safety.delete();
-        } catch (rollbackErr) {
+        } catch (_) {
           throw StateError(
-            'Falló el import ($e) y el rollback ($rollbackErr). '
-            'Si existe, recupera: ${safety.path}',
+            'No se pudo restaurar. Si tienes una copia, recupérala desde Respaldo.',
           );
         }
       }

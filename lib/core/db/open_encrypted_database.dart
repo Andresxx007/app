@@ -59,16 +59,63 @@ Future<void> _deleteDbSidecars(String basePath) async {
   }
 }
 
-/// Aplica la clave y exige lectura real (evita que Drift haga onCreate sobre
-/// un archivo cifrado con clave incorrecta).
+/// Aplica la clave en formato crudo `x'<hex>'` (sin PBKDF2 por apertura).
 void applyCipherKey(Database db, String key) {
   if (!_hasSqlCipher(db)) {
     throw UnsupportedError('SQLCipher no disponible');
   }
-  db.execute("PRAGMA key = '${_escape(key)}'");
+  final hex = DbKeyService.keyHex(key);
+  db.execute('PRAGMA key = "x\'$hex\'"');
   // Lecturas que fallan con clave incorrecta (SQLITE_NOTADB).
   db.select('PRAGMA user_version;');
   db.select('SELECT count(*) AS c FROM sqlite_master;');
+}
+
+/// Abre con la clave en texto (legado) y rekey a formato crudo (T10b).
+Future<void> migrateDeviceKeyToRawIfNeeded(String key) async {
+  final keys = DbKeyService();
+  if (await keys.usesRawKeyFormat()) return;
+
+  final enc = await encryptedDbFile();
+  if (!await enc.exists()) {
+    await keys.markRawKeyFormat();
+    return;
+  }
+
+  await setupSqlCipherMainIsolate();
+  final db = sqlite3.open(enc.path);
+  try {
+    if (!_hasSqlCipher(db)) {
+      throw UnsupportedError('SQLCipher no disponible');
+    }
+    // Formato viejo: passphrase = string base64 → PBKDF2 interno.
+    db.execute("PRAGMA key = '${_escape(key)}'");
+    db.select('PRAGMA user_version;');
+    db.select('SELECT count(*) AS c FROM sqlite_master;');
+
+    final hex = DbKeyService.keyHex(key);
+    db.execute('PRAGMA rekey = "x\'$hex\'"');
+    db.select('PRAGMA user_version;');
+    db.select('SELECT count(*) AS c FROM sqlite_master;');
+  } catch (_) {
+    // ¿Ya estaba en crudo? Probar y marcar.
+    try {
+      db.dispose();
+    } catch (_) {}
+    final retry = sqlite3.open(enc.path);
+    try {
+      applyCipherKey(retry, key);
+      await keys.markRawKeyFormat();
+      return;
+    } finally {
+      retry.dispose();
+    }
+  } finally {
+    try {
+      db.dispose();
+    } catch (_) {}
+  }
+  await keys.markRawKeyFormat();
 }
 
 Future<bool> _canOpenEncrypted(String path, String key) async {
@@ -81,6 +128,23 @@ Future<bool> _canOpenEncrypted(String path, String key) async {
   }
 }
 
+Future<bool> _canOpenEncryptedLegacyPassphrase(String path, String key) async {
+  try {
+    await setupSqlCipherMainIsolate();
+    final db = sqlite3.open(path);
+    try {
+      if (!_hasSqlCipher(db)) return false;
+      db.execute("PRAGMA key = '${_escape(key)}'");
+      db.select('PRAGMA user_version;');
+      return true;
+    } finally {
+      db.dispose();
+    }
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<void> migratePlaintextIfNeeded(String key) async {
   final plain = await plaintextLegacyFile();
   final enc = await encryptedDbFile();
@@ -88,8 +152,9 @@ Future<void> migratePlaintextIfNeeded(String key) async {
   final hasEnc = await enc.exists();
 
   if (hasEnc) {
-    if (await _canOpenEncrypted(enc.path, key)) {
-      // Migración ya hecha; limpia legado si quedó.
+    if (await _canOpenEncrypted(enc.path, key) ||
+        await _canOpenEncryptedLegacyPassphrase(enc.path, key)) {
+      // Migración ya hecha (o pendiente de rekey); limpia legado si quedó.
       if (hasPlain) await _deleteDbSidecars(plain.path);
       return;
     }
@@ -121,7 +186,8 @@ Future<void> migratePlaintextIfNeeded(String key) async {
         'SQLCipher no está disponible en este dispositivo.',
       );
     }
-    toEncrypt.execute("PRAGMA rekey = '${_escape(key)}'");
+    final hex = DbKeyService.keyHex(key);
+    toEncrypt.execute('PRAGMA rekey = "x\'$hex\'"');
     applyCipherKey(toEncrypt, key);
   } catch (e) {
     toEncrypt.dispose();
@@ -153,6 +219,8 @@ QueryExecutor openEncryptedExecutor() {
     }
 
     final key = await keys.getOrCreateKey();
+    // Primero passphrase→raw (si hay enc legado); luego plano→enc con clave cruda.
+    await migrateDeviceKeyToRawIfNeeded(key);
     await migratePlaintextIfNeeded(key);
 
     final file = await encryptedDbFile();
@@ -165,6 +233,9 @@ QueryExecutor openEncryptedExecutor() {
       },
       setup: (rawDb) {
         applyCipherKey(rawDb, key);
+        rawDb.execute('PRAGMA journal_mode = WAL');
+        rawDb.execute('PRAGMA synchronous = NORMAL');
+        rawDb.execute('PRAGMA foreign_keys = ON');
       },
     );
   });
@@ -200,7 +271,7 @@ Future<void> exportEncryptedCopy({
   }
 }
 
-/// Respaldo portable en claro (para compartir / otro teléfono).
+/// Respaldo portable en claro (legado; preferir [exportWithPassphrase]).
 Future<void> exportPlaintextCopy({
   required String key,
   required String destPath,
@@ -214,12 +285,90 @@ Future<void> exportPlaintextCopy({
 
   final db = await openEncryptedRaw(src.path, key);
   try {
+    final version =
+        db.select('PRAGMA main.user_version;').first.values.first as int;
     db.execute("ATTACH DATABASE '${_escape(destPath)}' AS plaintext KEY ''");
     db.execute("SELECT sqlcipher_export('plaintext')");
+    // sqlcipher_export no copia user_version de forma fiable.
+    db.execute('PRAGMA plaintext.user_version = $version');
     db.execute('DETACH DATABASE plaintext');
   } finally {
     db.dispose();
   }
+}
+
+/// Respaldo portable cifrado con contraseña del usuario (SQLCipher).
+/// El archivo **no** empieza con "SQLite format 3".
+Future<void> exportWithPassphrase({
+  required String deviceKey,
+  required String passphrase,
+  required String destPath,
+}) async {
+  final src = await encryptedDbFile();
+  if (!await src.exists()) {
+    throw StateError('No hay base cifrada para exportar');
+  }
+  if (passphrase.length < 10) {
+    throw ArgumentError('La contraseña debe tener al menos 10 caracteres');
+  }
+  final dest = File(destPath);
+  if (await dest.exists()) await dest.delete();
+
+  final db = await openEncryptedRaw(src.path, deviceKey);
+  try {
+    final version =
+        db.select('PRAGMA main.user_version;').first.values.first as int;
+    db.execute(
+      "ATTACH DATABASE '${_escape(destPath)}' AS backup "
+      "KEY '${_escape(passphrase)}'",
+    );
+    db.execute("SELECT sqlcipher_export('backup')");
+    db.execute('PRAGMA backup.user_version = $version');
+    db.execute('DETACH DATABASE backup');
+  } finally {
+    db.dispose();
+  }
+}
+
+/// Abre un respaldo con contraseña y lo reexporta cifrado con la clave del dispositivo.
+Future<void> importPassphraseBackupToStaging({
+  required String sourcePath,
+  required String passphrase,
+  required String deviceKey,
+  required String stagingPath,
+}) async {
+  await setupSqlCipherMainIsolate();
+  final staging = File(stagingPath);
+  if (await staging.exists()) await staging.delete();
+
+  final src = sqlite3.open(sourcePath);
+  try {
+    if (!_hasSqlCipher(src)) {
+      throw UnsupportedError('SQLCipher no disponible');
+    }
+    src.execute("PRAGMA key = '${_escape(passphrase)}'");
+    // Fuerza lectura (falla si la contraseña es incorrecta).
+    src.select('PRAGMA user_version;');
+    src.select('SELECT count(*) AS c FROM sqlite_master;');
+
+    final version =
+        src.select('PRAGMA main.user_version;').first.values.first as int? ?? 0;
+
+    final hex = DbKeyService.keyHex(deviceKey);
+    src.execute(
+      "ATTACH DATABASE '${_escape(stagingPath)}' AS staging "
+      "KEY \"x'$hex'\"",
+    );
+    src.execute("SELECT sqlcipher_export('staging')");
+    src.execute('PRAGMA staging.user_version = $version');
+    src.execute('DETACH DATABASE staging');
+  } finally {
+    src.dispose();
+  }
+
+  // Verifica que el staging abre con la clave del dispositivo.
+  final check = await openEncryptedRaw(stagingPath, deviceKey);
+  check.dispose();
 }
 
 /// Cifra un archivo SQLite plano in-place (tras copiar a staging).
@@ -230,7 +379,8 @@ Future<void> encryptPlainFileInPlace(String path, String key) async {
     if (!_hasSqlCipher(db)) {
       throw UnsupportedError('SQLCipher no disponible');
     }
-    db.execute("PRAGMA rekey = '${_escape(key)}'");
+    final hex = DbKeyService.keyHex(key);
+    db.execute('PRAGMA rekey = "x\'$hex\'"');
     applyCipherKey(db, key);
   } finally {
     db.dispose();

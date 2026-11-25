@@ -2,18 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
+import '../../app/theme_mode.dart';
+import '../../core/backup/backup_policy.dart';
+import '../../core/backup/backup_providers.dart';
 import '../../core/db/database.dart';
-import '../../core/money/bank_templates.dart';
+import '../../core/money/fx_service.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../shared/widgets/action_tile.dart';
-import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/money_text.dart';
+import '../hoy/hoy_card.dart';
 import 'data/finance_repository.dart';
+import 'movement_filters.dart';
 import 'providers.dart';
 
 class ResumenScreen extends ConsumerStatefulWidget {
@@ -24,8 +27,12 @@ class ResumenScreen extends ConsumerStatefulWidget {
 }
 
 class _ResumenScreenState extends ConsumerState<ResumenScreen> {
-  final _page = PageController(viewportFraction: 0.9);
+  final _page = PageController(viewportFraction: 0.92);
   int _pageIndex = 0;
+  bool _fxPromptShown = false;
+  String _moveQuery = '';
+  DateTime? _moveFrom;
+  DateTime? _moveTo;
 
   @override
   void dispose() {
@@ -33,20 +40,76 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     super.dispose();
   }
 
+  /// Sin tipo de cambio guardado y con cuentas en dólares, lo pedimos una vez.
+  void _maybePromptFx(
+    AsyncValue<FxRates> rates,
+    AsyncValue<List<AccountBalance>> accounts,
+  ) {
+    if (_fxPromptShown) return;
+    final r = rates.asData?.value;
+    final list = accounts.asData?.value;
+    if (r == null || list == null || r.hasAny || !mounted) return;
+    if (!list.any((b) => b.account.currency == 'USD')) return;
+    _fxPromptShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Escribe el tipo de cambio'),
+          content: const Text(
+            'Tienes cuentas en dólares. Escribe el tipo de cambio de hoy para '
+            'ver tus totales en bolivianos. Bitácora no trae uno por defecto.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Más tarde'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Escribirlo'),
+            ),
+          ],
+        ),
+      );
+      if (go == true && mounted) {
+        context.push('/ajustes/tipo-cambio');
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider);
-    final recent = ref.watch(recentTransactionsProvider);
+    final filtering = _moveQuery.trim().isNotEmpty ||
+        _moveFrom != null ||
+        _moveTo != null;
+    final recent = filtering
+        ? ref.watch(allTransactionsProvider)
+        : ref.watch(recentTransactionsProvider);
     final month = ref.watch(monthSummaryProvider);
     final rates = ref.watch(fxRatesProvider);
     final prefs = ref.watch(financePrefsProvider);
-    final auth = ref.watch(authControllerProvider);
+    final displayName = ref.watch(
+      authControllerProvider.select((a) => a.displayName),
+    );
     final hide = ref.watch(hideBalancesProvider);
-    final name = auth.displayName?.split(' ').first ?? 'tú';
-    final topPad = MediaQuery.paddingOf(context).top;
+    final name = displayName?.split(' ').first ?? 'tú';
+    final tokens = context.tokens;
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+    _maybePromptFx(rates, accounts);
+    final backup = ref.watch(backupStatusProvider).asData?.value;
+    final usdBalances = accounts.asData?.value
+            .where((b) => b.account.currency == 'USD' && b.balance != 0)
+            .isNotEmpty ??
+        false;
+    final staleDays =
+        usdBalances ? rates.asData?.value.staleDays(prefs.fxKind) : null;
+    final needsRate = usdBalances && rates.asData?.value.hasAny == false;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F8),
+      backgroundColor: tokens.pageBackground,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _quickAdd(context),
         icon: const Icon(Icons.add_rounded),
@@ -56,93 +119,142 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
         onRefresh: () async {
           ref.invalidate(accountsProvider);
           ref.invalidate(recentTransactionsProvider);
+          ref.invalidate(allTransactionsProvider);
           ref.invalidate(monthSummaryProvider);
           ref.invalidate(fxRatesProvider);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.heroA,
-                      AppColors.heroB,
-                      AppColors.heroC,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(32),
-                  ),
-                ),
-                padding: EdgeInsets.fromLTRB(16, topPad + 8, 16, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            SliverSafeArea(
+              bottom: false,
+              sliver: SliverPadding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 96 + bottomSafe),
+                sliver: SliverList.list(
                   children: [
+                    // —— Encabezado ——
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             'Hola, $name',
-                            style: GoogleFonts.fraunces(
-                              color: Colors.white,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: Theme.of(context).textTheme.headlineMedium,
                           ),
                         ),
                         IconButton(
                           tooltip: 'Buscar',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                          ),
                           onPressed: () =>
                               context.push('/buscar?scope=finanzas'),
-                          icon: const Icon(Icons.search_rounded,
-                              color: Colors.white),
+                          icon: const Icon(Icons.search_rounded),
                         ),
+                        const ThemeToggleButton(),
                         IconButton(
                           tooltip: 'Mi cuenta',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                          ),
                           onPressed: () => context.go('/mi-cuenta'),
-                          icon: const Icon(Icons.settings_outlined,
-                              color: Colors.white),
+                          icon: const Icon(Icons.settings_outlined),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 8),
+                    )
+                        .animate()
+                        .fadeIn(duration: 280.ms)
+                        .slideY(begin: -0.06, end: 0, curve: Curves.easeOutCubic),
+                    const SizedBox(height: 12),
+
+                    // —— Avisos: respaldo y tipo de cambio ——
+                    if (backup != null &&
+                        backup.level != BackupBannerLevel.none) ...[
+                      _InfoStrip(
+                        warning: backup.level == BackupBannerLevel.warning,
+                        icon: Icons.backup_outlined,
+                        text: 'Hace ${backup.days ?? 0} días que no respaldas.',
+                        actionLabel: 'Respaldar ahora',
+                        onAction: () => _backupNow(backup.hasCode),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (staleDays != null) ...[
+                      _InfoStrip(
+                        warning: true,
+                        icon: Icons.currency_exchange_rounded,
+                        text:
+                            'Tu tipo de cambio es de hace $staleDays días. Actualízalo.',
+                        actionLabel: 'Actualizar',
+                        onAction: () => context.push('/ajustes/tipo-cambio'),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
+                    // —— Hoy ——
+                    const HoyCard(),
+                    const SizedBox(height: 12),
+
+                    // —— Tarjeta principal / cuentas ——
                     accounts.when(
-                      loading: () => const SizedBox(
-                        height: 190,
+                      loading: () => SizedBox(
+                        height: 180,
                         child: Center(
-                          child: CircularProgressIndicator(color: Colors.white),
+                          child: CircularProgressIndicator(color: tokens.accent),
                         ),
                       ),
                       error: (e, _) => Text('$e',
-                          style: const TextStyle(color: Colors.white)),
+                          style: TextStyle(color: tokens.expense)),
                       data: (balances) {
                         if (balances.isEmpty) {
                           return _EmptyHero(
                             onAdd: () => context.push('/cuentas'),
-                          );
+                          )
+                              .animate()
+                              .fadeIn(delay: 60.ms)
+                              .slideY(begin: 0.06, end: 0);
                         }
+                        final withTotal = balances.length > 1;
+                        final pages = balances.length + (withTotal ? 1 : 0);
                         return Column(
                           children: [
                             SizedBox(
-                              height: 248,
+                              height: 220,
                               child: PageView.builder(
                                 controller: _page,
-                                itemCount: balances.length,
-                                padEnds: true,
+                                itemCount: pages,
                                 onPageChanged: (i) =>
                                     setState(() => _pageIndex = i),
                                 itemBuilder: (context, i) {
-                                  final b = balances[i];
-                                  final t = templateForAccount(
-                                    type: b.account.type,
-                                    bankCode: b.account.bankCode,
-                                    accountName: b.account.name,
-                                    cardColor: b.account.cardColor,
-                                  );
+                                  if (withTotal && i == 0) {
+                                    final total = _totalLines(
+                                      balances,
+                                      rates.asData?.value
+                                              .activeE4(prefs.fxKind) ??
+                                          0,
+                                      hide,
+                                    );
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: _HeroBalanceCard(
+                                        name: 'Todas tus cuentas',
+                                        label: 'Saldo total',
+                                        lastFour: null,
+                                        balanceText: total.main,
+                                        usdLine: total.detail,
+                                        hide: hide,
+                                        showFxChip: needsRate,
+                                        pageDots: pages,
+                                        pageIndex: _pageIndex,
+                                        onToggleHide: () => ref
+                                            .read(hideBalancesProvider.notifier)
+                                            .toggle(),
+                                        onOpen: () => context.push('/cuentas'),
+                                        onFx: () => context
+                                            .push('/ajustes/tipo-cambio'),
+                                      ),
+                                    );
+                                  }
+                                  final b = balances[withTotal ? i - 1 : i];
                                   final balText = hide
                                       ? '••••••'
                                       : Money.format(
@@ -150,168 +262,217 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                                           b.account.currency,
                                         );
                                   return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 6,
-                                    ),
-                                    child: _AccountHeroCard(
-                                      template: t,
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: _HeroBalanceCard(
                                       name: b.account.name,
+                                      label: 'Saldo de la cuenta',
                                       lastFour: b.account.lastFour,
                                       balanceText: balText,
-                                      currency: b.account.currency,
+                                      usdLine: null,
                                       hide: hide,
+                                      showFxChip: needsRate &&
+                                          !withTotal &&
+                                          b.account.currency == 'USD',
+                                      pageDots: pages,
+                                      pageIndex: _pageIndex,
                                       onToggleHide: () => ref
                                           .read(hideBalancesProvider.notifier)
                                           .toggle(),
                                       onOpen: () => context
                                           .push('/cuentas/${b.account.id}'),
+                                      onFx: () => context
+                                          .push('/ajustes/tipo-cambio'),
                                     ),
                                   );
                                 },
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                for (var i = 0; i < balances.length; i++)
-                                  AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 3,
-                                    ),
-                                    width: i == _pageIndex ? 18 : 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: i == _pageIndex ? 1 : 0.35,
-                                      ),
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Desliza para cambiar de cuenta',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                          ],
+                        )
+                            .animate()
+                            .fadeIn(delay: 60.ms, duration: 320.ms)
+                            .slideY(begin: 0.05, end: 0);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    // —— Ingresos / gastos ——
+                    month.when(
+                      loading: () => const SizedBox.shrink(),
+                      error: (e, st) => const SizedBox.shrink(),
+                      data: (m) {
+                        final rateE4 = rates.maybeWhen(
+                          data: (r) => r.activeE4(prefs.fxKind),
+                          orElse: () => 0,
+                        );
+                        final income =
+                            m.incomeBob + Money.usdToBob(m.incomeUsd, rateE4);
+                        final expense =
+                            m.expenseBob + Money.usdToBob(m.expenseUsd, rateE4);
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: _StatTile(
+                                label: 'Ingresos del mes',
+                                value: hide
+                                    ? '••••'
+                                    : Money.formatSigned(
+                                        income, 'BOB',
+                                        income: true),
+                                positive: true,
                               ),
                             ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _StatTile(
+                                label: 'Gastos del mes',
+                                value: hide
+                                    ? '••••'
+                                    : Money.formatSigned(
+                                        expense, 'BOB',
+                                        income: false),
+                                positive: false,
+                              ),
+                            ),
+                          ],
+                        )
+                            .animate()
+                            .fadeIn(delay: 100.ms)
+                            .slideY(begin: 0.05, end: 0);
+                      },
+                    ),
+                    const SizedBox(height: 20),
+
+                    // —— Acciones rápidas ——
+                    Text(
+                      'Acciones rápidas',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    _QuickGrid(
+                      onExpense: () =>
+                          context.push('/movimientos/nuevo?kind=expense'),
+                      onIncome: () =>
+                          context.push('/movimientos/nuevo?kind=income'),
+                      onTransfer: () => context.push('/transferir'),
+                      onPurchases: () => context.push('/compras'),
+                      onInvest: () => context.push('/inversiones'),
+                      onReports: () => context.push('/reportes'),
+                      onCards: () => context.push('/cuentas'),
+                      onMore: () => context.go('/mi-cuenta'),
+                    )
+                        .animate()
+                        .fadeIn(delay: 140.ms)
+                        .slideY(begin: 0.04, end: 0),
+                    const SizedBox(height: 20),
+
+                    // —— Movimientos ——
+                    _SectionHeader(
+                      title: 'Últimos movimientos',
+                      actionLabel: 'Ver todo',
+                      onAction: () => context.push('/movimientos'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Buscar por nombre o monto',
+                        prefixIcon: Icon(Icons.search_rounded),
+                        isDense: true,
+                      ),
+                      onChanged: (v) => setState(() => _moveQuery = v),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        InputChip(
+                          label: Text(
+                            _moveFrom == null
+                                ? 'Desde'
+                                : 'Desde ${DateFormat('d MMM', 'es_BO').format(_moveFrom!)}',
+                          ),
+                          selected: _moveFrom != null,
+                          onPressed: () => _pickMoveDate(from: true),
+                          onDeleted: _moveFrom == null
+                              ? null
+                              : () => setState(() => _moveFrom = null),
+                        ),
+                        InputChip(
+                          label: Text(
+                            _moveTo == null
+                                ? 'Hasta'
+                                : 'Hasta ${DateFormat('d MMM', 'es_BO').format(_moveTo!)}',
+                          ),
+                          selected: _moveTo != null,
+                          onPressed: () => _pickMoveDate(from: false),
+                          onDeleted: _moveTo == null
+                              ? null
+                              : () => setState(() => _moveTo = null),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    recent.when(
+                      loading: () => const SizedBox.shrink(),
+                      error: (e, _) => Text('$e'),
+                      data: (txs) {
+                        final accMap = {
+                          for (final b
+                              in accounts.asData?.value ?? <AccountBalance>[])
+                            b.account.id: b.account,
+                        };
+                        final filtered = txs.where((t) {
+                          final cur = accMap[t.accountId]?.currency ?? 'BOB';
+                          return movementMatches(
+                            tx: t,
+                            query: _moveQuery,
+                            currency: cur,
+                            from: _moveFrom,
+                            to: _moveTo,
+                          );
+                        }).toList();
+                        final shown = filtering ? filtered : filtered.take(8).toList();
+                        if (txs.isEmpty) {
+                          return _EmptyMoves(
+                            onAdd: () => context
+                                .push('/movimientos/nuevo?kind=expense'),
+                          );
+                        }
+                        if (shown.isEmpty) {
+                          return Text(
+                            'Ningún movimiento con ese filtro.',
+                            style: TextStyle(color: tokens.mutedText),
+                          );
+                        }
+                        return Column(
+                          children: [
+                            for (var i = 0; i < shown.length; i++)
+                              _TxRow(
+                                tx: shown[i],
+                                account: accMap[shown[i].accountId],
+                                hide: hide,
+                                onTap: () => showMovementDetail(
+                                  context,
+                                  tx: shown[i],
+                                  accountName:
+                                      accMap[shown[i].accountId]?.name ?? 'Cuenta',
+                                  currency:
+                                      accMap[shown[i].accountId]?.currency ??
+                                          'BOB',
+                                ),
+                              )
+                                  .animate()
+                                  .fadeIn(
+                                    delay: (160 + i * 40).ms,
+                                    duration: 280.ms,
+                                  )
+                                  .slideY(begin: 0.04, end: 0),
                           ],
                         );
                       },
                     ),
                   ],
                 ),
-              ).animate().fadeIn(duration: 350.ms),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-              sliver: SliverList.list(
-                children: [
-                  month.when(
-                    loading: () => const SizedBox.shrink(),
-                    error: (e, st) => const SizedBox.shrink(),
-                    data: (m) {
-                      final rateE4 = rates.maybeWhen(
-                        data: (r) =>
-                            prefs.fxPreference == FxPreference.parallel
-                                ? r.parallelE4
-                                : r.officialE4,
-                        orElse: () => 100000,
-                      );
-                      final income =
-                          m.incomeBob + Money.usdToBob(m.incomeUsd, rateE4);
-                      final expense =
-                          m.expenseBob + Money.usdToBob(m.expenseUsd, rateE4);
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: _StatTile(
-                              label: 'Ingresos del mes',
-                              value: hide
-                                  ? '••••'
-                                  : Money.formatSigned(
-                                      income, 'BOB',
-                                      income: true),
-                              positive: true,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _StatTile(
-                              label: 'Gastos del mes',
-                              value: hide
-                                  ? '••••'
-                                  : Money.formatSigned(
-                                      expense, 'BOB',
-                                      income: false),
-                              positive: false,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Acciones rápidas',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _QuickGrid(
-                    onExpense: () =>
-                        context.push('/movimientos/nuevo?kind=expense'),
-                    onIncome: () =>
-                        context.push('/movimientos/nuevo?kind=income'),
-                    onTransfer: () => context.push('/transferir'),
-                    onPurchases: () => context.push('/compras'),
-                    onInvest: () => context.push('/inversiones'),
-                    onReports: () => context.push('/reportes'),
-                    onCards: () => context.push('/cuentas'),
-                  ),
-                  const SizedBox(height: 20),
-                  _SectionHeader(
-                    title: 'Últimos movimientos',
-                    actionLabel: 'Ver todo',
-                    onAction: () => context.push('/movimientos'),
-                  ),
-                  const SizedBox(height: 8),
-                  recent.when(
-                    loading: () => const SizedBox.shrink(),
-                    error: (e, _) => Text('$e'),
-                    data: (txs) {
-                      if (txs.isEmpty) {
-                        return const Text(
-                          'Todavía no hay movimientos. Registra un gasto o ingreso.',
-                        );
-                      }
-                      final accMap = {
-                        for (final b
-                            in accounts.asData?.value ?? <AccountBalance>[])
-                          b.account.id: b.account,
-                      };
-                      return Column(
-                        children: [
-                          for (final t in txs.take(8))
-                            _TxRow(
-                              tx: t,
-                              account: accMap[t.accountId],
-                              hide: hide,
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
               ),
             ),
           ],
@@ -320,11 +481,86 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     );
   }
 
+  Future<void> _backupNow(bool hasCode) async {
+    if (!hasCode) {
+      context.push('/ajustes/respaldo');
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final res = await ref.read(backupCoordinatorProvider).backupNowShare();
+      if (res != null && res.completed) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Respaldo listo. Guárdalo en un lugar privado.')),
+        );
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo respaldar. Inténtalo de nuevo.')),
+      );
+    }
+  }
+
+  Future<void> _pickMoveDate({required bool from}) async {
+    final now = DateTime.now();
+    final initial = (from ? _moveFrom : _moveTo) ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: from ? 'Desde' : 'Hasta',
+      locale: const Locale('es', 'BO'),
+    );
+    if (picked == null) return;
+    setState(() {
+      final day = DateTime(picked.year, picked.month, picked.day);
+      if (from) {
+        _moveFrom = day;
+        if (_moveTo != null && _moveTo!.isBefore(day)) _moveTo = day;
+      } else {
+        _moveTo = day;
+        if (_moveFrom != null && _moveFrom!.isAfter(day)) _moveFrom = day;
+      }
+    });
+  }
+
+  /// Total de todas las cuentas en Bs. Los dólares se convierten solo si hay
+  /// tipo de cambio; si no, se muestran aparte para no inventar un valor.
+  ({String main, String? detail}) _totalLines(
+    List<AccountBalance> balances,
+    int rateE4,
+    bool hide,
+  ) {
+    var bob = 0, usd = 0;
+    for (final b in balances) {
+      if (b.account.currency == 'USD') {
+        usd += b.balance;
+      } else {
+        bob += b.balance;
+      }
+    }
+    if (hide) return (main: '••••••', detail: null);
+    if (usd == 0) return (main: Money.format(bob, 'BOB'), detail: null);
+    if (rateE4 <= 0) {
+      return (
+        main: Money.format(bob, 'BOB'),
+        detail: '+ ${Money.format(usd, 'USD')} sin convertir',
+      );
+    }
+    return (
+      main: Money.format(bob + Money.usdToBob(usd, rateE4), 'BOB'),
+      detail: 'Incluye ${Money.format(usd, 'USD')} a Bs ${Money.formatRate(rateE4)}',
+    );
+  }
+
   void _quickAdd(BuildContext context) {
+    final tokens = context.tokens;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) {
+        final t = ctx.tokens;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -332,20 +568,16 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '¿Qué quieres registrar?',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
+                  style: Theme.of(ctx).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 14),
                 ActionTile(
                   icon: Icons.south_west_rounded,
                   title: 'Gasto',
                   subtitle: 'Comida, servicios, compras…',
-                  color: AppColors.expense,
+                  iconColor: t.expense,
                   onTap: () {
                     Navigator.pop(ctx);
                     context.push('/movimientos/nuevo?kind=expense');
@@ -356,7 +588,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                   icon: Icons.north_east_rounded,
                   title: 'Ingreso',
                   subtitle: 'Sueldo u otro dinero que entra',
-                  color: AppColors.income,
+                  iconColor: t.income,
                   onTap: () {
                     Navigator.pop(ctx);
                     context.push('/movimientos/nuevo?kind=income');
@@ -367,7 +599,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                   icon: Icons.swap_horiz_rounded,
                   title: 'Transferir entre cuentas',
                   subtitle: 'Pasar dinero de una cuenta a otra',
-                  color: AppColors.teal,
+                  iconColor: tokens.accent,
                   onTap: () {
                     Navigator.pop(ctx);
                     context.push('/transferir');
@@ -382,115 +614,231 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
   }
 }
 
-class _AccountHeroCard extends StatelessWidget {
-  const _AccountHeroCard({
-    required this.template,
-    required this.name,
-    required this.lastFour,
-    required this.balanceText,
-    required this.currency,
-    required this.hide,
-    required this.onToggleHide,
-    required this.onOpen,
+/// Franja de aviso (respaldo, tipo de cambio). Con [warning] usa el color de aviso.
+class _InfoStrip extends StatelessWidget {
+  const _InfoStrip({
+    required this.warning,
+    required this.icon,
+    required this.text,
+    required this.actionLabel,
+    required this.onAction,
   });
 
-  final BankTemplate template;
-  final String name;
-  final String? lastFour;
-  final String balanceText;
-  final String currency;
-  final bool hide;
-  final VoidCallback onToggleHide;
-  final VoidCallback onOpen;
+  final bool warning;
+  final IconData icon;
+  final String text;
+  final String actionLabel;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: warning ? tokens.warningSurface : tokens.chipFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: warning ? tokens.warning : tokens.cardBorder,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: warning ? tokens.warning : tokens.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: tokens.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+            onPressed: onAction,
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroBalanceCard extends StatelessWidget {
+  const _HeroBalanceCard({
+    required this.name,
+    required this.label,
+    required this.lastFour,
+    required this.balanceText,
+    required this.usdLine,
+    required this.hide,
+    required this.showFxChip,
+    required this.pageDots,
+    required this.pageIndex,
+    required this.onToggleHide,
+    required this.onOpen,
+    required this.onFx,
+  });
+
+  final String name;
+  final String label;
+  final String? lastFour;
+  final String balanceText;
+  final String? usdLine;
+  final bool hide;
+  final bool showFxChip;
+  final int pageDots;
+  final int pageIndex;
+  final VoidCallback onToggleHide;
+  final VoidCallback onOpen;
+  final VoidCallback onFx;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(24),
-      elevation: 4,
-      shadowColor: AppColors.navy.withValues(alpha: 0.18),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: AppColors.navy,
-                          ),
+        borderRadius: BorderRadius.circular(28),
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: tokens.heroGradient,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.heroA.withValues(alpha: 0.35),
+                blurRadius: 24,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.heroText,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
                         ),
-                        if (lastFour != null && lastFour!.isNotEmpty)
-                          Text(
-                            '•••• $lastFour',
-                            style: const TextStyle(
-                              color: AppColors.inkMutedLight,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
+                    if (pageDots > 1)
+                      Row(
+                        children: [
+                          for (var i = 0; i < pageDots; i++)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              margin: const EdgeInsets.only(left: 4),
+                              width: i == pageIndex ? 14 : 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: AppColors.heroText.withValues(
+                                  alpha: i == pageIndex ? 1 : 0.35,
+                                ),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                            ),
+                        ],
+                      ),
+                    IconButton(
+                      tooltip: hide ? 'Mostrar saldo' : 'Ocultar saldo',
+                      style: IconButton.styleFrom(
+                        foregroundColor: AppColors.heroText,
+                        minimumSize: const Size(40, 40),
+                      ),
+                      onPressed: onToggleHide,
+                      icon: Icon(
+                        hide
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.heroMuted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
                   ),
-                  IconButton(
-                    tooltip: hide ? 'Mostrar saldo' : 'Ocultar saldo',
-                    onPressed: onToggleHide,
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      hide
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      color: AppColors.inkMutedLight,
-                      size: 20,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  balanceText,
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: AppColors.heroText,
+                        fontSize: 34,
+                      ).tabular,
+                ),
+                if (usdLine != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    usdLine!,
+                    style: const TextStyle(
+                      color: AppColors.heroMuted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.center,
-                  child: BankCardVisual(
-                    template: template,
-                    name: name,
-                    lastFour: lastFour,
-                    currency: currency,
-                    compact: true,
-                  ),
+                const Spacer(),
+                Row(
+                  children: [
+                    if (lastFour != null && lastFour!.isNotEmpty)
+                      Text(
+                        '•••• $lastFour',
+                        style: const TextStyle(
+                          color: AppColors.heroMuted,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                    const Spacer(),
+                    if (showFxChip)
+                      Material(
+                        color: AppColors.heroWarning.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(99),
+                        child: InkWell(
+                          onTap: onFx,
+                          borderRadius: BorderRadius.circular(99),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              'Fijar tipo de cambio',
+                              style: TextStyle(
+                                color: AppColors.heroWarning,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Saldo',
-                style: TextStyle(
-                  color: AppColors.inkMutedLight.withValues(alpha: 0.95),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
-              Text(
-                balanceText,
-                style: GoogleFonts.fraunces(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.navy,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -504,31 +852,82 @@ class _EmptyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: tokens.heroGradient,
+        ),
+        boxShadow: tokens.cardShadows,
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Aún no tienes cuentas',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              fontSize: 20,
+              color: AppColors.heroText,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Registra tu banco o billetera para ver el saldo aquí.',
-            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.heroMuted,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           FilledButton(
             onPressed: onAdd,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.heroText,
+              foregroundColor: AppColors.heroA,
+            ),
             child: const Text('Agregar cuenta'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyMoves extends StatelessWidget {
+  const _EmptyMoves({required this.onAdd});
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tokens.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tokens.cardBorder),
+        boxShadow: tokens.cardShadows,
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Aún no hay movimientos',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: tokens.text,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: onAdd,
+            child: const Text('Registrar gasto'),
           ),
         ],
       ),
@@ -545,6 +944,7 @@ class _QuickGrid extends StatelessWidget {
     required this.onInvest,
     required this.onReports,
     required this.onCards,
+    required this.onMore,
   });
 
   final VoidCallback onExpense;
@@ -554,17 +954,20 @@ class _QuickGrid extends StatelessWidget {
   final VoidCallback onInvest;
   final VoidCallback onReports;
   final VoidCallback onCards;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.south_west_rounded, 'Gasto', onExpense, AppColors.expense),
-      (Icons.north_east_rounded, 'Ingreso', onIncome, AppColors.income),
-      (Icons.swap_horiz_rounded, 'Transferir', onTransfer, AppColors.teal),
-      (Icons.savings_outlined, 'Compras', onPurchases, const Color(0xFF6A4C93)),
-      (Icons.show_chart_rounded, 'Invertir', onInvest, const Color(0xFFF7931A)),
-      (Icons.credit_card_rounded, 'Cuentas', onCards, AppColors.royal),
-      (Icons.insights_rounded, 'Reportes', onReports, AppColors.tealDark),
+    final tokens = context.tokens;
+    final items = <(IconData, String, VoidCallback, Color)>[
+      (Icons.south_west_rounded, 'Gasto', onExpense, tokens.expense),
+      (Icons.north_east_rounded, 'Ingreso', onIncome, tokens.income),
+      (Icons.swap_horiz_rounded, 'Transferir', onTransfer, tokens.accent),
+      (Icons.savings_outlined, 'Compras', onPurchases, tokens.accent),
+      (Icons.show_chart_rounded, 'Invertir', onInvest, tokens.accent),
+      (Icons.credit_card_rounded, 'Cuentas', onCards, tokens.accent),
+      (Icons.insights_rounded, 'Reportes', onReports, tokens.accent),
+      (Icons.more_horiz_rounded, 'Más', onMore, tokens.accent),
     ];
     return GridView.count(
       crossAxisCount: 4,
@@ -572,38 +975,50 @@ class _QuickGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
-      childAspectRatio: 0.92,
+      childAspectRatio: 0.85,
       children: [
         for (final it in items)
           Material(
-            color: Colors.white,
+            color: tokens.cardSurface,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               onTap: it.$3,
               borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: it.$4.withValues(alpha: 0.12),
-                      child: Icon(it.$1, color: it.$4, size: 22),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      it.$2,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        color: AppColors.navy,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tokens.cardBorder),
+                  boxShadow: tokens.cardShadows,
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: tokens.chipFill,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(it.$1, color: it.$4, size: 20),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Text(
+                        it.$2,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: tokens.text,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -626,13 +1041,15 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = positive ? AppColors.income : AppColors.expense;
+    final tokens = context.tokens;
+    final color = positive ? tokens.income : tokens.expense;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        color: tokens.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tokens.cardBorder),
+        boxShadow: tokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -644,8 +1061,8 @@ class _StatTile extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w800,
               color: color,
-              fontSize: 15,
-            ),
+              fontSize: 18,
+            ).tabular,
           ),
         ],
       ),
@@ -669,17 +1086,11 @@ class _SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
         TextButton(
           onPressed: onAction,
-          child: Text(
-            actionLabel,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.tealDark,
-            ),
-          ),
+          child: Text(actionLabel),
         ),
       ],
     );
@@ -691,14 +1102,17 @@ class _TxRow extends StatelessWidget {
     required this.tx,
     this.account,
     this.hide = false,
+    this.onTap,
   });
 
   final Transaction tx;
   final Account? account;
   final bool hide;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     final income = tx.kind == 'income' ||
         tx.kind == 'transfer_in' ||
         tx.kind == 'loan_in' ||
@@ -716,36 +1130,58 @@ class _TxRow extends StatelessWidget {
             'invest_out' => 'Inversión',
             _ => tx.kind,
           };
-    final when = DateFormat('d MMM · HH:mm', 'es_BO').format(tx.date.toLocal());
+    final when = DateFormat('d MMM, HH:mm', 'es_BO').format(tx.date.toLocal());
     final cur = account?.currency ?? 'BOB';
+    final tint = income ? tokens.income : tokens.expense;
 
-    return Card(
-      elevation: 0,
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.line),
+      decoration: BoxDecoration(
+        color: tokens.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tokens.cardBorder),
+        boxShadow: tokens.cardShadows,
       ),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: (income ? AppColors.income : AppColors.expense)
-              .withValues(alpha: 0.12),
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: tokens.chipFill,
+            shape: BoxShape.circle,
+          ),
           child: Icon(
             income ? Icons.south_west_rounded : Icons.north_east_rounded,
-            color: income ? AppColors.income : AppColors.expense,
-            size: 20,
+            color: tint,
+            size: 18,
           ),
         ),
         title: Text(
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            color: tokens.text,
+          ),
         ),
-        subtitle: Text('${account?.name ?? 'Cuenta'} · $when'),
+        subtitle: Text(
+          '${account?.name ?? 'Cuenta'} · $when',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         trailing: hide
-            ? const Text('••••', style: TextStyle(fontWeight: FontWeight.w800))
+            ? Text(
+                '••••',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: tokens.text,
+                ),
+              )
             : MoneyText(
                 tx.amount,
                 currency: cur,

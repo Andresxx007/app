@@ -148,11 +148,12 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
             amountTo: amountTo,
             date: DateTime.now(),
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            fxRateE4: fromCur == toCur ? null : rateE4,
-            fxKind: fromCur == toCur ? null : fxKind,
+            fxRateE4: (fromCur == toCur || rateE4 <= 0) ? null : rateE4,
+            fxKind: (fromCur == toCur || rateE4 <= 0) ? null : fxKind,
           );
       ref.invalidate(accountsProvider);
       ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(allTransactionsProvider);
       ref.invalidate(monthSummaryProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -179,10 +180,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     final rates = ref.watch(fxRatesProvider);
     final prefs = ref.watch(financePrefsProvider);
     final rateE4 = rates.maybeWhen(
-      data: (r) => prefs.fxPreference == FxPreference.parallel
-          ? r.parallelE4
-          : r.officialE4,
-      orElse: () => 100000,
+      data: (r) => r.activeE4(prefs.fxKind),
+      orElse: () => 0,
     );
 
     return Scaffold(
@@ -198,16 +197,16 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.account_balance_wallet_outlined,
-                        size: 48, color: AppColors.teal),
+                    Icon(Icons.account_balance_wallet_outlined,
+                        size: 48, color: context.tokens.accent),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Necesitas al menos 2 cuentas para transferir.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.navy,
+                        color: context.tokens.text,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -240,12 +239,12 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
             children: [
-              const Text(
+              Text(
                 'Elige de dónde sale el dinero y a dónde entra.',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.inkMutedLight,
+                  color: context.tokens.mutedText,
                 ),
               ),
               const SizedBox(height: 16),
@@ -253,22 +252,22 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 label: 'SALE DE',
                 balance: from,
                 selected: true,
-                accent: AppColors.expense,
+                accentColor: context.tokens.expense,
                 onTap: () => _pickFrom(list),
               ),
               const SizedBox(height: 8),
               Center(
                 child: Material(
-                  color: AppColors.tealWash,
+                  color: context.tokens.chipFill,
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: _swap,
-                    child: const Padding(
-                      padding: EdgeInsets.all(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
                       child: Icon(
                         Icons.swap_vert_rounded,
-                        color: AppColors.teal,
+                        color: context.tokens.accent,
                         size: 28,
                       ),
                     ),
@@ -280,16 +279,16 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 label: 'ENTRA A',
                 balance: to,
                 selected: true,
-                accent: AppColors.income,
+                accentColor: context.tokens.income,
                 onTap: () => _pickTo(list),
               ),
               const SizedBox(height: 20),
-              const Text(
+              Text(
                 'Monto',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: context.tokens.text,
                 ),
               ),
               const SizedBox(height: 8),
@@ -306,19 +305,19 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.tealWash,
+                    color: context.tokens.chipFill,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: AppColors.teal.withValues(alpha: 0.35),
+                      color: context.tokens.accent.withValues(alpha: 0.35),
                     ),
                   ),
                   child: Text(
                     'Cuentas en distinta moneda.\n'
-                    'Tipo ${prefs.fxLabel}: ${Money.formatRate(rateE4)}.\n'
+                    '${rateE4 > 0 ? 'Tipo ${prefs.fxLabel}: ${Money.formatRate(rateE4)}.' : 'Aún no guardaste un tipo de cambio: escribe tú cuánto entra.'}\n'
                     'Puedes ajustar cuánto entra abajo.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: AppColors.navy,
+                      color: context.tokens.text,
                       height: 1.4,
                     ),
                   ),

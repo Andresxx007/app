@@ -24,9 +24,9 @@ class PinPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final active = dark ? AppColors.teal : AppColors.royal;
-    final idle = dark ? const Color(0xFF2A4A70) : const Color(0xFFCDD7E4);
+    final tokens = context.tokens;
+    final active = tokens.accent;
+    final errorColor = tokens.expense;
 
     return Column(
       children: [
@@ -42,10 +42,10 @@ class PinPad extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: filled
-                    ? (error ? AppColors.expense : active)
+                    ? (error ? errorColor : active)
                     : Colors.transparent,
                 border: Border.all(
-                  color: error ? AppColors.expense : (filled ? active : idle),
+                  color: error ? errorColor : (filled ? active : tokens.mutedText),
                   width: 2,
                 ),
               ),
@@ -103,14 +103,17 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
+    final dark = context.isDark;
     final isBack = label == '⌫';
 
     return Material(
-      color: dark ? const Color(0xFF0A3366) : Colors.white,
+      color: tokens.chipFill,
       shape: const CircleBorder(),
       elevation: dark ? 0 : 1,
-      shadowColor: AppColors.navy.withValues(alpha: 0.08),
+      shadowColor: tokens.cardShadows.isEmpty
+          ? Colors.transparent
+          : tokens.cardShadows.first.color,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: enabled ? onTap : null,
@@ -121,13 +124,13 @@ class _Key extends StatelessWidget {
             child: isBack
                 ? Icon(
                     Icons.backspace_outlined,
-                    color: dark ? AppColors.inkMutedDark : AppColors.inkMutedLight,
+                    color: tokens.mutedText,
                   )
                 : Text(
                     label,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: dark ? Colors.white : AppColors.navy,
+                          color: tokens.text,
                         ),
                   ),
           ),

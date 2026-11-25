@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- INTERNET (v1.4): SOLO para el botón «Traer el oficial del BCB», que hace
+         una consulta HTTPS a www.bcb.gob.bo cuando el usuario lo toca. La app no
+         tiene analítica, anuncios ni otras llamadas de red. Las fuentes siguen
+         embebidas. El tráfico en claro (http) sigue bloqueado. -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
     <application

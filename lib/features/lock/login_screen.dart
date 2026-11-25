@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../../app/theme.dart';
 import '../../core/providers.dart';
 import '../../shared/widgets/safe_bottom.dart';
@@ -83,6 +81,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final wait = _waitSeconds;
     final name = auth.displayName ?? 'de nuevo';
     final size = MediaQuery.sizeOf(context);
+    final tokens = context.tokens;
+    final fieldStyle = TextStyle(
+      color: tokens.text,
+      fontFamily: 'Manrope',
+      fontWeight: FontWeight.w600,
+    );
+    final hintStyle = TextStyle(
+      color: tokens.mutedText,
+      fontFamily: 'Manrope',
+      fontWeight: FontWeight.w500,
+    );
+    final labelStyle = TextStyle(
+      fontFamily: 'Manrope',
+      fontWeight: FontWeight.w700,
+      color: tokens.text,
+    );
 
     return Scaffold(
       body: Stack(
@@ -97,7 +111,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   AppColors.navyDeep,
                   AppColors.navy,
                   AppColors.royal,
-                  Color(0xFF0E5A70),
+                  AppColors.tealDark,
                 ],
                 stops: [0.0, 0.35, 0.72, 1.0],
               ),
@@ -111,7 +125,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               height: 220,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: AppColors.heroText.withValues(alpha: 0.06),
               ),
             ),
           ),
@@ -143,7 +157,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.25),
+                            color: AppColors.navyDeep.withValues(alpha: 0.5),
                             blurRadius: 16,
                             offset: const Offset(0, 8),
                           ),
@@ -160,12 +174,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Text(
+                    const Text(
                       'Bitácora',
-                      style: GoogleFonts.fraunces(
-                        color: Colors.white,
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        color: AppColors.heroText,
                         fontSize: 30,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
                       ),
                     ),
@@ -177,8 +192,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 10),
                 Text(
                   'Tu dinero y tu tiempo, en un solo lugar',
-                  style: GoogleFonts.manrope(
-                    color: Colors.white.withValues(alpha: 0.78),
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    color: AppColors.heroMuted,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
@@ -187,72 +203,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Container(
                   padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: tokens.cardSurface,
                     borderRadius: BorderRadius.circular(26),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.22),
-                        blurRadius: 36,
-                        offset: const Offset(0, 18),
-                      ),
-                    ],
+                    border: Border.all(color: tokens.cardBorder),
+                    boxShadow: tokens.cardShadows,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Bienvenido/a',
-                        style: GoogleFonts.fraunces(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.navy,
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: tokens.text,
                           letterSpacing: -0.4,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Hola, $name',
-                        style: const TextStyle(
-                          color: AppColors.inkMutedLight,
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          color: tokens.mutedText,
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
                       ),
                       const SizedBox(height: 22),
-                      const Text(
-                        'Usuario',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
-                        ),
-                      ),
+                      Text('Usuario', style: labelStyle),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _user,
                         enabled: wait == null && !_busy,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
+                        style: fieldStyle,
+                        cursorColor: tokens.accent,
+                        decoration: InputDecoration(
                           hintText: 'Tu usuario',
-                          prefixIcon: Icon(Icons.person_outline_rounded),
+                          hintStyle: hintStyle,
+                          prefixIcon: Icon(
+                            Icons.person_outline_rounded,
+                            color: tokens.accent,
+                          ),
+                          filled: true,
+                          fillColor: tokens.chipFill,
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'Contraseña',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
-                        ),
-                      ),
+                      Text('Contraseña', style: labelStyle),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _pass,
                         obscureText: _obscure,
                         enabled: wait == null && !_busy,
                         onSubmitted: (_) => _submit(),
+                        style: fieldStyle,
+                        cursorColor: tokens.accent,
                         decoration: InputDecoration(
                           hintText: 'Ingresa tu contraseña',
-                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          hintStyle: hintStyle,
+                          prefixIcon: Icon(
+                            Icons.lock_outline_rounded,
+                            color: tokens.accent,
+                          ),
+                          filled: true,
+                          fillColor: tokens.chipFill,
                           suffixIcon: IconButton(
                             onPressed: () =>
                                 setState(() => _obscure = !_obscure),
@@ -260,6 +277,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               _obscure
                                   ? Icons.visibility_outlined
                                   : Icons.visibility_off_outlined,
+                              color: tokens.mutedText,
                             ),
                           ),
                         ),
@@ -268,8 +286,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Espera $wait s para volver a intentar',
-                          style: const TextStyle(
-                            color: AppColors.expense,
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            color: tokens.expense,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -277,8 +296,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 12),
                         Text(
                           auth.failMessage!,
-                          style: const TextStyle(
-                            color: AppColors.expense,
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            color: tokens.expense,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -293,12 +313,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 onPressed:
                                     (_busy || wait != null) ? null : _submit,
                                 child: _busy
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 22,
                                         height: 22,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: Colors.white,
+                                          color: tokens.onAccent,
                                         ),
                                       )
                                     : const Text('Ingresar'),
@@ -308,17 +328,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           if (_bioReady) ...[
                             const SizedBox(width: 12),
                             Material(
-                              color: AppColors.softBlue,
+                              color: tokens.chipFill,
                               borderRadius: BorderRadius.circular(16),
                               child: InkWell(
                                 onTap: _busy || wait != null ? null : _tryBio,
                                 borderRadius: BorderRadius.circular(16),
-                                child: const SizedBox(
+                                child: SizedBox(
                                   width: 54,
                                   height: 54,
                                   child: Icon(
                                     Icons.fingerprint_rounded,
-                                    color: AppColors.navy,
+                                    color: tokens.accent,
                                     size: 28,
                                   ),
                                 ),
@@ -328,11 +348,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const Center(
+                      Center(
                         child: Text(
                           'Tus datos solo viven en este dispositivo',
                           style: TextStyle(
-                            color: AppColors.inkMutedLight,
+                            fontFamily: 'Manrope',
+                            color: tokens.mutedText,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),

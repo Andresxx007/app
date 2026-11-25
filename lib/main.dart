@@ -11,17 +11,20 @@ import 'features/agenda/agenda_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('es_BO');
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
-  await SecureScreen.applyFromPrefs();
 
   final notifications = NotificationService();
-  await notifications.init();
-
   final alarms = AlarmService();
-  await alarms.init();
+
+  await Future.wait<void>([
+    initializeDateFormatting('es_BO'),
+    SecureScreen.applyFromPrefs(),
+    notifications.init(),
+    alarms.init(),
+  ]);
 
   runApp(
     ProviderScope(

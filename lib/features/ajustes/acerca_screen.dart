@@ -67,7 +67,7 @@ class _AcercaScreenState extends State<AcercaScreen> {
           ),
           const SizedBox(height: 20),
           Text(
-            'Finanzas, agenda, notas e inversiones offline. Hecha para uso personal en Bolivia (BOB/USD, FX dual).',
+            'Finanzas, agenda, notas e inversiones offline. Sin permiso de internet en la versión de instalación. Hecha para uso personal en Bolivia (BOB/USD, FX dual).',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
@@ -105,10 +105,11 @@ class _AcercaScreenState extends State<AcercaScreen> {
     String title,
     String body,
   ) {
+    final tokens = context.tokens;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      color: dark ? const Color(0xFF0A3366) : Colors.white,
+      color: tokens.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -116,7 +117,7 @@ class _AcercaScreenState extends State<AcercaScreen> {
         ),
       ),
       child: ListTile(
-        leading: Icon(icon, color: dark ? AppColors.teal : AppColors.royal),
+        leading: Icon(icon, color: tokens.accent),
         title: Text(title),
         subtitle: Text(body),
       ),

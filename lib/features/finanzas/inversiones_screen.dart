@@ -34,14 +34,12 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
     final netWorth = ref.watch(netWorthProvider);
     final rates = ref.watch(fxRatesProvider);
     final prefs = ref.watch(financePrefsProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
     final q = _query.text.trim().toLowerCase();
 
     final rateE4 = rates.maybeWhen(
-      data: (r) => prefs.fxPreference == FxPreference.parallel
-          ? r.parallelE4
-          : r.officialE4,
-      orElse: () => 100000,
+      data: (r) => r.activeE4(prefs.fxKind),
+      orElse: () => 0,
     );
 
     return Scaffold(
@@ -102,7 +100,10 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
               netWorth.when(
                 loading: () => const SizedBox.shrink(),
                 error: (e, st) => const SizedBox.shrink(),
-                data: (nw) => _NetWorthCard(snapshot: nw, dark: dark)
+                data: (nw) => _NetWorthCard(
+                  snapshot: nw,
+                  second: ref.watch(netWorthSecondProvider).asData?.value,
+                )
                     .animate()
                     .fadeIn()
                     .slideY(begin: 0.05, end: 0),
@@ -115,7 +116,7 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
                       label: 'Portafolio',
                       value: Money.format(portfolioBob, 'BOB'),
                       icon: Icons.pie_chart_rounded,
-                      color: dark ? AppColors.cyan : AppColors.royal,
+                      color: tokens.accent,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -126,7 +127,7 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
                       icon: gain >= 0
                           ? Icons.trending_up_rounded
                           : Icons.trending_down_rounded,
-                      color: gain >= 0 ? AppColors.income : AppColors.expense,
+                      color: gain >= 0 ? tokens.income : tokens.expense,
                     ),
                   ),
                 ],
@@ -142,7 +143,6 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
               for (var i = 0; i < filtered.length; i++)
                 _InvestmentTile(
                   view: filtered[i],
-                  dark: dark,
                   onTap: () => context
                       .push('/inversiones/${filtered[i].investment.id}'),
                 )
@@ -158,15 +158,18 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
 }
 
 class _NetWorthCard extends StatelessWidget {
-  const _NetWorthCard({required this.snapshot, required this.dark});
+  const _NetWorthCard({required this.snapshot, this.second});
 
   final NetWorthSnapshot snapshot;
-  final bool dark;
+
+  /// Patrimonio con el otro tipo de cambio (solo si difiere más de 2 %).
+  final ({String label, int rateE4, int totalBob})? second;
 
   @override
   Widget build(BuildContext context) {
     final total = snapshot.totalBob;
     final positive = total >= 0;
+    final night = AppTokens.dark();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -175,17 +178,9 @@ class _NetWorthCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xFF0A3366), AppColors.navyDeep]
-              : const [AppColors.navyDeep, AppColors.navy, AppColors.royal],
+          colors: context.tokens.heroGradient,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: context.tokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,12 +190,12 @@ class _NetWorthCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: AppColors.heroText.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.account_balance_rounded,
-                  color: Colors.white,
+                  color: AppColors.heroText,
                   size: 22,
                 ),
               ),
@@ -212,14 +207,14 @@ class _NetWorthCard extends StatelessWidget {
                     Text(
                       'Patrimonio neto',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
+                            color: AppColors.heroText,
                             fontWeight: FontWeight.w800,
                           ),
                     ),
                     Text(
                       'Lo que tienes menos lo que debes',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: AppColors.heroMuted,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -233,7 +228,7 @@ class _NetWorthCard extends StatelessWidget {
           Text(
             Money.format(total.abs(), 'BOB'),
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: Colors.white,
+                  color: AppColors.heroText,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
                 ),
@@ -244,19 +239,29 @@ class _NetWorthCard extends StatelessWidget {
                 ? 'Estás en positivo (en bolivianos)'
                 : 'Debes más de lo que tienes (en bolivianos)',
             style: TextStyle(
-              color: positive
-                  ? const Color(0xFF9BE7C4)
-                  : const Color(0xFFFFB4B4),
+              color: positive ? night.income : night.expense,
               fontWeight: FontWeight.w700,
               fontSize: 12,
             ),
           ),
+          if (second != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Con el cambio ${second!.label} (Bs ${Money.formatRate(second!.rateE4)}): '
+              '${Money.format(second!.totalBob.abs(), 'BOB')}',
+              style: const TextStyle(
+                color: AppColors.heroMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: AppColors.heroText.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -294,7 +299,7 @@ class _NetWorthCard extends StatelessWidget {
           Text(
             'Cuentas + inversiones + préstamos a favor − deudas',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.55),
+              color: AppColors.heroText.withValues(alpha: 0.55),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -328,13 +333,13 @@ class _NwRow extends StatelessWidget {
       padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.white70),
+          Icon(icon, size: 18, color: AppColors.heroMuted),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               label,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.88),
+                color: AppColors.heroText.withValues(alpha: 0.88),
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
@@ -344,8 +349,8 @@ class _NwRow extends StatelessWidget {
             '$sign $value',
             style: TextStyle(
               color: emphasize
-                  ? const Color(0xFFFFB4B4)
-                  : Colors.white,
+                  ? AppTokens.dark().expense
+                  : AppColors.heroText,
               fontWeight: FontWeight.w800,
               fontSize: 13,
             ),
@@ -371,15 +376,14 @@ class _MiniStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = context.tokens;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF0A3366) : Colors.white,
+        color: tokens.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: tokens.cardBorder),
+        boxShadow: tokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,31 +408,30 @@ class _MiniStat extends StatelessWidget {
 class _InvestmentTile extends StatelessWidget {
   const _InvestmentTile({
     required this.view,
-    required this.dark,
     required this.onTap,
   });
 
   final InvestmentView view;
-  final bool dark;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final inv = view.investment;
     final gain = view.gain;
+    final tokens = context.tokens;
     final accent = view.isCrypto
-        ? const Color(0xFFF7931A)
-        : (view.isYield ? AppColors.income : AppColors.royal);
+        ? tokens.warning
+        : (view.isYield ? tokens.income : tokens.accent);
     final updated =
         DateFormat('d MMM', 'es_BO').format(inv.valueUpdatedAt.toLocal());
 
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      color: Colors.white,
+      color: tokens.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: tokens.cardBorder),
       ),
       child: ListTile(
         onTap: onTap,
@@ -461,7 +464,7 @@ class _InvestmentTile extends StatelessWidget {
               '${gain >= 0 ? '+' : '−'}${Money.format(gain.abs(), inv.currency)}',
               style: TextStyle(
                 fontSize: 12,
-                color: gain >= 0 ? AppColors.income : AppColors.expense,
+                color: gain >= 0 ? tokens.income : tokens.expense,
                 fontWeight: FontWeight.w700,
               ),
             ),

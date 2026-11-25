@@ -1,15 +1,13 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/db/database.dart';
-import '../../../core/notifications/alarm_service.dart';
-import '../../../core/notifications/notification_service.dart';
+import '../../../core/notifications/reminder_scheduler.dart';
 
 class AgendaRepository {
-  AgendaRepository(this._db, this._notifications, this._alarms);
+  AgendaRepository(this._db, this._reminders);
 
   final AppDatabase _db;
-  final NotificationService _notifications;
-  final AlarmService _alarms;
+  final ReminderScheduler _reminders;
 
   Stream<List<Event>> watchEvents() {
     return (_db.select(_db.events)
@@ -22,17 +20,14 @@ class AgendaRepository {
         .getSingleOrNull();
   }
 
-  Future<void> _scheduleSideEffects(Event event) async {
-    await _notifications.requestPermissions();
-    await _alarms.requestPermissions();
-    await _notifications.scheduleForEvent(event);
-    await _alarms.scheduleForEvent(event);
+  /// Programa sin pedir permisos. Devuelve false si faltan permisos.
+  Future<bool> _scheduleSideEffects(Event event) async {
+    final status = await _reminders.permissionStatus();
+    await _reminders.scheduleEvent(event);
+    return status.ok;
   }
 
-  Future<void> _cancelSideEffects(int id) async {
-    await _notifications.cancelForEvent(id);
-    await _alarms.cancelForEvent(id);
-  }
+  Future<void> _cancelSideEffects(int id) => _reminders.cancelEvent(id);
 
   Future<int> createEvent({
     required String title,
@@ -117,7 +112,7 @@ class AgendaRepository {
     await (_db.delete(_db.events)..where((e) => e.id.equals(id))).go();
   }
 
-  Future<void> rescheduleAllUpcoming() async {
+  Future<List<Event>> _upcomingEvents() async {
     final now = DateTime.now().toUtc().subtract(const Duration(days: 1));
     final events = await (_db.select(_db.events)
           ..where((e) => e.done.equals(false))
@@ -131,42 +126,51 @@ class AgendaRepository {
       for (final e in events) e.id: e,
       for (final e in recurring) e.id: e,
     };
-    final list = map.values.toList();
-    await _notifications.rescheduleAll(list);
-    await _alarms.rescheduleAll(list);
+    return map.values.toList();
   }
 
-  List<Event> eventsForDay(List<Event> all, DateTime day) {
-    final dayStart = DateTime(day.year, day.month, day.day);
-    final dayEnd = dayStart.add(const Duration(days: 1));
-    final result = <Event>[];
-
-    for (final e in all) {
-      if (_occursOnDay(e, dayStart, dayEnd)) result.add(e);
-    }
-
-    result.sort((a, b) {
-      if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
-      return a.start.compareTo(b.start);
-    });
-    return result;
+  /// Reprograma en lote (throttled 12 h salvo [force]).
+  Future<void> rescheduleAllUpcoming({bool force = false}) async {
+    final list = await _upcomingEvents();
+    await _reminders.rescheduleAll(list, force: force);
   }
 
-  bool _occursOnDay(Event e, DateTime dayStart, DateTime dayEnd) {
-    final start = e.start.toLocal();
-    final startDay = DateTime(start.year, start.month, start.day);
+  List<Event> eventsForDay(List<Event> all, DateTime day) =>
+      eventsOnDay(all, day);
+}
 
-    if (e.repeat == 'none') {
-      return !startDay.isBefore(dayStart) && startDay.isBefore(dayEnd);
-    }
-    if (startDay.isAfter(dayStart)) return false;
+/// Eventos que ocurren en [day] (incluye los que se repiten), ordenados:
+/// primero los de todo el día y luego por hora. Lógica pura, sin base de datos.
+List<Event> eventsOnDay(List<Event> all, DateTime day) {
+  final dayStart = DateTime(day.year, day.month, day.day);
+  final dayEnd = dayStart.add(const Duration(days: 1));
+  final result = <Event>[];
 
-    return switch (e.repeat) {
-      'daily' => true,
-      'weekdays' => dayStart.weekday <= 5,
-      'weekly' => dayStart.weekday == startDay.weekday,
-      'monthly' => dayStart.day == startDay.day,
-      _ => false,
-    };
+  for (final e in all) {
+    if (_occursOnDay(e, dayStart, dayEnd)) result.add(e);
   }
+
+  result.sort((a, b) {
+    if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
+    return a.start.compareTo(b.start);
+  });
+  return result;
+}
+
+bool _occursOnDay(Event e, DateTime dayStart, DateTime dayEnd) {
+  final start = e.start.toLocal();
+  final startDay = DateTime(start.year, start.month, start.day);
+
+  if (e.repeat == 'none') {
+    return !startDay.isBefore(dayStart) && startDay.isBefore(dayEnd);
+  }
+  if (startDay.isAfter(dayStart)) return false;
+
+  return switch (e.repeat) {
+    'daily' => true,
+    'weekdays' => dayStart.weekday <= 5,
+    'weekly' => dayStart.weekday == startDay.weekday,
+    'monthly' => dayStart.day == startDay.day,
+    _ => false,
+  };
 }

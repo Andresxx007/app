@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme.dart';
 import '../../core/providers.dart';
+import '../ajustes/restore_flow.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -23,6 +23,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   var _bio = false;
   var _bioAvailable = false;
   var _busy = false;
+  var _restored = false;
   String? _error;
 
   @override
@@ -43,6 +44,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _pass.dispose();
     _pass2.dispose();
     super.dispose();
+  }
+
+  Future<void> _restore() async {
+    setState(() => _busy = true);
+    try {
+      final ok = await runRestoreFlow(context, ref, warnReplace: false);
+      if (ok && mounted) setState(() => _restored = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -71,14 +82,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final migrateHint = ref.watch(authControllerProvider).failMessage;
+    final tokens = context.tokens;
 
     return Scaffold(
+      backgroundColor: tokens.pageBackground,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.navyDeep, AppColors.navy, Color(0xFF0A4A6E)],
+            colors: [
+              AppColors.nightBg,
+              AppColors.heroA,
+              AppColors.heroC,
+            ],
           ),
         ),
         child: SafeArea(
@@ -99,11 +116,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(width: 10),
                   Text(
                     'Bitácora',
-                    style: GoogleFonts.fraunces(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          color: AppColors.heroText,
+                        ),
                   ),
                 ],
               ).animate().fadeIn().slideX(begin: -0.06, end: 0),
@@ -111,32 +126,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               Container(
                 padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: tokens.cardSurface,
                   borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      blurRadius: 28,
-                      offset: const Offset(0, 14),
-                    ),
-                  ],
+                  border: Border.all(color: tokens.cardBorder),
+                  boxShadow: tokens.cardShadows,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Crea tu cuenta',
-                      style: GoogleFonts.fraunces(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.navy,
-                      ),
+                      _restored ? 'Tus datos volvieron' : 'Crea tu cuenta',
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            color: tokens.text,
+                          ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Tus finanzas y notas quedan cifradas en este teléfono.',
+                    Text(
+                      _restored
+                          ? 'Crea un usuario y una contraseña para entrar. '
+                              'Tu código de recuperación sigue siendo el mismo.'
+                          : 'Tus finanzas y notas quedan cifradas en este teléfono.',
                       style: TextStyle(
-                        color: AppColors.inkMutedLight,
+                        color: tokens.mutedText,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -144,8 +155,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 12),
                       Text(
                         migrateHint,
-                        style: const TextStyle(
-                          color: AppColors.tealDark,
+                        style: TextStyle(
+                          color: tokens.accent,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -189,11 +200,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 8),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text(
+                        title: Text(
                           'Usar huella o rostro',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: tokens.text,
+                          ),
                         ),
-                        subtitle: const Text('Para entrar más rápido'),
+                        subtitle: Text(
+                          'Para entrar más rápido',
+                          style: TextStyle(color: tokens.mutedText),
+                        ),
                         value: _bio,
                         onChanged: (v) => setState(() => _bio = v),
                       ),
@@ -202,8 +219,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(height: 8),
                       Text(
                         _error!,
-                        style: const TextStyle(
-                          color: AppColors.expense,
+                        style: TextStyle(
+                          color: tokens.expense,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -214,26 +231,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       height: 54,
                       child: FilledButton(
                         onPressed: _busy ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.teal,
-                          shape: const StadiumBorder(),
-                        ),
                         child: _busy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: tokens.onAccent,
                                 ),
                               )
-                            : const Text(
-                                'Crear cuenta',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                ),
-                              ),
+                            : Text(_restored ? 'Entrar' : 'Crear cuenta'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: TextButton.icon(
+                        onPressed: _busy ? null : _restore,
+                        icon: const Icon(Icons.restore_rounded),
+                        label: Text(
+                          _restored
+                              ? 'Restaurar otro respaldo'
+                              : 'Ya tengo un respaldo',
+                        ),
                       ),
                     ),
                   ],
@@ -255,27 +276,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     VoidCallback? onToggleObscure,
     bool lowercase = false,
   }) {
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: AppColors.navy,
+            color: tokens.text,
           ),
         ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
           obscureText: obscure,
+          style: TextStyle(
+            color: tokens.text,
+            fontWeight: FontWeight.w600,
+            fontFamily: 'Manrope',
+          ),
+          cursorColor: tokens.accent,
           textCapitalization: lowercase
               ? TextCapitalization.none
               : TextCapitalization.words,
           autocorrect: !lowercase,
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(icon, color: AppColors.teal),
+            hintStyle: TextStyle(color: tokens.mutedText),
+            prefixIcon: Icon(icon, color: tokens.accent),
             suffixIcon: onToggleObscure == null
                 ? null
                 : IconButton(
@@ -284,10 +313,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       obscure
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
+                      color: tokens.mutedText,
                     ),
                   ),
             filled: true,
-            fillColor: AppColors.softBlue,
+            fillColor: tokens.chipFill,
           ),
         ),
       ],

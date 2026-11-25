@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'backup/recovery_code.dart';
+import 'backup/recovery_store.dart';
 import 'db/database.dart';
 import 'security/biometric_service.dart';
 import 'security/pin_service.dart';
@@ -19,6 +21,8 @@ final userAuthServiceProvider =
 final biometricServiceProvider =
     Provider<BiometricService>((ref) => BiometricService());
 
+final recoveryStoreProvider = Provider<RecoveryStore>((ref) => RecoveryStore());
+
 enum AuthPhase { splash, needsSetup, locked, unlocked, dbError }
 
 class AuthState {
@@ -28,6 +32,7 @@ class AuthState {
     this.failMessage,
     this.displayName,
     this.username,
+    this.recoveryPending = false,
   });
 
   final AuthPhase phase;
@@ -36,12 +41,16 @@ class AuthState {
   final String? displayName;
   final String? username;
 
+  /// Hay un código de recuperación que el usuario aún no confirmó haber anotado.
+  final bool recoveryPending;
+
   AuthState copyWith({
     AuthPhase? phase,
     DateTime? lockUntil,
     String? failMessage,
     String? displayName,
     String? username,
+    bool? recoveryPending,
     bool clearFail = false,
     bool clearLockUntil = false,
   }) {
@@ -51,6 +60,7 @@ class AuthState {
       failMessage: clearFail ? null : (failMessage ?? this.failMessage),
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
+      recoveryPending: recoveryPending ?? this.recoveryPending,
     );
   }
 }
@@ -66,13 +76,43 @@ class AuthController extends Notifier<AuthState> {
   Future<void> _loadProfile(AuthPhase phase) async {
     final name = await _user.displayName();
     final user = await _user.username();
+    var pending = false;
+    if (phase == AuthPhase.unlocked) {
+      try {
+        pending = await ref.read(recoveryStoreProvider).isPending();
+      } catch (_) {}
+    }
     state = AuthState(
       phase: phase,
       displayName: name,
       username: user,
       lockUntil: state.lockUntil,
       failMessage: state.failMessage,
+      recoveryPending: pending,
     );
+  }
+
+  /// Crea el código de recuperación si todavía no hay uno. Con un código ya
+  /// restaurado desde un respaldo no se genera otro.
+  Future<void> _ensureRecoveryCode() async {
+    final store = ref.read(recoveryStoreProvider);
+    if (await store.hasCode()) return;
+    await store.saveCode(generateRecoveryCode(), acked: false);
+  }
+
+  /// Para quien ya tenía cuenta: genera el código desde Respaldo y obliga a
+  /// confirmarlo (la pantalla del código se abre sola).
+  Future<void> createRecoveryCodeForExistingAccount() async {
+    await _ensureRecoveryCode();
+    state = state.copyWith(
+      recoveryPending: await ref.read(recoveryStoreProvider).isPending(),
+    );
+  }
+
+  /// El usuario escribió los últimos 4 caracteres: ya puede continuar.
+  Future<void> confirmRecoveryCode() async {
+    await ref.read(recoveryStoreProvider).markAcked();
+    state = state.copyWith(recoveryPending: false);
   }
 
   Future<void> bootstrap() async {
@@ -110,7 +150,7 @@ class AuthController extends Notifier<AuthState> {
         phase: AuthPhase.dbError,
         failMessage:
             'No se pudo abrir la base cifrada. Restaura un respaldo portable '
-            'o reintentá. ($e)',
+            'o vuelve a intentarlo.',
       );
     }
   }
@@ -147,6 +187,11 @@ class AuthController extends Notifier<AuthState> {
     if (enableBiometric && await _bio.available()) {
       await _user.setBiometricEnabled(true);
       await _pin.setBiometricEnabled(true);
+    }
+    try {
+      await _ensureRecoveryCode();
+    } catch (_) {
+      // Sin Keystore no hay código: Respaldo permite crearlo después.
     }
     await _loadProfile(AuthPhase.unlocked);
     return null;

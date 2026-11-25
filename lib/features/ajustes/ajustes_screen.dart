@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../app/theme_mode.dart';
 import '../../core/providers.dart';
 
 class AjustesScreen extends ConsumerWidget {
@@ -11,6 +12,8 @@ class AjustesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = context.tokens;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Más')),
       body: ListView(
@@ -20,8 +23,8 @@ class AjustesScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              color: Colors.white,
-              border: Border.all(color: AppColors.line),
+              color: tokens.cardSurface,
+              border: Border.all(color: scheme.outline),
               boxShadow: [
                 BoxShadow(
                   color: AppColors.teal.withValues(alpha: 0.08),
@@ -37,15 +40,15 @@ class AjustesScreen extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppColors.tealWash,
+                    color: tokens.chipFill,
                     borderRadius: BorderRadius.circular(99),
                   ),
-                  child: const Text(
-                    'Bitácora 1.0',
+                  child: Text(
+                    'Bitácora 1.3.6',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.tealDark,
+                      color: scheme.primary,
                     ),
                   ),
                 ),
@@ -71,16 +74,23 @@ class AjustesScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Fondo claro, botones grandes e iconos claros para usar sin complicarte.',
+                Text(
+                  'Botones grandes e iconos claros. Elige el tema que te resulte más cómodo.',
                   style: TextStyle(
-                    color: AppColors.inkMutedLight,
+                    color: tokens.mutedText,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ).animate().fadeIn().slideY(begin: 0.06, end: 0),
+          const SizedBox(height: 16),
+          Text(
+            'Apariencia',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          const AppearanceSelector(),
           const SizedBox(height: 16),
           _tile(
             context,
@@ -164,13 +174,15 @@ class AjustesScreen extends ConsumerWidget {
     required String subtitle,
     required VoidCallback? onTap,
   }) {
+    final tokens = context.tokens;
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
-      color: Colors.white,
+      color: tokens.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: scheme.outline),
       ),
       child: ListTile(
         enabled: onTap != null,
@@ -178,22 +190,22 @@ class AjustesScreen extends ConsumerWidget {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.tealWash,
+            color: tokens.chipFill,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: AppColors.teal),
         ),
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+            color: scheme.onSurface,
           ),
         ),
         subtitle: Text(subtitle),
         trailing: onTap == null
             ? null
-            : const Icon(Icons.chevron_right_rounded, color: AppColors.teal),
+            : Icon(Icons.chevron_right_rounded, color: scheme.primary),
         onTap: onTap,
       ),
     );

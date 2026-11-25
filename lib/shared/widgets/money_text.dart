@@ -30,16 +30,21 @@ class MoneyText extends StatelessWidget {
 
     Color? color;
     if (signed) {
-      color = isIncome ? AppColors.income : AppColors.expense;
+      final tokens = context.tokens;
+      color = isIncome ? tokens.income : tokens.expense;
     }
 
+    final base = (style ?? Theme.of(context).textTheme.titleMedium)!;
     return Text(
       text,
-      style: (style ?? Theme.of(context).textTheme.titleMedium)?.copyWith(
-        color: color,
-        fontWeight: FontWeight.w700,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: base
+          .copyWith(
+            color: color ?? base.color ?? context.tokens.text,
+            fontWeight: base.fontWeight ?? FontWeight.w700,
+          )
+          .tabular,
     );
   }
 }

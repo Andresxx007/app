@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/db/database.dart';
-import '../../../core/money/money.dart';
 
 class CategorySpend {
   const CategorySpend({
@@ -35,70 +34,89 @@ class AnalyticsRepository {
 
   final AppDatabase _db;
 
+  /// USD→BOB en SQL con enteros (rateE4 / 10000, redondeo mitad arriba).
+  String _toBobExpr(String amountCol, String currencyCol, int rateE4) {
+    return '''
+CASE WHEN $currencyCol = 'USD'
+  THEN ($amountCol * $rateE4 + 5000) / 10000
+  ELSE $amountCol
+END''';
+  }
+
   Future<List<CategorySpend>> expensesByCategory(
     DateTime month,
     int rateE4,
   ) async {
     final start = DateTime(month.year, month.month).toUtc();
     final end = DateTime(month.year, month.month + 1).toUtc();
-    final accounts = await _db.select(_db.accounts).get();
-    final byAcc = {for (final a in accounts) a.id: a};
-    final cats = await _db.select(_db.categories).get();
-    final byCat = {for (final c in cats) c.id: c};
+    final bob = _toBobExpr('t.amount', 'a.currency', rateE4);
 
-    final txs = await (_db.select(_db.transactions)
-          ..where((t) => t.kind.equals('expense'))
-          ..where((t) => t.date.isBiggerOrEqualValue(start))
-          ..where((t) => t.date.isSmallerThanValue(end)))
-        .get();
+    final rows = await _db.customSelect(
+      '''
+SELECT t.category_id AS category_id,
+       COALESCE(c.name, 'Sin categoría') AS name,
+       COALESCE(SUM($bob), 0) AS amount_bob
+FROM transactions t
+INNER JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.kind = 'expense'
+  AND t.date >= ? AND t.date < ?
+GROUP BY t.category_id, c.name
+ORDER BY amount_bob DESC
+''',
+      variables: [
+        Variable.withDateTime(start),
+        Variable.withDateTime(end),
+      ],
+      readsFrom: {_db.transactions, _db.accounts, _db.categories},
+    ).get();
 
-    final map = <int?, int>{};
-    for (final t in txs) {
-      final cur = byAcc[t.accountId]?.currency ?? 'BOB';
-      final bob = Money.convert(t.amount, cur, 'BOB', rateE4);
-      map[t.categoryId] = (map[t.categoryId] ?? 0) + bob;
-    }
-
-    final list = map.entries
-        .map(
-          (e) => CategorySpend(
-            categoryId: e.key,
-            name: e.key == null
-                ? 'Sin categoría'
-                : (byCat[e.key]?.name ?? 'Sin categoría'),
-            amountBob: e.value,
-          ),
-        )
-        .toList()
-      ..sort((a, b) => b.amountBob.compareTo(a.amountBob));
-    return list;
+    return [
+      for (final r in rows)
+        CategorySpend(
+          categoryId: r.data['category_id'] == null
+              ? null
+              : r.read<int>('category_id'),
+          name: r.read<String>('name'),
+          amountBob: r.read<int>('amount_bob'),
+        ),
+    ];
   }
 
   Future<List<MonthFlow>> lastMonths(int count, int rateE4) async {
     final now = DateTime.now();
-    final accounts = await _db.select(_db.accounts).get();
-    final byAcc = {for (final a in accounts) a.id: a};
-    final first = DateTime(now.year, now.month - (count - 1)).toUtc();
-    final txs = await (_db.select(_db.transactions)
-          ..where((t) => t.date.isBiggerOrEqualValue(first)))
-        .get();
-
+    final bob = _toBobExpr('t.amount', 'a.currency', rateE4);
     final result = <MonthFlow>[];
+
     for (var i = count - 1; i >= 0; i--) {
       final m = DateTime(now.year, now.month - i);
       final start = DateTime(m.year, m.month).toUtc();
       final end = DateTime(m.year, m.month + 1).toUtc();
+      final rows = await _db.customSelect(
+        '''
+SELECT t.kind AS kind, COALESCE(SUM($bob), 0) AS total_bob
+FROM transactions t
+INNER JOIN accounts a ON a.id = t.account_id
+WHERE t.date >= ? AND t.date < ?
+  AND t.kind IN ('income', 'expense')
+GROUP BY t.kind
+''',
+        variables: [
+          Variable.withDateTime(start),
+          Variable.withDateTime(end),
+        ],
+        readsFrom: {_db.transactions, _db.accounts},
+      ).get();
+
       var income = 0;
       var expense = 0;
-      for (final t in txs) {
-        if (t.date.isBefore(start) || !t.date.isBefore(end)) continue;
-        if (t.kind != 'income' && t.kind != 'expense') continue;
-        final cur = byAcc[t.accountId]?.currency ?? 'BOB';
-        final bob = Money.convert(t.amount, cur, 'BOB', rateE4);
-        if (t.kind == 'income') {
-          income += bob;
+      for (final r in rows) {
+        final kind = r.read<String>('kind');
+        final total = r.read<int>('total_bob');
+        if (kind == 'income') {
+          income = total;
         } else {
-          expense += bob;
+          expense = total;
         }
       }
       result.add(MonthFlow(month: m, incomeBob: income, expenseBob: expense));

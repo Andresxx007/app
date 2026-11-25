@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -27,6 +28,11 @@ class CryptoKdf {
       length: keyLength,
     );
     return base64.encode(key);
+  }
+
+  /// Misma derivación fuera del hilo de UI (T10b).
+  static Future<String> deriveAsync(String password, String saltB64) {
+    return Isolate.run(() => derive(password, saltB64));
   }
 
   /// Comparación en tiempo constante (mitiga timing attacks).

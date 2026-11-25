@@ -77,7 +77,7 @@ class _NotaEscribirScreenState extends ConsumerState<NotaEscribirScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Escribir nota')),
@@ -94,7 +94,7 @@ class _NotaEscribirScreenState extends ConsumerState<NotaEscribirScreen> {
             decoration: InputDecoration(
               hintText: 'Escribe tu nota…',
               filled: true,
-              fillColor: dark ? const Color(0xFF0A2748) : Colors.white,
+              fillColor: t.cardSurface,
             ),
           ),
           const SizedBox(height: 12),
@@ -102,7 +102,7 @@ class _NotaEscribirScreenState extends ConsumerState<NotaEscribirScreen> {
             contentPadding: EdgeInsets.zero,
             leading: Icon(
               Icons.alarm_rounded,
-              color: dark ? AppColors.teal : AppColors.royal,
+              color: t.accent,
             ),
             title: Text(
               _reminderAt == null
@@ -130,8 +130,8 @@ class _NotaEscribirScreenState extends ConsumerState<NotaEscribirScreen> {
           if (_error != null)
             Text(
               _error!,
-              style: const TextStyle(
-                color: AppColors.expense,
+              style: TextStyle(
+                color: t.expense,
                 fontWeight: FontWeight.w700,
               ),
             ),

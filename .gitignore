@@ -54,3 +54,15 @@ app.*.map.json
 store/
 *.apk
 *.aab
+android/.kotlin/
+/dist/
+**/local.properties
+
+# Respaldos y bases de la app (pueden tener datos personales)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.bitacora

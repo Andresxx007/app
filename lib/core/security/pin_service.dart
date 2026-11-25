@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,11 +29,11 @@ class PinService {
 
   Future<bool> hasPin() async => (await _s.read(key: _kHash)) != null;
 
-  String _derive(String pin, String salt, String? algo) {
-    if (algo == null || algo == CryptoKdf.algoId) {
-      return CryptoKdf.derive(pin, salt);
+  Future<String> _derive(String pin, String salt, String? algo) async {
+    if (algo == _legacyAlgo) {
+      return Isolate.run(() => _legacyHash(pin, salt));
     }
-    return _legacyHash(pin, salt);
+    return CryptoKdf.deriveAsync(pin, salt);
   }
 
   static String _legacyHash(String pin, String salt) {
@@ -51,7 +52,7 @@ class PinService {
     final salt = CryptoKdf.randomSalt();
     await _s.write(key: _kSalt, value: salt);
     await _s.write(key: _kAlgo, value: CryptoKdf.algoId);
-    await _s.write(key: _kHash, value: CryptoKdf.derive(clean, salt));
+    await _s.write(key: _kHash, value: await CryptoKdf.deriveAsync(clean, salt));
     await _s.write(key: _kFails, value: '0');
     await _s.delete(key: _kLockUntil);
   }
@@ -66,7 +67,7 @@ class PinService {
     final saved = await _s.read(key: _kHash);
     final algo = await _s.read(key: _kAlgo) ?? _legacyAlgo;
     final saltForWork = salt ?? CryptoKdf.randomSalt();
-    final computed = _derive(pin.trim(), saltForWork, algo);
+    final computed = await _derive(pin.trim(), saltForWork, algo);
     final ok = salt != null &&
         saved != null &&
         CryptoKdf.secureEquals(saved, computed);
@@ -79,7 +80,7 @@ class PinService {
         await _s.write(key: _kAlgo, value: CryptoKdf.algoId);
         await _s.write(
           key: _kHash,
-          value: CryptoKdf.derive(pin.trim(), newSalt),
+          value: await CryptoKdf.deriveAsync(pin.trim(), newSalt),
         );
       }
       return null;

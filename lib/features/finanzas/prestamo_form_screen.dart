@@ -7,7 +7,6 @@ import '../../app/theme.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/safe_bottom.dart';
-import '../agenda/agenda_providers.dart';
 import 'data/finance_repository.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
@@ -123,9 +122,6 @@ class _PrestamoFormScreenState extends ConsumerState<PrestamoFormScreen> {
             accountId: _accountId,
             touchAccount: _touchAccount,
           );
-      if (_due != null) {
-        await ref.read(agendaRepositoryProvider).rescheduleAllUpcoming();
-      }
       ref.invalidate(loansProvider);
       ref.invalidate(accountsProvider);
       if (!mounted) return;
@@ -208,7 +204,8 @@ class _PrestamoFormScreenState extends ConsumerState<PrestamoFormScreen> {
             decoration: const InputDecoration(
               labelText: 'Interés mensual % (opcional)',
               hintText: '0',
-              helperText: 'Interés simple. Déjalo en 0 si no aplica.',
+              helperText:
+                  'Simple: cada 30 días desde el inicio. No es compuesto.',
             ),
           ),
           const SizedBox(height: 8),
@@ -256,7 +253,7 @@ class _PrestamoFormScreenState extends ConsumerState<PrestamoFormScreen> {
                     'tiene saldo para prestar. Agrega dinero primero o desactiva '
                     '“Descontar de una cuenta”.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.expense,
+                          color: context.tokens.expense,
                           fontWeight: FontWeight.w600,
                         ),
                   );
