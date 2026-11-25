@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,12 +21,14 @@ Future<void> main() async {
   final notifications = NotificationService();
   final alarms = AlarmService();
 
-  await Future.wait<void>([
-    initializeDateFormatting('es_BO'),
-    SecureScreen.applyFromPrefs(),
-    notifications.init(),
-    alarms.init(),
-  ]);
+  await initializeDateFormatting('es_BO');
+  await _atMost(SecureScreen.applyFromPrefs(), const Duration(seconds: 2));
+  // Si los plugins de avisos tardan (p. ej. al abrir desde una alarma con el
+  // teléfono bloqueado), la app dibuja igual y ellos terminan en segundo plano.
+  await _atMost(
+    Future.wait<void>([notifications.init(), alarms.init()]),
+    const Duration(seconds: 3),
+  );
 
   runApp(
     ProviderScope(
@@ -35,4 +39,14 @@ Future<void> main() async {
       child: const BitacoraApp(),
     ),
   );
+}
+
+Future<void> _atMost(Future<void> work, Duration limit) async {
+  try {
+    await work.timeout(limit);
+  } on TimeoutException {
+    debugPrint('Arranque: una inicialización tardó más de $limit');
+  } catch (e) {
+    debugPrint('Arranque: $e');
+  }
 }

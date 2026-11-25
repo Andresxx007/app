@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/theme.dart';
+import '../../core/security/lock_timeout.dart';
+import '../../core/security/secure_screen.dart';
 import '../agenda/agenda_providers.dart';
 
 class SaludAlarmasScreen extends ConsumerStatefulWidget {
@@ -86,6 +88,18 @@ class _SaludAlarmasScreenState extends ConsumerState<SaludAlarmasScreen>
                   onFix: () async {
                     await Permission.notification.request();
                     await openAppSettings();
+                    await _refresh();
+                  },
+                ),
+                _PermTile(
+                  ok: _perms['fullScreen'] == true,
+                  title: 'Alarma a pantalla completa',
+                  subtitle: 'Android 14+: se activa a mano para Bitácora',
+                  onFix: () async {
+                    await ExternalActivity.run(() async {
+                      await AppWindow.openFullScreenSettings();
+                      await Future<void>.delayed(const Duration(seconds: 1));
+                    });
                     await _refresh();
                   },
                 ),

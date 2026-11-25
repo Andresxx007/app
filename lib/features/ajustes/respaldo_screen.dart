@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/backup/backup_providers.dart';
 import '../../core/backup/backup_service.dart';
+import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../shared/widgets/safe_bottom.dart';
@@ -40,8 +41,8 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
     if (!mounted) return;
     setState(() {
       _sizeLabel = mb < 0.1
-          ? '${(bytes / 1024).toStringAsFixed(1)} KB'
-          : '${mb.toStringAsFixed(2)} MB';
+          ? '${Money.formatDecimal(bytes / 1024, digits: 1)} KB'
+          : '${Money.formatDecimal(mb)} MB';
       _reminderOn = hasReminder;
     });
   }
@@ -229,8 +230,8 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
     if (code == null) return null;
     try {
       return await coordinator.testFile(path, code);
-    } catch (_) {
-      _say('No se pudo abrir el respaldo. Revisa el código o el archivo.');
+    } catch (e) {
+      _say(restoreErrorMessage(e));
       return null;
     }
   }
@@ -393,13 +394,21 @@ class _RespaldoScreenState extends ConsumerState<RespaldoScreen> {
                 child: const Text('Crear código de recuperación'),
               ),
             ])
-          else
+          else ...[
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48)),
               onPressed: _busy ? null : _showCode,
               icon: const Icon(Icons.key_rounded),
               label: const Text('Ver mi código de recuperación'),
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48)),
+              onPressed: _busy ? null : () => verifyWrittenCode(context, ref),
+              icon: const Icon(Icons.spellcheck_rounded),
+              label: const Text('Comprobar mi código anotado'),
+            ),
+          ],
           const SizedBox(height: 14),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size(44, 52)),

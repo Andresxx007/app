@@ -8,6 +8,7 @@ import '../features/agenda/agenda_screen.dart';
 import '../features/agenda/alarma_ring_screen.dart';
 import '../features/agenda/evento_form_screen.dart';
 import '../features/ajustes/acerca_screen.dart';
+import '../features/ajustes/permisos_screen.dart';
 import '../features/ajustes/privacidad_screen.dart';
 import '../features/ajustes/respaldo_screen.dart';
 import '../features/ajustes/salud_alarmas_screen.dart';
@@ -131,18 +132,18 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/alarma',
         builder: (context, state) {
-          final settings = state.extra as AlarmSettings?;
-          if (settings == null) {
-            return const Scaffold(
-              body: Center(child: Text('Alarma no disponible')),
-            );
-          }
-          return AlarmaRingScreen(settings: settings);
+          final extra = state.extra;
+          if (extra is! AlarmSettings) return const AlarmaRecoverScreen();
+          return AlarmaRingScreen(settings: extra);
         },
       ),
       GoRoute(
         path: '/ajustes/salud-alarmas',
         builder: (context, state) => const SaludAlarmasScreen(),
+      ),
+      GoRoute(
+        path: '/permisos',
+        builder: (context, state) => const PermisosScreen(),
       ),
       GoRoute(
         path: '/ajustes/respaldo',

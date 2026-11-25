@@ -9,7 +9,57 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/providers.dart';
 import '../../core/notifications/alarm_service.dart';
+import '../../core/security/secure_screen.dart';
 import 'agenda_providers.dart';
+
+/// `/alarma` sin datos (la app se recreó mientras sonaba): busca la alarma
+/// que suena y, si no hay ninguna, vuelve al inicio. Nunca queda en blanco.
+class AlarmaRecoverScreen extends ConsumerStatefulWidget {
+  const AlarmaRecoverScreen({super.key});
+
+  @override
+  ConsumerState<AlarmaRecoverScreen> createState() =>
+      _AlarmaRecoverScreenState();
+}
+
+class _AlarmaRecoverScreenState extends ConsumerState<AlarmaRecoverScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _recover();
+  }
+
+  Future<void> _recover() async {
+    AlarmSettings? ringing;
+    try {
+      ringing = await ref
+          .read(alarmServiceProvider)
+          .findRinging()
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      ringing = null;
+    }
+    if (!mounted) return;
+    if (ringing != null) {
+      context.go('/alarma', extra: ringing);
+    } else {
+      context.go('/splash');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.navyDeep,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.cyan),
+        ),
+      ),
+    );
+  }
+}
 
 /// Pantalla de aviso a pantalla completa.
 /// Se puede apagar o posponer sin desbloquear el PIN de la app.
@@ -29,13 +79,18 @@ class _AlarmaRingScreenState extends ConsumerState<AlarmaRingScreen> {
 
   Future<void> _leaveWithoutUnlocking() async {
     final phase = ref.read(authControllerProvider).phase;
-    if (phase == AuthPhase.unlocked) {
-      if (mounted) context.go('/agenda');
+    final deviceLocked = await AppWindow.isDeviceLocked();
+    if (!mounted) return;
+    if (phase == AuthPhase.unlocked && !deviceLocked) {
+      context.go('/agenda');
       return;
     }
-    // Quedamos en lock (sin entrar a la app) y mandamos la app al fondo.
-    if (mounted) context.go('/lock');
-    await SystemNavigator.pop();
+    // Primero al fondo: ninguna pantalla de la app debe quedar a la vista
+    // sobre el bloqueo del teléfono.
+    final moved = await AppWindow.moveToBack();
+    if (!mounted) return;
+    context.go(phase == AuthPhase.unlocked ? '/agenda' : '/lock');
+    if (!moved) await SystemNavigator.pop();
   }
 
   Future<void> _stop() async {

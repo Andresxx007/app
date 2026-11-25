@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -328,6 +329,33 @@ Future<void> exportWithPassphrase({
   } finally {
     db.dispose();
   }
+}
+
+/// Prueba [candidates] contra el respaldo cifrado [sourcePath] en otro isolate
+/// (cada intento tarda) y devuelve la primera que lo abre. Solo lee.
+Future<String?> firstPassphraseThatOpens(
+  String sourcePath,
+  List<String> candidates,
+) async {
+  if (candidates.isEmpty) return null;
+  await setupSqlCipherMainIsolate();
+  final tempDir = sqlite3.tempDirectory;
+  return Isolate.run(() {
+    setupSqlCipherBackgroundIsolate(tempDirectory: tempDir);
+    for (final c in candidates) {
+      final db = sqlite3.open(sourcePath, mode: OpenMode.readOnly);
+      try {
+        db.execute("PRAGMA key = '${DbKeyService.escapeSqlString(c)}'");
+        db.select('SELECT count(*) AS c FROM sqlite_master;');
+        return c;
+      } catch (_) {
+        // Código incorrecto: sigue con el próximo.
+      } finally {
+        db.dispose();
+      }
+    }
+    return null;
+  });
 }
 
 /// Abre un respaldo con contraseña y lo reexporta cifrado con la clave del dispositivo.

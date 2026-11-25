@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database.dart';
+import '../security/secure_screen.dart';
 import 'reminder_plan.dart';
 
 class AlarmService {
@@ -18,19 +19,27 @@ class AlarmService {
   static const maxOccurrences = 20;
 
   bool _ready = false;
+  final _initDone = Completer<void>();
   StreamSubscription<AlarmSettings>? _ringSub;
 
   Stream<AlarmSettings> get ringStream => Alarm.ringStream.stream;
 
+  /// Termina cuando [init] acabó (bien o mal).
+  Future<void> get whenInitialized => _initDone.future;
+
   Future<void> init() async {
-    if (kIsWeb) return;
-    await Alarm.init();
-    await Alarm.setWarningNotificationOnKill(
-      'Bitácora',
-      'Mantén la app abierta o sin restricciones de batería para que suenen las alarmas.',
-    );
-    _ready = true;
-    await cancelLegacyAlarmsOnce();
+    try {
+      if (kIsWeb) return;
+      await Alarm.init();
+      await Alarm.setWarningNotificationOnKill(
+        'Bitácora',
+        'Mantén la app abierta o sin restricciones de batería para que suenen las alarmas.',
+      );
+      _ready = true;
+      await cancelLegacyAlarmsOnce();
+    } finally {
+      if (!_initDone.isCompleted) _initDone.complete();
+    }
   }
 
   Future<void> requestPermissions() async {
@@ -137,7 +146,12 @@ class AlarmService {
 
   /// Alarma que ya está sonando (arranque en frío / FSI).
   Future<AlarmSettings?> findRinging() async {
-    if (!_ready || kIsWeb) return null;
+    if (kIsWeb) return null;
+    await whenInitialized.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () {},
+    );
+    if (!_ready) return null;
     final list = await Alarm.getAlarms();
     for (final a in list) {
       if (await Alarm.isRinging(a.id)) return a;
@@ -181,10 +195,13 @@ class AlarmService {
     final notif = await Permission.notification.status;
     final exact = await Permission.scheduleExactAlarm.status;
     final battery = await Permission.ignoreBatteryOptimizations.status;
+    final mic = await Permission.microphone.status;
     return {
       'notifications': notif.isGranted,
       'exactAlarms': exact.isGranted,
       'batteryUnrestricted': battery.isGranted,
+      'fullScreen': await AppWindow.canUseFullScreen(),
+      'microphone': mic.isGranted,
     };
   }
 

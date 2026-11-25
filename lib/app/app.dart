@@ -11,6 +11,7 @@ import '../core/providers.dart';
 import '../core/security/lock_timeout.dart';
 import '../core/security/secure_screen.dart';
 import '../features/agenda/agenda_providers.dart';
+import '../features/ajustes/permisos_screen.dart';
 import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -116,6 +117,20 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     ref.read(authControllerProvider.notifier).lock();
   }
 
+  static bool _insideApp(AuthState? s) =>
+      s != null && s.phase == AuthPhase.unlocked && !s.recoveryPending;
+
+  bool _permissionsShown = false;
+
+  /// Primera vez dentro de la app: pantalla de permisos (una sola vez).
+  Future<void> _maybeAskPermissions() async {
+    if (_permissionsShown) return;
+    if (!await PermisosOnboarding.pending()) return;
+    if (!mounted || _currentPath() == '/alarma') return;
+    _permissionsShown = true;
+    ref.read(goRouterProvider).push('/permisos');
+  }
+
   /// Respaldo automático si toca (solo con la base abierta).
   void _runAutoBackup() {
     final auth = ref.read(authControllerProvider);
@@ -138,6 +153,9 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           ref.read(agendaRepositoryProvider).rescheduleAllUpcoming();
           _runAutoBackup();
         });
+      }
+      if (_insideApp(next) && !_insideApp(prev)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskPermissions());
       }
     });
 

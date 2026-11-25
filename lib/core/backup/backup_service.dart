@@ -40,6 +40,15 @@ class BackupCheck {
   final int notes;
 }
 
+/// Ningún código o contraseña probado abre el archivo. SQLCipher no distingue
+/// «código equivocado» de «archivo que no es un respaldo».
+class BackupPassphraseException implements Exception {
+  const BackupPassphraseException();
+
+  @override
+  String toString() => 'No se pudo abrir el respaldo con ese código.';
+}
+
 /// Contraseñas a probar: el código normalizado y, por si es un respaldo viejo
 /// con contraseña propia, el texto tal cual.
 List<String> passphraseCandidates(String input) {
@@ -149,11 +158,7 @@ class BackupService {
           break;
         } catch (_) {}
       }
-      if (!opened) {
-        throw const FormatException(
-          'No se pudo abrir el respaldo. Revisa el código o el archivo.',
-        );
-      }
+      if (!opened) throw const BackupPassphraseException();
       final db = await openEncryptedRaw(staging.path, key);
       try {
         final row = db.select('PRAGMA user_version;');
@@ -309,12 +314,7 @@ class BackupService {
           break;
         } catch (_) {}
       }
-      if (!opened) {
-        throw FormatException(
-          'No se pudo abrir el respaldo. Revisa el código '
-          'o que el archivo sea un respaldo de Bitácora.',
-        );
-      }
+      if (!opened) throw const BackupPassphraseException();
       // Validar versión del staging
       final check = await openEncryptedRaw(staging.path, key);
       try {
@@ -404,6 +404,10 @@ class BackupService {
       if (importOk && await safety.exists()) await safety.delete();
     }
   }
+
+  /// Busca entre [similarRecoveryCodes] el que abre [path]. No toca la base.
+  Future<String?> findSimilarCode(String path, String typed) =>
+      firstPassphraseThatOpens(path, similarRecoveryCodes(typed));
 
   Future<int> databaseSizeBytes() async {
     final f = await databaseFile();

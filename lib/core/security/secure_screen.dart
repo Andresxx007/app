@@ -33,3 +33,55 @@ class SecureScreen {
     }
   }
 }
+
+/// Control de la ventana de la app sobre la pantalla de bloqueo (Android).
+class AppWindow {
+  AppWindow._();
+
+  static const _channel = MethodChannel('bo.jose.bitacora/secure_screen');
+
+  /// Manda la app al fondo sin cerrarla. `false` si no se pudo.
+  static Future<bool> moveToBack() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('moveToBack') ?? false;
+    } catch (e) {
+      debugPrint('AppWindow: $e');
+      return false;
+    }
+  }
+
+  /// Android 14+: ¿puede la alarma abrirse a pantalla completa?
+  static Future<bool> canUseFullScreen() async {
+    if (kIsWeb) return true;
+    try {
+      return await _channel.invokeMethod<bool>('canUseFullScreen') ?? true;
+    } catch (e) {
+      debugPrint('AppWindow: $e');
+      return true;
+    }
+  }
+
+  /// Abre el ajuste del sistema para la pantalla completa (o los de la app).
+  static Future<bool> openFullScreenSettings() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openFullScreenSettings') ??
+          false;
+    } catch (e) {
+      debugPrint('AppWindow: $e');
+      return false;
+    }
+  }
+
+  /// ¿El teléfono está con su bloqueo puesto?
+  static Future<bool> isDeviceLocked() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isDeviceLocked') ?? false;
+    } catch (e) {
+      debugPrint('AppWindow: $e');
+      return false;
+    }
+  }
+}

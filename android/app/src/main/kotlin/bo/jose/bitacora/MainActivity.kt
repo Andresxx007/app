@@ -1,8 +1,13 @@
 package bo.jose.bitacora
 
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -53,6 +58,38 @@ class MainActivity : FlutterFragmentActivity() {
                     "disable" -> {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         result.success(true)
+                    }
+                    "moveToBack" -> result.success(moveTaskToBack(true))
+                    "isDeviceLocked" -> {
+                        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                        result.success(km.isKeyguardLocked)
+                    }
+                    "canUseFullScreen" -> {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            val nm = getSystemService(NotificationManager::class.java)
+                            result.success(nm.canUseFullScreenIntent())
+                        } else {
+                            result.success(true)
+                        }
+                    }
+                    "openFullScreenSettings" -> {
+                        try {
+                            val intent = if (Build.VERSION.SDK_INT >= 34) {
+                                Intent(
+                                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    Uri.parse("package:$packageName"),
+                                )
+                            } else {
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:$packageName"),
+                                )
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }

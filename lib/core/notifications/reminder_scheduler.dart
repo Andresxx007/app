@@ -53,8 +53,14 @@ class PluginReminderScheduler implements ReminderScheduler {
     );
   }
 
+  Future<void> _pluginsReady() => Future.wait<void>([
+        _notifications.whenInitialized,
+        _alarms.whenInitialized,
+      ]).timeout(const Duration(seconds: 10), onTimeout: () => const []);
+
   @override
   Future<void> scheduleEvent(Event event) async {
+    await _pluginsReady();
     // Sin requestPermissions: Salud de alarmas / onboarding lo piden una vez.
     await _notifications.scheduleForEvent(
       event,
@@ -79,6 +85,7 @@ class PluginReminderScheduler implements ReminderScheduler {
     List<Event> events, {
     bool force = false,
   }) async {
+    await _pluginsReady();
     final prefs = await SharedPreferences.getInstance();
     final lastMs = prefs.getInt(_lastKey);
     if (!force && lastMs != null) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -14,11 +16,23 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _ready = false;
+  final _initDone = Completer<void>();
 
   /// Callback al tocar un aviso (`payload` tipo `event:<id>`).
   void Function(String? payload)? onNotificationTap;
 
+  /// Termina cuando [init] acabó (bien o mal).
+  Future<void> get whenInitialized => _initDone.future;
+
   Future<void> init() async {
+    try {
+      await _init();
+    } finally {
+      if (!_initDone.isCompleted) _initDone.complete();
+    }
+  }
+
+  Future<void> _init() async {
     if (kIsWeb) return;
 
     tzdata.initializeTimeZones();
