@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/theme.dart';
 import '../../core/db/database.dart';
 import '../../core/export/movements_csv.dart';
+import '../../core/money/money.dart';
+import '../../core/providers.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/safe_bottom.dart';
@@ -19,6 +21,7 @@ import '../espacios/space_filter_bar.dart';
 import '../espacios/space_providers.dart';
 import '../recibos/receipt_providers.dart';
 import 'data/finance_repository.dart';
+import 'data/movement_query.dart';
 import 'loan_providers.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
@@ -32,29 +35,71 @@ class MovimientosListScreen extends ConsumerStatefulWidget {
 }
 
 class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
-  String _query = '';
+  /// Movimientos que se piden por página a la base (1.10 B2).
+  static const _pageSize = 100;
+
+  String _text = '';
   String? _kindFilter; // null = todos
   int? _accountFilter;
   DateTime? _from;
   DateTime? _to;
-  int _visible = 50;
 
-  List<Transaction> _applyFilters(
-    List<Transaction> raw,
-    Map<int, Account> accMap,
-  ) {
-    return raw.where((t) {
-      final cur = accMap[t.accountId]?.currency ?? 'BOB';
-      return movementMatches(
-        tx: t,
-        query: _query,
-        currency: cur,
-        from: _from,
-        to: _to,
+  int _limit = _pageSize;
+  List<Transaction> _rows = const [];
+  bool _hasMore = false;
+  MovementTotals? _totals;
+  bool _loaded = false;
+  bool _failed = false;
+  int _seq = 0;
+
+  MovementQuery get _movementQuery => MovementQuery(
+        spaceId: ref.read(activeSpaceProvider),
+        text: _text,
         kindFilter: _kindFilter,
         accountId: _accountFilter,
+        from: _from,
+        to: _to,
       );
-    }).toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  /// Cambia un filtro y vuelve a la primera página.
+  void _apply(VoidCallback change) {
+    setState(() {
+      change();
+      _limit = _pageSize;
+    });
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final seq = ++_seq;
+    final search = MovementSearch(ref.read(databaseProvider));
+    final q = _movementQuery;
+    try {
+      final page = await search.page(q, limit: _limit);
+      final totals = await search.totals(q);
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _rows = page.rows;
+        _hasMore = page.hasMore;
+        _totals = totals;
+        _loaded = true;
+        _failed = false;
+      });
+    } catch (_) {
+      if (!mounted || seq != _seq) return;
+      setState(() => _failed = true);
+    }
+  }
+
+  void _loadMore() {
+    _limit += _pageSize;
+    _reload();
   }
 
   Future<void> _delete(Transaction t) async {
@@ -100,12 +145,12 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
   }
 
   /// Exporta lo que se ve (mismos filtros) como CSV para Excel.
-  Future<void> _exportCsv(
-    List<Transaction> raw,
-    Map<int, Account> accMap,
-  ) async {
+  Future<void> _exportCsv(Map<int, Account> accMap) async {
     final messenger = ScaffoldMessenger.of(context);
-    final list = _applyFilters(raw, accMap);
+    // Con los mismos filtros, pero todo el resultado (no solo la página).
+    final list =
+        await MovementSearch(ref.read(databaseProvider)).all(_movementQuery);
+    if (!mounted) return;
     if (list.isEmpty) {
       messenger.showSnackBar(
         const SnackBar(content: Text('No hay movimientos para exportar.')),
@@ -176,7 +221,7 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
       locale: const Locale('es', 'BO'),
     );
     if (picked == null) return;
-    setState(() {
+    _apply(() {
       final day = DateTime(picked.year, picked.month, picked.day);
       if (from) {
         _from = day;
@@ -185,13 +230,27 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
         _to = day;
         if (_from != null && _from!.isAfter(day)) _from = day;
       }
-      _visible = 50;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final txs = ref.watch(allTransactionsProvider);
+    // Cualquier cambio en movimientos (nuevo, editado, borrado, restaurado)
+    // vuelve a pedir lo que se ve.
+    ref.listen<AsyncValue<int>>(transactionsTickProvider, (_, next) {
+      if (next.hasValue) _reload();
+    });
+    ref.listen<int?>(activeSpaceProvider, (prev, next) {
+      if (prev != next) _apply(() {});
+    });
+    final AsyncValue<List<Transaction>> txs = _failed
+        ? AsyncError<List<Transaction>>(
+            'No se pudieron cargar los movimientos',
+            StackTrace.empty,
+          )
+        : _loaded
+            ? AsyncData(_rows)
+            : const AsyncLoading<List<Transaction>>();
     final accounts = ref.watch(accountsProvider);
     final accMap = {
       for (final b in accounts.asData?.value ?? <AccountBalance>[])
@@ -208,7 +267,7 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
           IconButton(
             tooltip: 'Exportar CSV (con los filtros actuales)',
             icon: const Icon(Icons.ios_share_rounded),
-            onPressed: () => _exportCsv(txs.asData?.value ?? const [], accMap),
+            onPressed: () => _exportCsv(accMap),
           ),
         ],
       ),
@@ -230,9 +289,8 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                 prefixIcon: Icon(Icons.search_rounded),
                 isDense: true,
               ),
-              onChanged: (v) => setState(() {
-                _query = v;
-                _visible = 50;
+              onChanged: (v) => _apply(() {
+                _text = v;
               }),
             ),
           ),
@@ -244,41 +302,36 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                 _FilterChip(
                   label: 'Todos',
                   selected: _kindFilter == null,
-                  onTap: () => setState(() {
+                  onTap: () => _apply(() {
                     _kindFilter = null;
-                    _visible = 50;
                   }),
                 ),
                 _FilterChip(
                   label: 'Gastos',
                   selected: _kindFilter == 'expense',
-                  onTap: () => setState(() {
+                  onTap: () => _apply(() {
                     _kindFilter = 'expense';
-                    _visible = 50;
                   }),
                 ),
                 _FilterChip(
                   label: 'Ingresos',
                   selected: _kindFilter == 'income',
-                  onTap: () => setState(() {
+                  onTap: () => _apply(() {
                     _kindFilter = 'income';
-                    _visible = 50;
                   }),
                 ),
                 _FilterChip(
                   label: 'Transfer.',
                   selected: _kindFilter == 'transfer',
-                  onTap: () => setState(() {
+                  onTap: () => _apply(() {
                     _kindFilter = 'transfer';
-                    _visible = 50;
                   }),
                 ),
                 _FilterChip(
                   label: 'Préstamos',
                   selected: _kindFilter == 'loan',
-                  onTap: () => setState(() {
+                  onTap: () => _apply(() {
                     _kindFilter = 'loan';
-                    _visible = 50;
                   }),
                 ),
                 _FilterChip(
@@ -289,9 +342,8 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                   onTap: () => _pickDate(from: true),
                   onClear: _from == null
                       ? null
-                      : () => setState(() {
+                      : () => _apply(() {
                             _from = null;
-                            _visible = 50;
                           }),
                 ),
                 _FilterChip(
@@ -302,9 +354,8 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                   onTap: () => _pickDate(from: false),
                   onClear: _to == null
                       ? null
-                      : () => setState(() {
+                      : () => _apply(() {
                             _to = null;
-                            _visible = 50;
                           }),
                 ),
               ],
@@ -334,14 +385,15 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                         ),
                       ),
                     ],
-                    onChanged: (v) => setState(() {
+                    onChanged: (v) => _apply(() {
                       _accountFilter = v;
-                      _visible = 50;
                     }),
                   ),
                 ),
               ),
             ),
+          if (_totals != null && _totals!.count > 0)
+            _TotalsHeader(totals: _totals!),
           Expanded(
             child: txs.when(
               loading: () =>
@@ -355,12 +407,12 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                 ),
               ),
               data: (raw) {
-                final list = _applyFilters(raw, accMap);
-                if (list.isEmpty) {
+                if (raw.isEmpty) {
                   return const Center(child: Text('Sin movimientos'));
                 }
-                final show = list.take(_visible).toList();
-                final hasMore = list.length > show.length;
+                final show = raw;
+                final hasMore = _hasMore;
+                final remaining = (_totals?.count ?? show.length) - show.length;
                 return ListView.separated(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, safeBottom(context) + 88),
                   itemCount: show.length + (hasMore ? 1 : 0),
@@ -369,11 +421,8 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                   itemBuilder: (context, i) {
                     if (hasMore && i == show.length) {
                       return TextButton(
-                        onPressed: () =>
-                            setState(() => _visible += 50),
-                        child: Text(
-                          'Ver más (${list.length - show.length})',
-                        ),
+                        onPressed: _loadMore,
+                        child: Text('Ver más ($remaining)'),
                       );
                     }
                     final t = show[i];
@@ -429,7 +478,16 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
                         );
                         return ok == true;
                       },
-                      onDismissed: (_) => _delete(t),
+                      onDismissed: (_) {
+                        // Sale de la lista en el acto; la base avisa después.
+                        setState(() {
+                          _rows = [
+                            for (final r in _rows)
+                              if (r.id != t.id) r,
+                          ];
+                        });
+                        _delete(t);
+                      },
                       child: ListTile(
                         onTap: () => showMovementDetail(
                           context,
@@ -485,6 +543,58 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
     );
   }
 
+}
+
+/// Cantidad y totales de lo filtrado, de una consulta agregada en la base
+/// (no suma solo la página que se ve).
+class _TotalsHeader extends StatelessWidget {
+  const _TotalsHeader({required this.totals});
+
+  final MovementTotals totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final currencies = totals.byCurrency.keys.toList()..sort();
+    final n = totals.count;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Semantics(
+        container: true,
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              n == 1 ? '1 movimiento' : '$n movimientos',
+              style: TextStyle(
+                color: tokens.mutedText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            for (final c in currencies)
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '+ ${Money.format(totals.byCurrency[c]!.income, c)}',
+                      style: TextStyle(color: tokens.income),
+                    ),
+                    const TextSpan(text: '  '),
+                    TextSpan(
+                      text: '− ${Money.format(totals.byCurrency[c]!.expense, c)}',
+                      style: TextStyle(color: tokens.expense),
+                    ),
+                  ],
+                ),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _FilterChip extends StatelessWidget {
