@@ -10,6 +10,7 @@ import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
+import 'fx_prompt.dart';
 import 'providers.dart';
 
 class CuentaFormScreen extends ConsumerStatefulWidget {
@@ -138,6 +139,8 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
     }
 
     setState(() => _saving = true);
+    final hadUsd = (ref.read(accountsProvider).asData?.value ?? const [])
+        .any((b) => b.account.currency == 'USD');
     try {
       await ref.read(financeRepositoryProvider).createAccount(
             name: name,
@@ -159,6 +162,12 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
           ),
         ),
       );
+      // Primera cuenta en dólares sin tipo de cambio: se ofrece guardarlo.
+      if (_currency == 'USD' && !hadUsd) {
+        final rates = await ref.read(fxServiceProvider).watchRates().first;
+        if (!rates.hasAny && mounted) await showFxPrompt(context);
+      }
+      if (!mounted) return;
       context.pop();
     } on DuplicateAccountException catch (e) {
       if (!mounted) return;

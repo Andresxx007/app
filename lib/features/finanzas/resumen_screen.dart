@@ -18,6 +18,7 @@ import '../../shared/widgets/money_text.dart';
 import '../hoy/hoy_card.dart';
 import 'data/finance_repository.dart';
 import 'dictado/dictation_sheet.dart';
+import 'fx_prompt.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
 
@@ -47,7 +48,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     AsyncValue<FxRates> rates,
     AsyncValue<List<AccountBalance>> accounts,
   ) {
-    if (_fxPromptShown) return;
+    if (_fxPromptShown || fxPromptShownThisSession) return;
     final r = rates.asData?.value;
     final list = accounts.asData?.value;
     if (r == null || list == null || r.hasAny || !mounted) return;
@@ -55,29 +56,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     _fxPromptShown = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Escribe el tipo de cambio'),
-          content: const Text(
-            'Tienes cuentas en dólares. Escribe el tipo de cambio de hoy para '
-            'ver tus totales en bolivianos. Bitácora no trae uno por defecto.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Más tarde'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Escribirlo'),
-            ),
-          ],
-        ),
-      );
-      if (go == true && mounted) {
-        context.push('/ajustes/tipo-cambio');
-      }
+      await showFxPrompt(context);
     });
   }
 
@@ -307,6 +286,13 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                       },
                     ),
                     const SizedBox(height: 12),
+
+                    // —— Primer gasto (solo hasta que exista un movimiento) ——
+                    if ((accounts.asData?.value.isNotEmpty ?? false) &&
+                        ref.watch(hasAnyTransactionProvider).asData?.value == false) ...[
+                      _FirstExpenseCard(onTap: () => _quickAdd(context)),
+                      const SizedBox(height: 12),
+                    ],
 
                     // —— Ingresos / gastos ——
                     month.when(
@@ -1200,6 +1186,48 @@ class _TxRow extends StatelessWidget {
                 signed: true,
                 income: income,
               ),
+      ),
+    );
+  }
+}
+
+/// «Registra tu primer gasto»: desaparece al existir un movimiento.
+class _FirstExpenseCard extends StatelessWidget {
+  const _FirstExpenseCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: t.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: t.accent.withValues(alpha: 0.5)),
+      ),
+      child: InkWell(
+        key: const Key('resumen-primer-gasto'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(Icons.edit_note_rounded, color: t.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  firstExpenseText,
+                  style: TextStyle(
+                    color: t.text,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

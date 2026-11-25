@@ -6,6 +6,11 @@ import '../../app/theme.dart';
 import '../../core/providers.dart';
 import '../ajustes/restore_flow.dart';
 
+/// Una línea en el registro: qué es Bitácora y dónde viven los datos (1.10 B1).
+const firstOpenLine =
+    'Bitácora guarda tus finanzas y tu agenda en este teléfono, cifradas. '
+    'Sin cuenta ni internet.';
+
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -145,7 +150,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       _restored
                           ? 'Crea un usuario y una contraseña para entrar. '
                               'Tu código de recuperación sigue siendo el mismo.'
-                          : 'Tus finanzas y notas quedan cifradas en este teléfono.',
+                          : firstOpenLine,
                       style: TextStyle(
                         color: tokens.mutedText,
                         fontWeight: FontWeight.w500,

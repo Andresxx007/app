@@ -181,6 +181,12 @@ final transactionsTickProvider = StreamProvider<int>((ref) {
       .map((_) => ++n);
 });
 
+/// ¿Existe al menos un movimiento (en cualquier espacio)? Una consulta de una fila.
+final hasAnyTransactionProvider = StreamProvider<bool>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.transactions)..limit(1)).watch().map((r) => r.isNotEmpty);
+});
+
 final monthSummaryProvider = FutureProvider<MonthSummary>((ref) async {
   // Refresca con cualquier cambio de cuentas o historial (no solo los últimos 20).
   ref.watch(accountsProvider);
