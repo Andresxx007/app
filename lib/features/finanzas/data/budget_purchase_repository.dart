@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/db/database.dart';
+import '../../../core/money/goal_projection.dart';
 import '../../../core/notifications/notification_service.dart';
 
 class BudgetProgress {
@@ -22,10 +23,30 @@ class BudgetProgress {
   bool get over => ratio >= 1;
 }
 
+/// Parte de una meta «apartada» que se resta de «Hoy puedes gastar»: lo
+/// ahorrado que no salió de ninguna cuenta (aportes virtuales o anteriores a
+/// la 1.7). Lo que ya salió de una cuenta como gasto no se cuenta dos veces.
+int goalReservedCents({required int savedCents, required int takenFromAccountsCents}) {
+  final v = savedCents - takenFromAccountsCents;
+  return v < 0 ? 0 : v;
+}
+
 class PurchaseView {
-  const PurchaseView(this.purchase);
+  const PurchaseView(
+    this.purchase, {
+    this.phrase,
+    this.reservedCents = 0,
+    this.contributionCount = 0,
+  });
 
   final PlannedPurchase purchase;
+
+  /// «A este ritmo llegas en marzo.»; nulo si no hay aportes.
+  final String? phrase;
+
+  /// Lo que esta meta resta de «Hoy puedes gastar» (0 si no está apartada).
+  final int reservedCents;
+  final int contributionCount;
 
   double get progress => purchase.targetPrice <= 0
       ? 0
@@ -147,12 +168,109 @@ GROUP BY t.category_id, a.currency
   Stream<List<PurchaseView>> watchPurchases({bool includeBought = false}) {
     return (_db.select(
       _db.plannedPurchases,
-    )..orderBy([(p) => OrderingTerm.asc(p.targetDate)])).watch().map((list) {
+    )..orderBy([(p) => OrderingTerm.asc(p.targetDate)])).watch().asyncMap((
+      list,
+    ) async {
       final filtered = includeBought
           ? list
           : list.where((p) => p.status == 'planned').toList();
-      return filtered.map(PurchaseView.new).toList();
+      final now = DateTime.now();
+      final out = <PurchaseView>[];
+      for (final p in filtered) {
+        final contribs = await contributionsOf(p.id);
+        final real = contribs
+            .where((c) => c.transactionId != null)
+            .fold<int>(0, (s, c) => s + c.amount);
+        out.add(
+          PurchaseView(
+            p,
+            contributionCount: contribs.length,
+            reservedCents: p.reserved && p.status == 'planned'
+                ? goalReservedCents(
+                    savedCents: p.savedSoFar,
+                    takenFromAccountsCents: real,
+                  )
+                : 0,
+            phrase: p.status == 'planned'
+                ? goalPhrase(
+                    targetCents: p.targetPrice,
+                    savedCents: p.savedSoFar,
+                    contributions: [
+                      for (final c in contribs)
+                        (date: c.date.toLocal(), cents: c.amount),
+                    ],
+                    now: now,
+                  )
+                : null,
+          ),
+        );
+      }
+      return out;
     });
+  }
+
+  Future<List<GoalContribution>> contributionsOf(int purchaseId) {
+    return (_db.select(_db.goalContributions)
+          ..where((c) => c.purchaseId.equals(purchaseId))
+          ..orderBy([(c) => OrderingTerm.asc(c.date)]))
+        .get();
+  }
+
+  /// La meta que antes se cumple con el ritmo actual (hasta 5 años), para la
+  /// frase de «Hoy». Nulo si ninguna tiene aportes.
+  Future<({String name, DateTime date})?> soonestGoal(DateTime now) async {
+    final goals = await (_db.select(_db.plannedPurchases)
+          ..where((p) => p.status.equals('planned')))
+        .get();
+    ({String name, DateTime date})? best;
+    for (final g in goals) {
+      if (g.targetPrice - g.savedSoFar <= 0) continue;
+      final contribs = await contributionsOf(g.id);
+      final date = projectGoalDate(
+        targetCents: g.targetPrice,
+        savedCents: g.savedSoFar,
+        contributions: [
+          for (final c in contribs) (date: c.date.toLocal(), cents: c.amount),
+        ],
+        now: now,
+      );
+      if (date == null || date.difference(now).inDays > goalTooLongDays) {
+        continue;
+      }
+      if (best == null || date.isBefore(best.date)) {
+        best = (name: g.name, date: date);
+      }
+    }
+    return best;
+  }
+
+  /// «Apartar»: reserva virtual. No crea movimientos ni toca ningún saldo.
+  Future<void> setReserved(int purchaseId, bool reserved) {
+    return (_db.update(_db.plannedPurchases)
+          ..where((p) => p.id.equals(purchaseId)))
+        .write(PlannedPurchasesCompanion(reserved: Value(reserved)));
+  }
+
+  /// Total apartado en bolivianos para restar de «Hoy puedes gastar». Solo
+  /// metas en Bs: el presupuesto del mes es en Bs.
+  Future<int> reservedForGoalsCents() async {
+    final goals = await (_db.select(_db.plannedPurchases)
+          ..where((p) => p.reserved.equals(true))
+          ..where((p) => p.status.equals('planned'))
+          ..where((p) => p.currency.equals('BOB')))
+        .get();
+    var total = 0;
+    for (final g in goals) {
+      final contribs = await contributionsOf(g.id);
+      final real = contribs
+          .where((c) => c.transactionId != null)
+          .fold<int>(0, (s, c) => s + c.amount);
+      total += goalReservedCents(
+        savedCents: g.savedSoFar,
+        takenFromAccountsCents: real,
+      );
+    }
+    return total;
   }
 
   Future<int> createPurchase({
@@ -214,7 +332,11 @@ GROUP BY t.category_id, a.currency
     int? accountId,
     DateTime? date,
   }) {
+    if (amount <= 0) {
+      throw ArgumentError('El aporte debe ser mayor a cero');
+    }
     return _db.transaction(() async {
+      final when = (date ?? DateTime.now()).toUtc();
       final p = await (_db.select(
         _db.plannedPurchases,
       )..where((x) => x.id.equals(purchaseId))).getSingle();
@@ -223,19 +345,30 @@ GROUP BY t.category_id, a.currency
             ..where((x) => x.id.equals(purchaseId)))
           .write(PlannedPurchasesCompanion(savedSoFar: Value(next)));
 
+      int? txId;
       if (accountId != null) {
-        await _db
+        txId = await _db
             .into(_db.transactions)
             .insert(
               TransactionsCompanion.insert(
                 accountId: accountId,
                 kind: 'expense',
                 amount: amount,
-                date: (date ?? DateTime.now()).toUtc(),
+                date: when,
                 note: Value('Ahorro para ${p.name}'),
               ),
             );
       }
+      await _db
+          .into(_db.goalContributions)
+          .insert(
+            GoalContributionsCompanion.insert(
+              purchaseId: purchaseId,
+              amount: amount,
+              date: when,
+              transactionId: Value(txId),
+            ),
+          );
     });
   }
 

@@ -69,6 +69,9 @@ class ComprasScreen extends ConsumerWidget {
                 dark: dark,
                 onSave: () => _addSavings(context, ref, v),
                 onBought: () => _markBought(context, ref, v),
+                onReserve: (on) => ref
+                    .read(budgetPurchaseRepositoryProvider)
+                    .setReserved(v.purchase.id, on),
               ).animate().fadeIn(delay: (40 * i).ms);
             },
           );
@@ -361,29 +364,30 @@ class _PurchaseCard extends StatelessWidget {
     required this.dark,
     required this.onSave,
     required this.onBought,
+    required this.onReserve,
   });
 
   final PurchaseView view;
   final bool dark;
   final VoidCallback onSave;
   final VoidCallback onBought;
+  final ValueChanged<bool> onReserve;
 
   @override
   Widget build(BuildContext context) {
     final p = view.purchase;
-    final accent = dark ? AppColors.teal : AppColors.royal;
+    final t = context.tokens;
     final due = p.targetDate?.toLocal();
+    final canReserve = p.currency == 'BOB';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF0A3366) : Colors.white,
+          color: t.cardSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4),
-          ),
+          border: Border.all(color: t.cardBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,12 +396,16 @@ class _PurchaseCard extends StatelessWidget {
               p.name,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
+                    color: t.text,
                   ),
             ),
             if (due != null)
               Text(
                 'Meta: ${DateFormat('d MMM y', 'es_BO').format(due)}',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: t.mutedText),
               ),
             const SizedBox(height: 10),
             ClipRRect(
@@ -405,8 +413,8 @@ class _PurchaseCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: view.progress,
                 minHeight: 8,
-                color: accent,
-                backgroundColor: accent.withValues(alpha: 0.15),
+                color: t.accent,
+                backgroundColor: t.chipFill,
               ),
             ),
             const SizedBox(height: 8),
@@ -416,10 +424,42 @@ class _PurchaseCard extends StatelessWidget {
               ' · faltan ${Money.format(view.remaining, p.currency)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
+                    color: t.text,
                   ),
             ),
-            const SizedBox(height: 8),
-            Row(
+            if (view.phrase != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                view.phrase!,
+                key: const ValueKey('goal-phrase'),
+                style: TextStyle(color: t.mutedText),
+              ),
+            ],
+            const SizedBox(height: 4),
+            if (canReserve) ...[
+              SwitchListTile.adaptive(
+                key: const ValueKey('goal-reserve'),
+                contentPadding: EdgeInsets.zero,
+                value: p.reserved,
+                onChanged: onReserve,
+                title: const Text('Apartar'),
+                subtitle: Text(
+                  p.reserved && view.reservedCents > 0
+                      ? 'Apartado: ${Money.format(view.reservedCents, p.currency)}. '
+                          'Apartar no mueve tu dinero: solo lo descuenta de lo que puedes gastar.'
+                      : 'Apartar no mueve tu dinero: solo lo descuenta de lo que puedes gastar.',
+                  style: TextStyle(color: t.mutedText),
+                ),
+              ),
+            ] else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'Apartar solo funciona con metas en bolivianos.',
+                  style: TextStyle(color: t.mutedText),
+                ),
+              ),
+            Wrap(
               children: [
                 TextButton(onPressed: onSave, child: const Text('Ahorrar')),
                 TextButton(

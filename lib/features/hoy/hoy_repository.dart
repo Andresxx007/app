@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../core/db/database.dart';
+import '../../core/money/goal_projection.dart';
 import '../../core/money/daily_allowance.dart';
 import '../agenda/data/agenda_repository.dart';
 import '../finanzas/data/budget_purchase_repository.dart';
@@ -54,7 +55,11 @@ class HoyBudget {
     required this.spentCents,
     required this.daysLeft,
     required this.allowanceCents,
+    this.reservedCents = 0,
   });
+
+  /// Total de metas «apartadas» que ya se restó de [allowanceCents].
+  final int reservedCents;
 
   final int limitCents;
   final int spentCents;
@@ -294,7 +299,10 @@ GROUP BY a.currency, t.kind
         pendingFixed += r.amount * recurringDatesLeftInMonth(r, today).length;
       }
       final daysLeft = daysLeftInMonth(today);
+      final reserved =
+          await BudgetPurchaseRepository(_db).reservedForGoalsCents();
       budget = HoyBudget(
+        reservedCents: reserved,
         limitCents: limit,
         spentCents: spent,
         daysLeft: daysLeft,
@@ -302,8 +310,7 @@ GROUP BY a.currency, t.kind
           monthlyBudgetCents: limit,
           spentThisMonthCents: spent,
           pendingFixedCents: pendingFixed,
-          // Se completa en la 1.7 («apartar» metas).
-          reservedForGoalsCents: 0,
+          reservedForGoalsCents: reserved,
           daysLeftInclToday: daysLeft,
         ),
       );
@@ -335,8 +342,12 @@ LIMIT 2
         )
         .get();
 
+    final goal = await BudgetPurchaseRepository(_db).soonestGoal(now);
     final phrases = narrate(
       NarratorInput(
+        goal: goal == null
+            ? null
+            : NarratorGoal(name: goal.name, monthLabel: goalMonthLabel(goal.date, now)),
         topCategories: [
           for (final r in topRows)
             NarratorCategory(r.read<String>('name'), r.read<int>('total')),

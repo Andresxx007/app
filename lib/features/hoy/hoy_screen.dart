@@ -299,6 +299,16 @@ class _BudgetSection extends StatelessWidget {
           style: theme.textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
+        if (budget.reservedCents > 0) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Ya se restó lo apartado para tus metas: '
+            '${Money.format(budget.reservedCents, 'BOB')}. '
+            'Apartar no mueve tu dinero.',
+            key: const ValueKey('hoy-reserved'),
+            style: theme.textTheme.bodySmall?.copyWith(color: tokens.mutedText),
+          ),
+        ],
         const SizedBox(height: 6),
         Text(
           'No incluye gastos de categorías sin presupuesto.',

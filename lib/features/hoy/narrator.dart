@@ -1,4 +1,4 @@
-﻿import '../../core/money/money.dart';
+import '../../core/money/money.dart';
 
 /// Monto con el formato de la app, sin espacios de más (720,00 Bs).
 String _m(int cents, String currency) =>
@@ -40,12 +40,22 @@ class NarratorBudget {
   final int daysLeft;
 }
 
+/// Meta que antes se cumple con el ritmo actual (dato para una frase).
+class NarratorGoal {
+  const NarratorGoal({required this.name, required this.monthLabel});
+  final String name;
+  final String monthLabel;
+}
+
 class NarratorInput {
   const NarratorInput({
     this.topCategories = const [],
     this.budget,
     this.loansDueTomorrow = const [],
+    this.goal,
   });
+
+  final NarratorGoal? goal;
 
   /// Categorías con más gasto del mes, de mayor a menor (en Bs).
   final List<NarratorCategory> topCategories;
@@ -57,7 +67,7 @@ class NarratorInput {
 ///
 /// Reglas (sección 6 de la especificación): máximo 3 frases, solo si el dato
 /// existe, sin adjetivos ni juicios. Orden: lo que vence mañana, el
-/// presupuesto y, al final, las categorías.
+/// presupuesto, la meta más cercana y, al final, las categorías.
 List<String> narrate(NarratorInput input) {
   final out = <String>[];
 
@@ -89,6 +99,11 @@ List<String> narrate(NarratorInput input) {
             : 'Te quedan $days días y $rest del presupuesto.',
       );
     }
+  }
+
+  final g = input.goal;
+  if (g != null && g.name.trim().isNotEmpty) {
+    out.add('A este ritmo llegas a «${g.name.trim()}» en ${g.monthLabel}.');
   }
 
   final cats = input.topCategories.where((c) => c.cents > 0).toList();

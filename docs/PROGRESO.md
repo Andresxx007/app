@@ -45,7 +45,7 @@ antes de cada commit · nada de ✅ sin ejecutar.
 | 1.7-0 Plan | hecho | Este documento |
 | 1.7-1 Migración 8→9 | hecho | `test/migration_8_to_9_test.dart` (5 pruebas) |
 | 1.7-2 Espacios | hecho | 359 pruebas en verde; `test/spaces_test.dart` (15), `test/spaces_widgets_test.dart` (3). Sin probar en teléfono real. Notas: los préstamos no tienen espacio (sus movimientos nacen en Personal y «Hoy» muestra los préstamos siempre); el selector y el filtro solo aparecen si hay más de un espacio; el filtro activo se recuerda y vuelve a «Todo» si ese espacio se archiva. |
-| 1.7-3 Metas y apartar | pendiente | |
+| 1.7-3 Metas y apartar | hecho | 378 pruebas en verde; `goal_projection_test` (3 casos a mano: 45 días → enero de 2027; mínimo 7 días → diciembre; ventana de 90 días y más de 5 años), `goals_test`, `goals_widgets_test`. Sin probar en teléfono real. Decisiones: (1) la ventana de ritmo es inclusiva (`!isBefore`); el seudocódigo de la especificación usa `isAfter` y dejaría fuera el primer aporte cuando la ventana nace en él; (2) lo apartado = lo ahorrado que no salió de una cuenta (aportes virtuales o previos a la 1.7), para no descontarlo dos veces; (3) «Apartar» solo en metas en Bs, porque el presupuesto del mes es en Bs; (4) cada aporte (también con descuento de cuenta) queda en `GoalContributions`. |
 | 1.7-4 Libro de dólares | pendiente | |
 | 1.7-5 Recibos | pendiente | |
 | 1.7-6 Cierre 1.7 (APK 1.7.0+28) | pendiente | |

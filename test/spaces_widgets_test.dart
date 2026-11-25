@@ -34,16 +34,18 @@ void main() {
           supportedLocales: appSupportedLocales,
           localizationsDelegates: appLocalizationsDelegates,
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           home: screen,
         ),
       ),
     );
-    await tester
-        .runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -68,7 +70,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Pris Studio');
     await tester.tap(find.text('Guardar'));
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Pris Studio'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -77,15 +81,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'pris studio');
     await tester.tap(find.text('Guardar'));
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Ya tienes un espacio con ese nombre.'), findsOneWidget);
     await unmount(tester);
     await db.close();
   });
 
-  testWidgets('Selector y filtro aparecen solo con más de un espacio',
-      (tester) async {
+  testWidgets('Selector y filtro aparecen solo con más de un espacio', (
+    tester,
+  ) async {
     await pump(
       tester,
       Scaffold(
