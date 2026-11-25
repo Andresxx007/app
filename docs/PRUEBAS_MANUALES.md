@@ -325,7 +325,7 @@ Movimientos (mejor con muchos movimientos reales):
 
 Patrimonio y dólares:
 
-- [ ] Con compras en el libro de dólares y un tipo de cambio guardado, en Inversiones → «Patrimonio neto» sale «Ganancia por el cambio del dólar (no realizada): +/- …» con la fecha del cambio y la frase «Sin esa ganancia, tu patrimonio sería…». Sin tipo de cambio, o sin libro, no sale.
+- [ ] Con compras en el libro de dólares y un tipo de cambio guardado, en Inversiones → «Patrimonio neto» sale «Ganancia por el cambio del dólar (no realizada): +/- …» con la fecha del cambio y la frase «Sin esa ganancia, tu patrimonio sería…». Solo sale si el libro cubre justo el saldo en USD de mis cuentas; si cubre menos, dice «Tu libro de dólares cubre … de …» y no muestra la ganancia. Sin tipo de cambio, o sin libro, no sale nada.
 - [ ] La cifra coincide con la del libro de Dólares («Ganancia por el cambio»).
 
 Primera apertura (mejor en un teléfono o perfil limpio):

@@ -13,6 +13,8 @@ class FxUnrealized {
   const FxUnrealized({
     required this.gainBobCents,
     required this.rateE4,
+    required this.bookCents,
+    required this.accountsCents,
     this.rateDate,
   });
 
@@ -24,6 +26,16 @@ class FxUnrealized {
 
   /// Fecha en que se guardó ese tipo de cambio.
   final DateTime? rateDate;
+
+  /// Dólares que hay en el libro (centavos de USD).
+  final int bookCents;
+
+  /// Saldo en USD de tus cuentas (centavos de USD).
+  final int accountsCents;
+
+  /// El libro cubre justo lo que tienes en cuentas en dólares: solo entonces la
+  /// ganancia del libro describe a tu patrimonio sin dudas.
+  bool get coversAccounts => bookCents == accountsCents;
 }
 
 /// Suma la ganancia de los libros dados. Nulo si no hay tipo de cambio
@@ -32,19 +44,28 @@ class FxUnrealized {
 FxUnrealized? fxUnrealizedFrom(
   Iterable<FxSummary> summaries, {
   required int? rateE4,
+  required int accountsCents,
   DateTime? rateDate,
 }) {
   if (rateE4 == null || rateE4 <= 0) return null;
   var any = false;
   var gain = 0;
+  var book = 0;
   for (final s in summaries) {
+    book += s.bookCents;
     final g = s.gainBobCents;
     if (g == null) continue;
     any = true;
     gain += g;
   }
   if (!any) return null;
-  return FxUnrealized(gainBobCents: gain, rateE4: rateE4, rateDate: rateDate);
+  return FxUnrealized(
+    gainBobCents: gain,
+    rateE4: rateE4,
+    rateDate: rateDate,
+    bookCents: book,
+    accountsCents: accountsCents,
+  );
 }
 
 String _clean(String s) => s.replaceAll('\u00a0', ' ').trim();
@@ -52,6 +73,16 @@ String _clean(String s) => s.replaceAll('\u00a0', ' ').trim();
 /// «+610,00 Bs» o «-610,00 Bs».
 String fxSignedBs(int cents) =>
     '${cents < 0 ? '-' : '+'}${_clean(Money.format(cents.abs(), 'BOB'))}';
+
+/// Cuando el libro no coincide con las cuentas en dólares no se muestra la
+/// ganancia ni la frase del patrimonio: se dice cuánto cubre el libro.
+String fxCoverageNote(FxUnrealized u) {
+  String usd(int c) => _clean(Money.format(c, 'USD'));
+  if (u.bookCents < u.accountsCents) {
+    return 'Tu libro de dólares cubre ${usd(u.bookCents)} de ${usd(u.accountsCents)}';
+  }
+  return 'Tu libro de dólares tiene ${usd(u.bookCents)} y tus cuentas ${usd(u.accountsCents)}';
+}
 
 String fxUnrealizedLabel(FxUnrealized u) =>
     'Ganancia por el cambio del dólar (no realizada): '
@@ -77,11 +108,16 @@ final fxUnrealizedProvider = Provider<FxUnrealized?>((ref) {
     final s = ref.watch(fxSummaryProvider(asset)).asData?.value;
     if (s != null) summaries.add(s);
   }
+  final accounts = ref.watch(accountsProvider).asData?.value ?? const [];
+  final accountsUsd = accounts
+      .where((b) => b.account.currency == 'USD' && !b.account.archived)
+      .fold<int>(0, (s, b) => s + b.balance);
   final rates = ref.watch(fxRatesProvider).asData?.value;
   final kind = rates?.activeKind(ref.watch(financePrefsProvider).fxKind);
   return fxUnrealizedFrom(
     summaries,
     rateE4: rate,
+    accountsCents: accountsUsd,
     rateDate: kind == null ? null : rates?.updatedAt(kind),
   );
 });

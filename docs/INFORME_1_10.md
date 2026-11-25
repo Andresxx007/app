@@ -107,3 +107,21 @@ Antes (1.9) la lista cargaba todo el historial: 384 ms en la PC. En el teléfono
   con tus datos reales, se paginan igual que «Movimientos».
 - **Pruebas en el teléfono:** `docs/PRUEBAS_MANUALES.md`, sección 1.10, en el orden indicado (instalar encima con
   respaldo hecho → activar captura → marcar apps → pago de Bs 1 entre tus cuentas → «Por confirmar»).
+## 6. Ajuste 1.10.1+32 (patrimonio)
+
+Pedido por el dueño tras revisar el informe. Único cambio: la ganancia por el cambio del dólar y la frase «Sin esa
+ganancia, tu patrimonio sería…» solo se muestran si el libro de dólares (USD + USDT) cubre **justo** el saldo en USD
+de las cuentas (no archivadas). Si cubre menos: «Tu libro de dólares cubre 300,00 USD de 500,00 USD». Si el libro
+tiene más que las cuentas (o hay libro y ninguna cuenta en dólares): «Tu libro de dólares tiene 300,00 USD y tus
+cuentas 100,00 USD». Pruebas: 16 en 	est/fx_unrealized_test.dart (5 nuevas: cobertura exacta, parcial, libro mayor y
+las dos de pantalla). 613 pruebas en verde, analyze sin avisos. Esquema, permisos y firma sin cambios.
+
+| APK | Tamaño | SHA256 |
+|---|---|---|
+| 1.10.1+32 universal | 85,1 MB | `0EF63A2D07AF79BF765D9F670371C1A97E13E02A1CF5C01E8383029F53BB4361` |
+| 1.10.1+32 arm64-v8a (**para el Poco**) | 31,1 MB | `FCB9976D8080C5B01FCB5FCC10A4C72E7900D3E6D00EFA3919E17255A931AE1A` |
+
+Verificado: misma firma (`6741c005…cc24`), mismos 17 permisos que la 1.10.0+31, sin `CAMERA`. La 1.10.0+31 queda
+en `dist/` sin tocar. **Aviso de instalación:** Flutter suma 2000 al `versionCode` de los APK por arquitectura
+(el arm64 de esta versión es 2032), así que una vez instalado el arm64 ya no se puede instalar encima el universal
+(sería «bajar de versión»). En el Poco usa siempre el arm64-v8a.

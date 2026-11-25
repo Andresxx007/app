@@ -5,6 +5,13 @@ y los informes por versión en `docs/INFORME_*.md`. Nada de lo marcado aquí se
 probó todavía en el Poco X8 Pro salvo que lo diga: la lista de pruebas está en
 `docs/PRUEBAS_MANUALES.md`.
 
+## 1.10.1+32 — Ajuste del patrimonio
+
+- La ganancia por el cambio del dólar y la frase «Sin esa ganancia, tu patrimonio
+  sería…» solo se muestran cuando el libro de dólares cubre justo el saldo en
+  dólares de tus cuentas. Si el libro cubre solo una parte, dice «Tu libro de
+  dólares cubre X de Y» (o «tiene X y tus cuentas Y» si el libro es mayor).
+
 ## 1.10.0+31 — Candidata de uso diario (esquema 10, sin cambios)
 
 - **Captura automática, completa**: los pagos que llegan como notificación de

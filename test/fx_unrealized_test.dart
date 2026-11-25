@@ -8,7 +8,7 @@ import 'package:bitacora/core/providers.dart';
 import 'package:bitacora/features/dolares/fx_ledger_repository.dart';
 import 'package:bitacora/features/dolares/fx_unrealized.dart';
 import 'package:bitacora/features/finanzas/inversiones_screen.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,11 +39,17 @@ void main() {
     ledger = FxLedgerRepository(db);
   });
 
-  Future<FxUnrealized?> compute({int? rateE4, DateTime? at}) async {
+  Future<FxUnrealized?> compute({int? rateE4, DateTime? at, int? accounts}) async {
     final summaries = [
       for (final a in FxLedgerRepository.assets) await ledger.summary(a, rateE4),
     ];
-    return fxUnrealizedFrom(summaries, rateE4: rateE4, rateDate: at);
+    final book = summaries.fold<int>(0, (s, x) => s + x.bookCents);
+    return fxUnrealizedFrom(
+      summaries,
+      rateE4: rateE4,
+      rateDate: at,
+      accountsCents: accounts ?? book,
+    );
   }
 
   group('tres casos hechos a mano', () {
@@ -120,20 +126,65 @@ void main() {
       gainBobCents: 2400,
       rateE4: 69600,
       rateDate: DateTime(2026, 11, 23, 15),
+      bookCents: 10000,
+      accountsCents: 10000,
     );
     final text = fxUnrealizedDetail(u, netWorthBobCents: 1000000); // 10.000,00
     expect(text, contains('Con el cambio de Bs 6,96 del 23 nov 2026.'));
     expect(text, contains('Sin esa ganancia, tu patrimonio sería 9.976,00 Bs.'));
     final neg = fxUnrealizedDetail(
-      FxUnrealized(gainBobCents: -15000, rateE4: 90000),
+      FxUnrealized(
+        gainBobCents: -15000,
+        rateE4: 90000,
+        bookCents: 5000,
+        accountsCents: 5000,
+      ),
       netWorthBobCents: 100000,
     );
     expect(neg, contains('sería 1.150,00 Bs.'));
     expect(neg, isNot(contains(' del ')));
   });
 
+  group('cobertura del libro', () {
+    test('cubre justo las cuentas: se puede hablar del patrimonio', () async {
+      await ledger.addLot(asset: 'USD', date: day, qtyCents: 30000, rateE4: 69000);
+      final u = (await compute(rateE4: 70000, accounts: 30000))!;
+      expect(u.coversAccounts, isTrue);
+    });
+
+    test('cubre solo una parte: dice cuánto cubre', () async {
+      await ledger.addLot(asset: 'USD', date: day, qtyCents: 30000, rateE4: 69000);
+      final u = (await compute(rateE4: 70000, accounts: 50000))!;
+      expect(u.coversAccounts, isFalse);
+      expect(fxCoverageNote(u),
+          'Tu libro de dólares cubre 300,00 USD de 500,00 USD');
+    });
+
+    test('el libro tiene más que las cuentas: también se avisa', () async {
+      await ledger.addLot(asset: 'USD', date: day, qtyCents: 30000, rateE4: 69000);
+      final u = (await compute(rateE4: 70000, accounts: 10000))!;
+      expect(u.coversAccounts, isFalse);
+      expect(fxCoverageNote(u),
+          'Tu libro de dólares tiene 300,00 USD y tus cuentas 100,00 USD');
+    });
+  });
+
   group('en la tarjeta de patrimonio', () {
-    Future<void> seedBase({bool rate = true, bool lots = true}) async {
+    Future<void> seedBase({
+      bool rate = true,
+      bool lots = true,
+      int usdAccount = 30000,
+    }) async {
+      if (usdAccount > 0) {
+        await db.into(db.accounts).insert(
+              AccountsCompanion.insert(
+                name: 'Dólares',
+                type: 'cash',
+                currency: 'USD',
+                initialBalance: Value(usdAccount),
+              ),
+            );
+      }
       await db.into(db.investments).insert(
             InvestmentsCompanion.insert(
               name: 'Plazo fijo',
@@ -199,6 +250,32 @@ void main() {
       expect(find.textContaining('del 23 nov 2026'), findsOneWidget);
       expect(find.textContaining('Sin esa ganancia, tu patrimonio sería'),
           findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('el libro cubre solo una parte: ni ganancia ni frase de patrimonio',
+        (tester) async {
+      await tester.runAsync(() => seedBase(usdAccount: 50000));
+      await pump(tester);
+      expect(
+        find.text('Tu libro de dólares cubre 300,00 USD de 500,00 USD'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('nw-fx-gain')), findsNothing);
+      expect(find.textContaining('Ganancia por el cambio del dólar'), findsNothing);
+      expect(find.textContaining('Sin esa ganancia'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('dólares en el libro pero ninguna cuenta en dólares: avisa',
+        (tester) async {
+      await tester.runAsync(() => seedBase(usdAccount: 0));
+      await pump(tester);
+      expect(
+        find.text('Tu libro de dólares tiene 300,00 USD y tus cuentas 0,00 USD'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Sin esa ganancia'), findsNothing);
       await unmount(tester);
     });
 

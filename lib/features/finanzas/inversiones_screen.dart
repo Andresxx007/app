@@ -261,7 +261,19 @@ class _NetWorthCard extends StatelessWidget {
               ),
             ),
           ],
-          if (fx != null) ...[
+          if (fx != null && !fx!.coversAccounts) ...[
+            const SizedBox(height: 10),
+            Text(
+              fxCoverageNote(fx!),
+              key: const ValueKey('nw-fx-coverage'),
+              style: const TextStyle(
+                color: AppColors.heroMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (fx != null && fx!.coversAccounts) ...[
             const SizedBox(height: 10),
             Text(
               fxUnrealizedLabel(fx!),
