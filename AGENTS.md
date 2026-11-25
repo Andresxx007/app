@@ -46,7 +46,7 @@ Flujo de acceso: `splash → (dbError | needsSetup | locked) → unlocked`. La r
 9. Toda operación que muestra un diálogo del sistema (permisos) o programa alarmas/avisos va **fuera** de `_db.transaction`. La transacción hace solo escrituras SQL.
 
 **Seguridad y privacidad**
-10. La app **casi no usa internet**. Única excepción (v1.4): el botón «Consultar BCB» del tipo de cambio, que hace **una** consulta HTTPS a la página pública del BCB cuando el usuario lo pulsa (permiso `INTERNET`, sin enviar datos del usuario). No añadir dependencias que hagan peticiones de red ni analíticas. No cargar fuentes ni imágenes remotas.
+10. La app **casi no usa internet**. Única excepción (v1.4): el botón «Consultar BCB» del tipo de cambio, que hace **una** consulta HTTPS a la página pública del BCB cuando el usuario lo pulsa (permiso `INTERNET`, sin enviar datos del usuario). No añadir dependencias que hagan peticiones de red ni analíticas. No cargar fuentes ni imágenes remotas. `INTERNET` es solo para ese botón: nada que maneje datos del usuario usa la red (la captura automática —`lib/core/capture/` y el paquete nativo `capture/`— no puede tener código de red; un test lo vigila).
 11. Nada de `print`/`debugPrint` con montos, nombres de personas, notas, usuario, PIN ni contraseña.
 12. No mostrar `$e` crudo al usuario (puede revelar rutas). Mensaje amable en pantalla, detalle solo en un log local.
 13. Todo respaldo sale **cifrado con el código de recuperación** (24 caracteres, se muestra una vez, guardado en el Keystore) y el temporal se borra al terminar. El CSV de movimientos es la única exportación en claro y la inicia el usuario a mano.

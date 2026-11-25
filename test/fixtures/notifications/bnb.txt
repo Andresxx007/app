@@ -1,0 +1,5 @@
+app: BNB
+paquete: (?)
+título: Abono Recibido
+texto: Recibiste un abono de QUISPE MAMANI ANA MARIA por 1.00 bolivianos.
+esperado: 1,00 BOB recibido | QUISPE MAMANI ANA MARIA

@@ -1,0 +1,12 @@
+app: Yolo Pago
+paquete: (?)
+título: Recibiste un Pago
+texto: Recibiste Bs 1.00 de sin nombre
+esperado: 1,00 BOB recibido | —
+---
+# Variante: así se ve en la captura (el texto termina en «de», sin nada después).
+app: Yolo Pago
+paquete: (?)
+título: Recibiste un Pago
+texto: Recibiste Bs 1.00 de
+esperado: 1,00 BOB recibido | —

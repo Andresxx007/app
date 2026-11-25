@@ -1,0 +1,5 @@
+app: GanaMóvil
+paquete: (?)
+título: Banco Ganadero
+texto: Recibiste Bs 1,00 en la cuenta que termina en *0000.
+esperado: 1,00 BOB recibido | —

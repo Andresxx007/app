@@ -1,0 +1,5 @@
+app: Banco BISA S.A.
+paquete: (?)
+título: Abono QR
+texto: Recibiste un abono, en tu cuenta XXXXXX0000, de ANA MARIA QUISPE MAMANI, por Bs.35.00
+esperado: 35,00 BOB recibido | ANA MARIA QUISPE MAMANI

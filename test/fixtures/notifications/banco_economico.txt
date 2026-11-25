@@ -1,0 +1,5 @@
+app: Banco Económico
+paquete: (?)
+título: Pago QR recibido
+texto: Recibiste un pago por Bs1, de QUISPE MAMANI ANA MARIA en la cuenta: CA:0000000000
+esperado: 1,00 BOB recibido | QUISPE MAMANI ANA MARIA

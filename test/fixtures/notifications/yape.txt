@@ -1,0 +1,5 @@
+app: Yape
+paquete: (?)
+título: Recibiste un yapeo
+texto: QR DE QUISPE MAMANI ANA MARIA te envió Bs. 1.00
+esperado: 1,00 BOB recibido | QUISPE MAMANI ANA MARIA
