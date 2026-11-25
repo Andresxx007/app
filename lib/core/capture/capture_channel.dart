@@ -20,6 +20,13 @@ abstract class CaptureChannel {
   Future<List<SeenApp>> seenApps();
   Future<void> setSelected(String package, bool selected);
 
+  /// Notificaciones de apps marcadas que esperan ser procesadas (vacío si la
+  /// captura está apagada).
+  Future<List<QueuedNotification>> peekQueue();
+
+  /// Quita de la cola lo que ya se procesó.
+  Future<void> ackQueue(List<String> ids);
+
   Future<void> diagnosticStart();
   Future<void> diagnosticStop();
   Future<List<DiagnosticEntry>> diagnosticEntries();
@@ -96,6 +103,34 @@ class MethodCaptureChannel implements CaptureChannel {
       'package': package,
       'selected': selected,
     });
+  }
+
+  @override
+  Future<List<QueuedNotification>> peekQueue() async {
+    if (!_supported) return const [];
+    try {
+      final list = await _channel.invokeListMethod<Map<Object?, Object?>>(
+        'peekQueue',
+      );
+      return [
+        for (final m in list ?? const <Map<Object?, Object?>>[])
+          QueuedNotification.fromMap(m),
+      ];
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> ackQueue(List<String> ids) async {
+    if (!_supported || ids.isEmpty) return;
+    try {
+      await _channel.invokeMethod<bool>('ackQueue', {'ids': ids});
+    } on PlatformException {
+      // Se reintentará: el dedupeKey evita duplicar.
+    }
   }
 
   @override

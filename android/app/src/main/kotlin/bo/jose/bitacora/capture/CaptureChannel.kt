@@ -47,6 +47,26 @@ object CaptureChannel {
                             result.success(true)
                         }
                     }
+                    "peekQueue" -> {
+                        // Solo si el usuario tiene la captura activada.
+                        val items = if (CaptureStore.isEnabled(app)) CaptureQueue.peek(app) else emptyList()
+                        result.success(
+                            items.map {
+                                mapOf(
+                                    "id" to it.id,
+                                    "package" to it.pkg,
+                                    "title" to it.title,
+                                    "text" to it.text,
+                                    "time" to it.time,
+                                )
+                            },
+                        )
+                    }
+                    "ackQueue" -> {
+                        val ids = call.argument<List<String>>("ids") ?: emptyList()
+                        CaptureQueue.ack(app, ids)
+                        result.success(true)
+                    }
                     "diagnosticStart" -> {
                         CaptureDiagnostics.start(System.currentTimeMillis())
                         result.success(true)

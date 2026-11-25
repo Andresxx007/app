@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../db/database.dart';
+import '../providers.dart';
 import 'capture_channel.dart';
+import 'capture_inbox.dart';
 
 final captureChannelProvider =
     Provider<CaptureChannel>((ref) => MethodCaptureChannel());
@@ -58,3 +61,55 @@ class DiagnosticController extends Notifier<DateTime?> {
 
 final diagnosticProvider =
     NotifierProvider<DiagnosticController, DateTime?>(DiagnosticController.new);
+
+final captureInboxProvider = Provider<CaptureInbox>((ref) {
+  return CaptureInbox(
+    ref.watch(databaseProvider),
+    ref.watch(captureChannelProvider),
+  );
+});
+
+/// Propuestas de captura esperando «Aceptar», «Editar» o «Descartar».
+final pendingProposalsProvider = StreamProvider<List<PendingEntry>>((ref) {
+  return ref.watch(captureInboxProvider).watchPending();
+});
+
+/// Procesa la cola al abrir la app, al volver a primer plano y cada 20 s
+/// mientras está abierta. Solo corre con la base abierta y la captura activada.
+class CaptureIngestor {
+  CaptureIngestor(this._ref);
+
+  final Ref _ref;
+  Timer? _timer;
+
+  bool get running => _timer != null;
+
+  void start() {
+    _timer ??= Timer.periodic(const Duration(seconds: 20), (_) => run());
+    run();
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  Future<int> run() async {
+    try {
+      if (_ref.read(authControllerProvider).phase != AuthPhase.unlocked) {
+        return 0; // bloqueada: la base está cerrada
+      }
+      final status = await _ref.read(captureChannelProvider).status();
+      if (!status.enabled) return 0;
+      return await _ref.read(captureInboxProvider).ingest();
+    } catch (_) {
+      return 0; // un fallo de captura nunca debe tumbar la app
+    }
+  }
+}
+
+final captureIngestorProvider = Provider<CaptureIngestor>((ref) {
+  final i = CaptureIngestor(ref);
+  ref.onDispose(i.stop);
+  return i;
+});

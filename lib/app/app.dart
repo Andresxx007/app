@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/backup/auto_backup.dart';
 import '../core/backup/backup_providers.dart';
+import '../core/capture/capture_providers.dart';
 import '../core/notifications/money_reminders.dart';
 import '../core/notifications/startup_permissions.dart';
 import '../core/providers.dart';
@@ -102,6 +103,9 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           _leftAt = DateTime.now();
           _leftForExternal = ExternalActivity.active;
         }
+        if (state == AppLifecycleState.paused) {
+          ref.read(captureIngestorProvider).stop();
+        }
         if (state == AppLifecycleState.paused &&
             !_leftForExternal &&
             LockTimeout.current == LockTimeout.immediately) {
@@ -120,6 +124,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
         }
         _runAutoBackup();
         _refreshMoneyReminders();
+        _startCapture();
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         break;
@@ -177,6 +182,13 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     CloseDaySettings.recordUsage(DateTime.now());
   }
 
+  /// Captura automática: procesa la cola con la base abierta.
+  void _startCapture() {
+    final auth = ref.read(authControllerProvider);
+    if (auth.phase != AuthPhase.unlocked) return;
+    ref.read(captureIngestorProvider).start();
+  }
+
   /// Respaldo automático si toca (solo con la base abierta).
   void _runAutoBackup() {
     final auth = ref.read(authControllerProvider);
@@ -200,6 +212,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           _runAutoBackup();
           ref.read(moneyReminderSyncProvider).start();
           CloseDaySettings.recordUsage(DateTime.now());
+          _startCapture();
         });
       }
       final pending = _pendingRoute;

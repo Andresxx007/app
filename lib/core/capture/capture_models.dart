@@ -97,6 +97,36 @@ class SeenApp {
   }
 }
 
+/// Una notificación de una app marcada, descifrada de la cola nativa.
+/// Vive solo el tiempo de procesarla: nunca se guarda en la base.
+class QueuedNotification {
+  const QueuedNotification({
+    required this.id,
+    required this.package,
+    required this.title,
+    required this.text,
+    required this.time,
+  });
+
+  final String id;
+  final String package;
+  final String title;
+  final String text;
+  final DateTime time;
+
+  factory QueuedNotification.fromMap(Map<Object?, Object?> m) {
+    final ms = m['time'];
+    final t = ms is num ? ms.toInt() : 0;
+    return QueuedNotification(
+      id: (m['id'] as String?) ?? '',
+      package: (m['package'] as String?) ?? '',
+      title: (m['title'] as String?) ?? '',
+      text: (m['text'] as String?) ?? '',
+      time: DateTime.fromMillisecondsSinceEpoch(t > 0 ? t : 0),
+    );
+  }
+}
+
 /// Una notificación vista en modo diagnóstico (solo en memoria).
 class DiagnosticEntry {
   const DiagnosticEntry({

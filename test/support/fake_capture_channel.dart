@@ -42,6 +42,7 @@ class FakeCaptureChannel implements CaptureChannel {
       // Lo que hace el lado nativo: borra marcas, lista y diagnóstico.
       apps.clear();
       entries.clear();
+      queue.clear();
       diagnosticOn = false;
     }
   }
@@ -72,6 +73,20 @@ class FakeCaptureChannel implements CaptureChannel {
       lastSeen: a.lastSeen,
       selected: selected,
     );
+  }
+
+  /// Cola cifrada simulada: lo que el servicio nativo guardaría.
+  final List<QueuedNotification> queue = [];
+  final List<String> acked = [];
+
+  @override
+  Future<List<QueuedNotification>> peekQueue() async =>
+      enabled ? List.of(queue) : <QueuedNotification>[];
+
+  @override
+  Future<void> ackQueue(List<String> ids) async {
+    acked.addAll(ids);
+    queue.removeWhere((q) => ids.contains(q.id));
   }
 
   @override
