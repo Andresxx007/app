@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../captura/diagnostic_strip.dart';
+import '../recibos/lost_photo.dart';
 import '../recibos/receipt_providers.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
@@ -26,6 +27,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       try {
         await ref.read(receiptRepositoryProvider).purgeOrphans();
       } catch (_) {}
+    });
+    // Si Android cerró la app con la cámara abierta, ofrece la foto que quedó.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) recoverLostPhoto(context, ref);
     });
   }
 

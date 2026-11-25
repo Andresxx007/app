@@ -21,6 +21,7 @@ import '../dividir/split_providers.dart';
 import '../dividir/split_sheet.dart';
 import '../espacios/space_field.dart';
 import '../espacios/space_providers.dart';
+import '../recibos/lost_photo.dart';
 import '../recibos/receipt_cipher.dart';
 import '../recibos/receipt_providers.dart';
 import '../recibos/receipts_field.dart';
@@ -69,6 +70,16 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
     super.initState();
     _kind = widget.initialKind == 'income' ? 'income' : 'expense';
     _accountId = widget.initialAccountId;
+    // Foto recuperada tras un cierre de la app con la cámara abierta (B5).
+    if (widget.editId == null) {
+      final recovered = ref.read(recoveredPhotoProvider);
+      if (recovered != null) {
+        _pendingReceipts = [recovered];
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(recoveredPhotoProvider.notifier).take();
+        });
+      }
+    }
   }
 
   Future<void> _loadForEdit() async {

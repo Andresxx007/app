@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../app/theme.dart';
 import '../../core/db/database.dart';
+import 'lost_photo.dart';
 import 'receipt_cipher.dart';
 import 'receipt_providers.dart';
 import 'receipt_repository.dart';
@@ -60,7 +61,11 @@ class _ReceiptsFieldState extends ConsumerState<ReceiptsField> {
     final repo = ref.read(receiptRepositoryProvider);
     setState(() => _busy = true);
     try {
+      // Si Android cierra la app con la cámara abierta, esto permite ofrecer la
+      // foto al volver a abrirla (ver lost_photo.dart).
+      await markCameraPending(widget.transactionId);
       final bytes = await picker(source);
+      await clearCameraPending();
       if (bytes == null || !mounted) return;
       final id = widget.transactionId;
       if (id == null) {
