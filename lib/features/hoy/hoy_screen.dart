@@ -71,7 +71,7 @@ class _HoyBody extends ConsumerWidget {
             ),
           ),
         if (data.agenda.isNotEmpty)
-          _Section(
+          HoySection(
             title: 'Agenda',
             children: [
               for (final e in data.agenda)
@@ -88,15 +88,15 @@ class _HoyBody extends ConsumerWidget {
             ],
           ),
         if (data.dues.isNotEmpty)
-          _Section(
+          HoySection(
             title: 'Dinero que vence',
             children: [
-              for (final d in data.dues) _DueRow(due: d, today: data.today),
+              for (final d in data.dues) HoyDueRow(due: d, today: data.today),
             ],
           ),
         if (data.budget != null) _BudgetSection(budget: data.budget!, day: data.today),
         if (data.phrases.isNotEmpty)
-          _Section(
+          HoySection(
             title: 'En palabras',
             children: [
               for (final p in data.phrases)
@@ -111,8 +111,8 @@ class _HoyBody extends ConsumerWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
+class HoySection extends StatelessWidget {
+  const HoySection({super.key, required this.title, required this.children});
   final String title;
   final List<Widget> children;
 
@@ -209,8 +209,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _DueRow extends ConsumerWidget {
-  const _DueRow({required this.due, required this.today});
+class HoyDueRow extends ConsumerWidget {
+  const HoyDueRow({super.key, required this.due, required this.today});
   final HoyDue due;
   final DateTime today;
 
@@ -275,7 +275,7 @@ class _BudgetSection extends StatelessWidget {
     final tokens = context.tokens;
     final month = DateFormat('MMMM', 'es_BO').format(day).toLowerCase();
     final theme = Theme.of(context);
-    return _Section(
+    return HoySection(
       title: 'Presupuesto de $month',
       children: [
         ClipRRect(

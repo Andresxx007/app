@@ -36,6 +36,7 @@ import '../features/finanzas/reportes_screen.dart';
 import '../features/finanzas/resumen_screen.dart';
 import '../features/finanzas/transfer_screen.dart';
 import '../features/home/home_shell.dart';
+import '../features/hoy/cierre_screen.dart';
 import '../features/hoy/hoy_screen.dart';
 import '../features/lock/db_error_screen.dart';
 import '../features/lock/login_screen.dart';
@@ -290,6 +291,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/hoy',
         builder: (context, state) => const HoyScreen(),
+      ),
+      GoRoute(
+        path: '/cierre',
+        builder: (context, state) => const CierreScreen(),
       ),
       GoRoute(
         path: '/recurrentes',

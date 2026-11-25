@@ -92,6 +92,41 @@ class HoyData {
       agenda.isEmpty && dues.isEmpty && budget == null && phrases.isEmpty;
 }
 
+/// Lo anotado hoy, por moneda.
+class DayTotals {
+  const DayTotals({
+    this.spent = const {},
+    this.collected = const {},
+    this.movements = 0,
+  });
+
+  /// Moneda → centavos gastados hoy.
+  final Map<String, int> spent;
+
+  /// Moneda → centavos cobrados hoy.
+  final Map<String, int> collected;
+
+  /// Movimientos anotados hoy; una transferencia cuenta una vez.
+  final int movements;
+}
+
+/// Pantalla del cierre del día: lo de hoy, lo que vence mañana, lo pendiente
+/// de confirmar y el resumen en palabras.
+class CloseDayData {
+  const CloseDayData({required this.hoy, required this.totals});
+
+  final HoyData hoy;
+  final DayTotals totals;
+
+  DateTime get tomorrow =>
+      DateTime(hoy.today.year, hoy.today.month, hoy.today.day + 1);
+
+  List<HoyDue> get dueTomorrow =>
+      hoy.dues.where((d) => d.date == tomorrow).toList();
+
+  List<HoyDue> get pending => hoy.pendingRecurring;
+}
+
 /// Arma la pantalla «Hoy» con consultas agregadas (sin traer todos los
 /// movimientos a Dart).
 class HoyRepository {
@@ -118,6 +153,47 @@ class HoyRepository {
         )
         .watch()
         .asyncMap((_) => load(now()));
+  }
+
+  Stream<CloseDayData> watchCloseDay({DateTime Function()? clock}) {
+    final now = clock ?? DateTime.now;
+    return watch(clock: now).asyncMap(
+      (hoy) async => CloseDayData(hoy: hoy, totals: await dayTotals(now())),
+    );
+  }
+
+  Future<DayTotals> dayTotals(DateTime now) async {
+    final from = DateTime(now.year, now.month, now.day).toUtc();
+    final to = DateTime(now.year, now.month, now.day + 1).toUtc();
+    final rows = await _db.customSelect(
+      '''
+SELECT a.currency AS currency, t.kind AS kind, SUM(t.amount) AS total
+FROM transactions t
+INNER JOIN accounts a ON a.id = t.account_id
+WHERE t.kind IN ('income','expense') AND t.date >= ? AND t.date < ?
+GROUP BY a.currency, t.kind
+''',
+      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
+      readsFrom: {_db.transactions, _db.accounts},
+    ).get();
+    final spent = <String, int>{};
+    final collected = <String, int>{};
+    for (final r in rows) {
+      final target = r.read<String>('kind') == 'expense' ? spent : collected;
+      target[r.read<String>('currency')] = r.read<int>('total');
+    }
+    // Igual que el aviso: una transferencia cuenta una vez.
+    final count = await _db.customSelect(
+      'SELECT COUNT(*) AS c FROM transactions '
+      "WHERE date >= ? AND date < ? AND kind != 'transfer_in'",
+      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
+      readsFrom: {_db.transactions},
+    ).getSingle();
+    return DayTotals(
+      spent: spent,
+      collected: collected,
+      movements: count.read<int>('c'),
+    );
   }
 
   Future<HoyData> load(DateTime now) async {

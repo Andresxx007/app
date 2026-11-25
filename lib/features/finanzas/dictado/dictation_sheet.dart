@@ -19,6 +19,7 @@ import 'dictation_logic.dart';
 Future<String?> listenMoneyPhrase(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => const _ListenSheet(),
   );
@@ -157,7 +158,7 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
     final error = _error;
     final title = error ??
         (_listening ? 'Te escucho…' : 'Preparando el micrófono…');
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 0, 24, safeBottom(context) + 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -205,20 +206,30 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
           ],
           const SizedBox(height: 16),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar'),
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
+                ),
               ),
-              const SizedBox(width: 8),
-              if (error != null && error != dictationNoSpanish)
-                FilledButton(
-                  onPressed: _start,
-                  child: const Text('Intentar de nuevo'),
-                )
-              else if (_listening)
-                FilledButton(onPressed: _finish, child: const Text('Listo')),
+              if (error != null && error != dictationNoSpanish) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _start,
+                    child: const Text('Intentar de nuevo'),
+                  ),
+                ),
+              ] else if (_listening) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _finish,
+                    child: const Text('Listo'),
+                  ),
+                ),
+              ],
             ],
           ),
         ],

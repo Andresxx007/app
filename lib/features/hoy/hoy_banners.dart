@@ -132,11 +132,20 @@ class _CloseDayAskCardState extends ConsumerState<CloseDayAskCard> {
           ),
           const SizedBox(height: 4),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(onPressed: _decline, child: const Text('No, gracias')),
+              Expanded(
+                child: TextButton(
+                  onPressed: _decline,
+                  child: const Text('No, gracias'),
+                ),
+              ),
               const SizedBox(width: 8),
-              FilledButton(onPressed: _activate, child: const Text('Activar')),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _activate,
+                  child: const Text('Activar'),
+                ),
+              ),
             ],
           ),
         ],

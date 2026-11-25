@@ -5,6 +5,8 @@ import 'package:bitacora/core/money/quick_entry_parser.dart';
 import 'package:bitacora/core/providers.dart';
 import 'package:bitacora/features/finanzas/dictado/dictation_logic.dart';
 import 'package:bitacora/features/finanzas/dictado/dictation_sheet.dart';
+import 'package:bitacora/features/notas/notes_providers.dart';
+import 'package:bitacora/features/notas/voice_service.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -163,6 +165,83 @@ void main() {
     expect(LoanPrefill.fromEntry(QuickEntryParser.parse('gasté 20 en pan')), isNull);
   });
 
+  group('hoja de escucha', () {
+    Future<String?> open(WidgetTester tester, VoiceService voice) async {
+      String? result = 'sin cerrar';
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [voiceServiceProvider.overrideWithValue(voice)],
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            locale: appLocale,
+            supportedLocales: appSupportedLocales,
+            localizationsDelegates: appLocalizationsDelegates,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => result = await listenMoneyPhrase(context),
+                  child: const Text('dictar'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('dictar'));
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    testWidgets('sin es_BO, es_MX ni es_ES: lo dice y no escucha', (tester) async {
+      await open(tester, _FakeVoice(locales: ['en_US', 'es_AR']));
+      expect(find.text(dictationNoSpanish), findsOneWidget);
+      expect(find.text('Listo'), findsNothing);
+      expect(find.text('Intentar de nuevo'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('escucha en es_MX y devuelve la frase al callar', (tester) async {
+      final voice = _FakeVoice(locales: ['es_ES', 'es_MX'], heard: 'gasté 20 en pan');
+      String? result;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [voiceServiceProvider.overrideWithValue(voice)],
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => result = await listenMoneyPhrase(context),
+                  child: const Text('dictar'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('dictar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(voice.usedLocale, 'es_MX');
+      expect(voice.once, isTrue);
+      expect(find.text('Te escucho…'), findsOneWidget);
+      expect(find.text('gasté 20 en pan'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      voice.finishSpeaking();
+      await tester.pumpAndSettle();
+      expect(result, 'gasté 20 en pan');
+    });
+
+    testWidgets('si no oyó nada ofrece intentar de nuevo', (tester) async {
+      final voice = _FakeVoice(locales: ['es_BO']);
+      await open(tester, voice);
+      voice.finishSpeaking();
+      await tester.pumpAndSettle();
+      expect(find.text('Intentar de nuevo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('tarjeta de confirmación', () {
     late AppDatabase db;
     late int cashId;
@@ -281,4 +360,55 @@ void main() {
       expect(rows.single.date.toLocal().day, yesterday.day);
     });
   });
+}
+
+/// Reconocimiento de voz falso: sin micrófono ni plugin.
+class _FakeVoice extends VoiceService {
+  _FakeVoice({required this.locales, this.heard = ''});
+
+  final List<String> locales;
+  final String heard;
+  String? usedLocale;
+  bool once = false;
+  bool _listening = false;
+  void Function(String status)? _status;
+
+  @override
+  Future<bool> ensureReady() async => true;
+
+  @override
+  Future<List<String>> localeIds() async => locales;
+
+  @override
+  bool get isListening => _listening;
+
+  @override
+  Future<void> start({
+    String seed = '',
+    required void Function(String text) onText,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+    String? localeId,
+    bool once = false,
+  }) async {
+    usedLocale = localeId;
+    this.once = once;
+    _listening = true;
+    _status = onStatus;
+    if (heard.isNotEmpty) onText(heard);
+  }
+
+  void finishSpeaking() {
+    _listening = false;
+    _status?.call('done');
+  }
+
+  @override
+  Future<String> stop() async {
+    _listening = false;
+    return heard;
+  }
+
+  @override
+  Future<void> cancel() async => _listening = false;
 }

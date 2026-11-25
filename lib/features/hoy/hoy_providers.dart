@@ -10,6 +10,10 @@ final hoyProvider = StreamProvider.autoDispose<HoyData>((ref) {
   return HoyRepository(ref.watch(databaseProvider)).watch();
 });
 
+final closeDayProvider = StreamProvider.autoDispose<CloseDayData>((ref) {
+  return HoyRepository(ref.watch(databaseProvider)).watchCloseDay();
+});
+
 final moneyReminderServiceProvider = Provider<MoneyReminderService>((ref) {
   return MoneyReminderService(
     ref.watch(databaseProvider),

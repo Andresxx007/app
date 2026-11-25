@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/providers.dart';
+import '../hoy/close_day_tile.dart';
 
 /// Perfil, seguridad y ajustes del usuario.
 class MiCuentaScreen extends ConsumerWidget {
@@ -187,6 +188,7 @@ class MiCuentaScreen extends ConsumerWidget {
                   subtitle: 'Exportar e importar datos',
                   onTap: () => context.push('/ajustes/respaldo'),
                 ),
+                const CloseDaySettingsTile(),
                 _tile(
                   context,
                   icon: Icons.phonelink_setup_rounded,
