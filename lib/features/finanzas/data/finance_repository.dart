@@ -205,6 +205,12 @@ class FinanceRepository {
     return q.watch();
   }
 
+  /// Un movimiento por id (para editar sin cargar todo el historial).
+  Future<Transaction?> transactionById(int id) {
+    return (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
   Stream<List<Transaction>> watchAccountTransactions(int accountId) {
     return (_db.select(_db.transactions)
           ..where((t) => t.accountId.equals(accountId))

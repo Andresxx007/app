@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -169,10 +170,21 @@ final accountTransactionsProvider =
           .watchAccountTransactions(accountId);
     });
 
+/// Avisa cada vez que se escribe en `transactions`, sin leer ninguna fila.
+/// Sirve de disparador barato: antes el resumen del mes observaba el historial
+/// completo y con 20.000 movimientos lo cargaba entero solo para enterarse.
+final transactionsTickProvider = StreamProvider<int>((ref) {
+  final db = ref.watch(databaseProvider);
+  var n = 0;
+  return db
+      .tableUpdates(TableUpdateQuery.onTable(db.transactions))
+      .map((_) => ++n);
+});
+
 final monthSummaryProvider = FutureProvider<MonthSummary>((ref) async {
   // Refresca con cualquier cambio de cuentas o historial (no solo los últimos 20).
   ref.watch(accountsProvider);
-  ref.watch(allTransactionsProvider);
+  ref.watch(transactionsTickProvider);
   final rates = await ref.watch(fxRatesProvider.future);
   final prefs = ref.watch(financePrefsProvider);
   final rateE4 = rates.activeE4(prefs.fxKind);

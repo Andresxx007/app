@@ -60,6 +60,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
   bool _saving = false;
   bool _syncedAccount = false;
   bool _loadedEdit = false;
+  Transaction? _original;
 
   bool get _editing => widget.editId != null;
 
@@ -73,14 +74,10 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
   Future<void> _loadForEdit() async {
     if (_loadedEdit || widget.editId == null) return;
     _loadedEdit = true;
-    final list = await ref.read(allTransactionsProvider.future);
-    Transaction? tx;
-    for (final t in list) {
-      if (t.id == widget.editId) {
-        tx = t;
-        break;
-      }
-    }
+    final tx = await ref
+        .read(financeRepositoryProvider)
+        .transactionById(widget.editId!);
+    _original = tx;
     if (tx == null || !mounted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -102,7 +99,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
       return;
     }
     setState(() {
-      _kind = tx!.kind;
+      _kind = tx.kind;
       _accountId = tx.accountId;
       _categoryId = tx.categoryId;
       _spaceId = tx.spaceId;
@@ -294,14 +291,9 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
       }
       var available = picked?.balance ?? 0;
       if (_editing) {
-        final all = ref.read(allTransactionsProvider).value ?? [];
-        for (final t in all) {
-          if (t.id == widget.editId &&
-              t.accountId == _accountId &&
-              t.kind == 'expense') {
-            available += t.amount;
-            break;
-          }
+        final t = _original;
+        if (t != null && t.accountId == _accountId && t.kind == 'expense') {
+          available += t.amount;
         }
       }
       if (picked != null && cents > available) {
