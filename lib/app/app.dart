@@ -7,11 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/backup/auto_backup.dart';
 import '../core/backup/backup_providers.dart';
+import '../core/notifications/startup_permissions.dart';
 import '../core/providers.dart';
 import '../core/security/lock_timeout.dart';
 import '../core/security/secure_screen.dart';
 import '../features/agenda/agenda_providers.dart';
-import '../features/ajustes/permisos_screen.dart';
 import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -117,18 +117,19 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     ref.read(authControllerProvider.notifier).lock();
   }
 
-  static bool _insideApp(AuthState? s) =>
-      s != null && s.phase == AuthPhase.unlocked && !s.recoveryPending;
+  static bool _pastSplash(AuthState? s) =>
+      s != null &&
+      (s.phase == AuthPhase.needsSetup ||
+          s.phase == AuthPhase.locked ||
+          s.phase == AuthPhase.unlocked);
 
-  bool _permissionsShown = false;
+  bool _permissionsAsked = false;
 
-  /// Primera vez dentro de la app: pantalla de permisos (una sola vez).
+  /// Primer arranque: diálogos de permisos del sistema (una sola vez).
   Future<void> _maybeAskPermissions() async {
-    if (_permissionsShown) return;
-    if (!await PermisosOnboarding.pending()) return;
-    if (!mounted || _currentPath() == '/alarma') return;
-    _permissionsShown = true;
-    ref.read(goRouterProvider).push('/permisos');
+    if (_permissionsAsked || !mounted || _currentPath() == '/alarma') return;
+    _permissionsAsked = true;
+    await StartupPermissions.requestOnce();
   }
 
   /// Respaldo automático si toca (solo con la base abierta).
@@ -154,7 +155,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           _runAutoBackup();
         });
       }
-      if (_insideApp(next) && !_insideApp(prev)) {
+      if (_pastSplash(next) && !_pastSplash(prev)) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskPermissions());
       }
     });

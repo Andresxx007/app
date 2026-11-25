@@ -3,7 +3,7 @@ import 'package:bitacora/app/theme.dart';
 import 'package:bitacora/core/notifications/alarm_service.dart';
 import 'package:bitacora/features/agenda/agenda_providers.dart';
 import 'package:bitacora/features/agenda/alarma_ring_screen.dart';
-import 'package:bitacora/features/ajustes/permisos_screen.dart';
+import 'package:bitacora/core/notifications/startup_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,12 +75,17 @@ void main() {
     });
   });
 
-  group('pantalla de permisos una sola vez', () {
-    test('primera vez: pendiente; después de continuar: ya no', () async {
+  group('permisos del sistema una sola vez', () {
+    test('primera vez: pendiente; después de pedirlos: ya no', () async {
       SharedPreferences.setMockInitialValues({});
-      expect(await PermisosOnboarding.pending(), isTrue);
-      await PermisosOnboarding.markDone();
-      expect(await PermisosOnboarding.pending(), isFalse);
+      expect(await StartupPermissions.pending(), isTrue);
+      await StartupPermissions.markDone();
+      expect(await StartupPermissions.pending(), isFalse);
+    });
+
+    test('quien vio la pantalla vieja igual recibe los diálogos', () async {
+      SharedPreferences.setMockInitialValues({'permissions_onboarding_v1': true});
+      expect(await StartupPermissions.pending(), isTrue);
     });
   });
 }
