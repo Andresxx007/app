@@ -64,6 +64,19 @@
         </receiver>
 
         <service android:name="com.gdelataillade.alarm.services.NotificationOnKillService" />
+
+        <!-- Captura automática (1.6): lee las notificaciones de las apps que el
+             usuario marque, solo si él da el acceso especial a notificaciones.
+             No añade ningún <uses-permission>. No usa la red. -->
+        <service
+            android:name=".capture.CaptureListenerService"
+            android:label="Bitácora"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
     <queries>
         <intent>
