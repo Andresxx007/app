@@ -265,3 +265,27 @@ Dividir 100 entre 3 cuadra (33,34 / 33,33 / 33,33): [ ]
 Pasanaku: aviso del día anterior llegó: [ ]
 Qué falló (mensaje exacto y captura):
 ```
+---
+
+# 1.9 — Cierre de calidad (`dist/bitacora-1.9.0+30.apk`)
+
+Sin funciones nuevas. Lo que importa es que **nada de lo anterior se rompió**. Antes: respaldo hecho y copiado fuera del teléfono; instalar **encima** de la 1.8 (misma firma).
+
+- [ ] Abre sin pantalla blanca y con mis cuentas y movimientos intactos.
+- [ ] Resumen, Hoy, Reportes y Dólares abren sin esperar (con mis datos reales, sin contar el primer arranque).
+- [ ] Editar un movimiento antiguo lo abre al instante y guarda bien.
+- [ ] Mi cuenta → Espacios → «Eliminar» en un espacio sin movimientos pide confirmación; «Cancelar» no lo borra.
+- [ ] Mi cuenta → Categorías se lee bien en modo claro y en oscuro.
+- [ ] Letra al 130 % y 160 % (Ajustes del teléfono): ninguna pantalla nueva (Espacios, Metas, Dólares, Dividir, Pasanaku, Recordar) desborda ni tapa un botón.
+- [ ] Modo oscuro: Pasanaku, Dividir, Dólares y Recibos se leen sin esfuerzo.
+- [ ] Respaldo → «Probar restauración» con el archivo de la 1.8 funciona; desinstalar → instalar → restaurar con archivo + código deja todo igual.
+- [ ] Llevo dos días usándola: ningún aviso llegó repetido ni pasaron de 3 al día.
+
+```
+PRUEBAS 1.9.0+30 EN POCO X8 PRO
+Instalar encima, datos intactos: [ ]
+Resumen / Hoy / Reportes / Dólares abren sin esperar: [ ] [ ] [ ] [ ]
+Letra al 160 % sin desbordes: [ ]
+Restaurar en teléfono limpio: [ ]
+Qué falló (mensaje exacto y captura):
+```
