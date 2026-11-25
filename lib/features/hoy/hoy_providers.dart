@@ -1,9 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../agenda/agenda_providers.dart';
 import 'hoy_repository.dart';
+import 'money_reminder_service.dart';
 
 /// Datos de «Hoy». Se recalculan solos cuando cambia algo que los alimenta.
 final hoyProvider = StreamProvider.autoDispose<HoyData>((ref) {
   return HoyRepository(ref.watch(databaseProvider)).watch();
+});
+
+final moneyReminderServiceProvider = Provider<MoneyReminderService>((ref) {
+  return MoneyReminderService(
+    ref.watch(databaseProvider),
+    ref.watch(notificationServiceProvider),
+  );
+});
+
+/// Se reinicia sola si cambia la base (p. ej. tras restaurar un respaldo).
+final moneyReminderSyncProvider = Provider<MoneyReminderSync>((ref) {
+  final sync = MoneyReminderSync(
+    ref.watch(databaseProvider),
+    ref.watch(moneyReminderServiceProvider),
+  );
+  ref.onDispose(sync.stop);
+  return sync;
 });

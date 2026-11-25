@@ -7,11 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/backup/auto_backup.dart';
 import '../core/backup/backup_providers.dart';
+import '../core/notifications/money_reminders.dart';
 import '../core/notifications/startup_permissions.dart';
 import '../core/providers.dart';
 import '../core/security/lock_timeout.dart';
 import '../core/security/secure_screen.dart';
 import '../features/agenda/agenda_providers.dart';
+import '../features/hoy/close_day_settings.dart';
+import '../features/hoy/hoy_providers.dart';
 import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -59,14 +62,32 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
       ref.read(goRouterProvider).go('/alarma', extra: ringing);
     });
 
-    // Tocar un aviso anticipado abre el evento.
-    ref.read(notificationServiceProvider).onNotificationTap = (payload) {
-      if (payload == null || !payload.startsWith('event:')) return;
-      final id = int.tryParse(payload.substring(6));
-      if (id == null) return;
+    // App abierta en frío tocando un aviso: se abre al entrar.
+    final notifications = ref.read(notificationServiceProvider);
+    Future(() async {
+      await notifications.whenInitialized
+          .timeout(const Duration(seconds: 8), onTimeout: () {});
+      final route = _routeForPayload(await notifications.launchPayload());
+      if (route == null || !mounted) return;
       final auth = ref.read(authControllerProvider);
-      if (auth.phase != AuthPhase.unlocked) return;
-      ref.read(goRouterProvider).push('/agenda/$id');
+      if (auth.phase == AuthPhase.unlocked && !auth.recoveryPending) {
+        ref.read(goRouterProvider).push(route);
+      } else {
+        _pendingRoute = route;
+      }
+    });
+
+    // Tocar un aviso abre lo que corresponde (evento, «Hoy» o cierre).
+    notifications.onNotificationTap = (payload) {
+      final route = _routeForPayload(payload);
+      if (route == null) return;
+      final auth = ref.read(authControllerProvider);
+      if (auth.phase != AuthPhase.unlocked) {
+        // Se abre apenas el usuario entre.
+        _pendingRoute = route;
+        return;
+      }
+      ref.read(goRouterProvider).push(route);
     };
   }
 
@@ -98,6 +119,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           _lockUnlessAlarm();
         }
         _runAutoBackup();
+        _refreshMoneyReminders();
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         break;
@@ -117,6 +139,19 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     ref.read(authControllerProvider.notifier).lock();
   }
 
+  String? _pendingRoute;
+
+  static String? _routeForPayload(String? payload) {
+    if (payload == null) return null;
+    if (payload == moneyPayload) return '/hoy';
+    if (payload == closeDayPayload) return '/cierre';
+    if (payload.startsWith('event:')) {
+      final id = int.tryParse(payload.substring(6));
+      return id == null ? null : '/agenda/$id';
+    }
+    return null;
+  }
+
   static bool _pastSplash(AuthState? s) =>
       s != null &&
       (s.phase == AuthPhase.needsSetup ||
@@ -130,6 +165,16 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     if (_permissionsAsked || !mounted || _currentPath() == '/alarma') return;
     _permissionsAsked = true;
     await StartupPermissions.requestOnce();
+  }
+
+  /// Red de seguridad en Xiaomi: al volver se rehace el plan de avisos.
+  void _refreshMoneyReminders() {
+    final auth = ref.read(authControllerProvider);
+    if (auth.phase != AuthPhase.unlocked) return;
+    final sync = ref.read(moneyReminderSyncProvider);
+    if (!sync.started) return;
+    sync.run();
+    CloseDaySettings.recordUsage(DateTime.now());
   }
 
   /// Respaldo automático si toca (solo con la base abierta).
@@ -153,7 +198,18 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           ref.read(agendaRepositoryProvider).rescheduleAllUpcoming();
           _runAutoBackup();
+          ref.read(moneyReminderSyncProvider).start();
+          CloseDaySettings.recordUsage(DateTime.now());
         });
+      }
+      final pending = _pendingRoute;
+      if (pending != null &&
+          next.phase == AuthPhase.unlocked &&
+          !next.recoveryPending) {
+        _pendingRoute = null;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => ref.read(goRouterProvider).push(pending),
+        );
       }
       if (_pastSplash(next) && !_pastSplash(prev)) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskPermissions());

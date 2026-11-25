@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/theme.dart';
+import '../../core/notifications/money_reminders.dart';
 import '../../core/security/lock_timeout.dart';
 import '../../core/security/secure_screen.dart';
 import '../agenda/agenda_providers.dart';
+import '../hoy/hoy_providers.dart';
 
 class SaludAlarmasScreen extends ConsumerStatefulWidget {
   const SaludAlarmasScreen({super.key});
@@ -121,6 +123,7 @@ class _SaludAlarmasScreenState extends ConsumerState<SaludAlarmasScreen>
                     await _refresh();
                   },
                 ),
+                const _MoneyRemindersTile(),
                 const SizedBox(height: 12),
                 Text('Ajustes manuales en HyperOS',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -167,6 +170,59 @@ class _SaludAlarmasScreenState extends ConsumerState<SaludAlarmasScreen>
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Estado de los avisos de dinero: cuántos hay programados y si llegan.
+class _MoneyRemindersTile extends ConsumerStatefulWidget {
+  const _MoneyRemindersTile();
+
+  @override
+  ConsumerState<_MoneyRemindersTile> createState() =>
+      _MoneyRemindersTileState();
+}
+
+class _MoneyRemindersTileState extends ConsumerState<_MoneyRemindersTile> {
+  ({int scheduled, int today, bool? enabled})? _state;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final service = ref.read(moneyReminderServiceProvider);
+    await ref.read(moneyReminderSyncProvider).run();
+    final scheduled = await service.scheduledCount();
+    final today = await service.sentOrPendingToday();
+    final enabled = await ref.read(notificationServiceProvider).areEnabled();
+    if (!mounted) return;
+    setState(() => _state = (scheduled: scheduled, today: today, enabled: enabled));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _state;
+    final ok = s != null && s.enabled != false;
+    final subtitle = s == null
+        ? 'Revisando…'
+        : s.enabled == false
+            ? 'Las notificaciones están apagadas: no llegarán.'
+            : '${s.scheduled} programados en los próximos 14 días · '
+                'hoy ${s.today} de $moneyDailyCap. Canal «Dinero», a las 9:00.';
+    return _PermTile(
+      ok: ok,
+      title: 'Avisos de dinero',
+      subtitle: subtitle,
+      onFix: () async {
+        await ExternalActivity.run(() async {
+          await openAppSettings();
+          await Future<void>.delayed(const Duration(seconds: 1));
+        });
+        await _load();
+      },
     );
   }
 }

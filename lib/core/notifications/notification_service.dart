@@ -64,8 +64,94 @@ class NotificationService {
         importance: Importance.high,
       ),
     );
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        moneyChannelId,
+        'Dinero',
+        description: 'Cobros, pagos, presupuesto y cierre del día',
+        importance: Importance.defaultImportance,
+      ),
+    );
 
     _ready = true;
+  }
+
+  /// Si la app se abrió tocando un aviso, su `payload`.
+  Future<String?> launchPayload() async {
+    if (kIsWeb || !_ready) return null;
+    try {
+      final d = await _plugin.getNotificationAppLaunchDetails();
+      if (d?.didNotificationLaunchApp != true) return null;
+      return d!.notificationResponse?.payload;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const moneyChannelId = 'dinero';
+
+  static const _moneyDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      moneyChannelId,
+      'Dinero',
+      channelDescription: 'Cobros, pagos, presupuesto y cierre del día',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      category: AndroidNotificationCategory.reminder,
+    ),
+  );
+
+  /// ¿El usuario deja que Bitácora muestre notificaciones? Nulo si no se sabe.
+  Future<bool?> areEnabled() async {
+    if (kIsWeb || !_ready) return null;
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    return android?.areNotificationsEnabled();
+  }
+
+  /// Aviso de dinero programado. Modo inexacto: puede llegar unos minutos
+  /// tarde, pero no necesita el permiso de alarmas exactas.
+  Future<void> scheduleMoney({
+    required int id,
+    required DateTime when,
+    required String title,
+    String? body,
+    required String payload,
+  }) async {
+    if (!_ready || kIsWeb) return;
+    final at = tz.TZDateTime.from(when, tz.local);
+    if (!at.isAfter(tz.TZDateTime.now(tz.local))) return;
+    await _plugin.zonedSchedule(
+      id: id,
+      scheduledDate: at,
+      title: title,
+      body: body,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: _moneyDetails,
+      payload: payload,
+    );
+  }
+
+  /// Aviso de dinero inmediato (presupuesto al guardar un gasto).
+  Future<void> showMoney({
+    required int id,
+    required String title,
+    String? body,
+    required String payload,
+  }) async {
+    if (!_ready || kIsWeb) return;
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: _moneyDetails,
+      payload: payload,
+    );
+  }
+
+  Future<void> cancelId(int id) async {
+    if (!_ready || kIsWeb) return;
+    await _plugin.cancel(id: id);
   }
 
   Future<bool> requestPermissions() async {

@@ -8,6 +8,7 @@ import '../../core/money/money.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import '../finanzas/recurrentes/recurring_labels.dart';
 import '../finanzas/recurrentes/recurring_respond_sheet.dart';
+import 'hoy_banners.dart';
 import 'hoy_providers.dart';
 import 'hoy_repository.dart';
 
@@ -58,6 +59,8 @@ class _HoyBody extends ConsumerWidget {
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
+        const NotificationsOffStrip(),
+        const CloseDayAskCard(),
         if (data.isEmpty)
           Padding(
             padding: const EdgeInsets.all(24),

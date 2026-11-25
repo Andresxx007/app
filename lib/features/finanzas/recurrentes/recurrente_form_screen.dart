@@ -367,6 +367,17 @@ class _RecurrenteFormScreenState extends ConsumerState<RecurrenteFormScreen> {
                         ),
                   onTap: _pickEnd,
                 ),
+                SwitchListTile(
+                  key: const ValueKey('recurring-remind'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _remind,
+                  onChanged: (v) => setState(() => _remind = v),
+                  title: const Text('Avisarme'),
+                  subtitle: Text(
+                    'Una notificación el día anterior a las 9:00 '
+                    '(${_kind == 'income' ? '«Mañana cobras»' : '«Vence mañana»'}).',
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Container(
                   padding: const EdgeInsets.all(12),
