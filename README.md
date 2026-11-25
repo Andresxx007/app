@@ -16,6 +16,7 @@ flutter test
 flutter build apk --release
 # más liviano: un APK por arquitectura (el Poco usa arm64-v8a)
 flutter build apk --release --split-per-abi
+# el APK de arm64-v8a queda en build/app/outputs/flutter-apk/
 ```
 
 ## Firma
@@ -41,11 +42,13 @@ anteriores (probados del 5 al 9).
 ## Pruebas
 
 - Automáticas: `flutter test` (incluye migraciones del esquema 5 al 10, la
-  restauración de respaldos viejos y una prueba de rendimiento con 20.000
-  movimientos).
+  restauración de respaldos viejos, pruebas de rendimiento con 20.000
+  movimientos, la captura de pagos con las muestras de `test/fixtures/notifications/`
+  y el contraste de colores del tema).
 - En teléfono: `docs/PRUEBAS_MANUALES.md`, con formato para pasar resultados.
 
 ## Estado
 
 Versión actual: ver `pubspec.yaml`. Avance y decisiones: `docs/PROGRESO.md`.
-Informe del cierre: `docs/INFORME_FINAL.md`.
+Informe del cierre: `docs/INFORME_FINAL.md`. Última versión (1.10, candidata de uso diario):
+`docs/INFORME_1_10.md`.

@@ -289,3 +289,68 @@ Letra al 160 % sin desbordes: [ ]
 Restaurar en teléfono limpio: [ ]
 Qué falló (mensaje exacto y captura):
 ```
+
+---
+
+# 1.10 — Candidata de uso diario (`dist/bitacora-1.10.0+31-arm64-v8a.apk`)
+
+Lo nuevo de verdad es la **captura automática completa**. Hazla en este orden. Antes: respaldo hecho y copiado fuera del teléfono; instalar **encima** de la 1.9 (misma firma). Todo lo de esta lista está probado solo en la computadora: aquí se prueba en el teléfono.
+
+Captura automática (en este orden):
+
+- [ ] Instalo encima de la 1.9 con el respaldo hecho. Abre, pide mi PIN y mis cuentas y movimientos están intactos.
+- [ ] Mi cuenta → Captura automática → activo la captura (el teléfono me lleva a dar el acceso a notificaciones; lo doy). Vuelvo y dice que está activa.
+- [ ] Marco las apps de pago que uso. Cada app marcada me pregunta «¿A qué cuenta corresponde?» y elijo la cuenta (una en Bs para los bancos en Bs).
+- [ ] Hago un pago de **Bs 1** entre mis propias cuentas (por ejemplo del banco a Yape) y espero la notificación del banco.
+- [ ] Abro la app: en «Hoy» hay una tarjeta de pagos por confirmar con el conteo, y en Mi cuenta → Captura automática → «Por confirmar» aparece **una** propuesta con el monto (Bs 1,00), si salió o entró, y la contraparte.
+- [ ] «Editar» me deja cambiar monto, cuenta, categoría y nota. «Aceptar» crea el movimiento y baja o sube la cuenta correcta en Bs 1. «Descartar» no crea nada.
+- [ ] Si la notificación llegó dos veces o la app se cerró y reabrió, la propuesta **no** se repite.
+- [ ] Si el pago es en dólares y la cuenta es en Bs, avisa y pide confirmar antes de aceptar.
+- [ ] Hago un segundo pago al mismo comercio: la propuesta ya viene con la categoría y la cuenta que usé la vez anterior.
+- [ ] Una notificación que no es un pago (promoción, código de seguridad) no crea nada.
+- [ ] Desactivo la captura: pide confirmación y borra la cola y las cuentas por app; los movimientos ya aceptados siguen.
+- [ ] Si una app de pago **no** reconoce mi notificación (propuesta sin monto o con el monto mal), activo el modo diagnóstico, repito con un pago de Bs 1 y mando la muestra sin datos personales.
+
+Interés mensual:
+
+- [ ] Una cuenta con interés activado: al llegar el día, la propuesta de interés sale en «Por confirmar» (y cuenta en la tarjeta de «Hoy»). «Aceptar» registra el interés; «Descartar» la ignora ese mes.
+
+Movimientos (mejor con muchos movimientos reales):
+
+- [ ] Abre rápido. Muestra 100 y al final «Ver más (N)» trae otros 100.
+- [ ] Arriba dice «N movimientos» y los ingresos y gastos del filtro, por moneda. Cambio de cuenta, de tipo o de fechas y esas cifras cambian y cuadran con lo que veo.
+- [ ] Buscar «super» o un monto («50») encuentra lo que debe; «ñandú» encuentra «Ñandú».
+- [ ] Borro un movimiento y lo recupero con «Deshacer»: la lista y las cifras se corrigen solas.
+- [ ] Exportar CSV exporta **todo** lo filtrado, no solo los 100 de la pantalla.
+
+Patrimonio y dólares:
+
+- [ ] Con compras en el libro de dólares y un tipo de cambio guardado, en Inversiones → «Patrimonio neto» sale «Ganancia por el cambio del dólar (no realizada): +/- …» con la fecha del cambio y la frase «Sin esa ganancia, tu patrimonio sería…». Sin tipo de cambio, o sin libro, no sale.
+- [ ] La cifra coincide con la del libro de Dólares («Ganancia por el cambio»).
+
+Primera apertura (mejor en un teléfono o perfil limpio):
+
+- [ ] El registro dice «Bitácora guarda tus finanzas y tu agenda en este teléfono, cifradas. Sin cuenta ni internet.»
+- [ ] Al crear mi **primera** cuenta en dólares (sin tipo de cambio guardado) sale «Para ver tus dólares en bolivianos, guarda el tipo de cambio de hoy.» con el botón que lleva a guardarlo; «Más tarde» lo cierra.
+- [ ] En Resumen, con una cuenta y ningún movimiento, sale «Registra tu primer gasto. Puedes escribirlo o dictarlo.» y desaparece con el primer movimiento.
+
+Foto del recibo (solo se prueba en el teléfono; depende de HyperOS):
+
+- [ ] Agrego un recibo con la cámara. Si la app **no** se cierra, todo sigue como antes (la foto se guarda con el movimiento).
+- [ ] Intento que HyperOS cierre la app con la cámara abierta (pocas apps abiertas ayuda poco; con muchas abiertas o con ahorro de batería agresivo). Si la app se cierra y vuelvo a abrirla (PIN), sale «Recuperamos la foto que tomaste. ¿Agregarla al movimiento?». «Agregar» la une al movimiento que editaba o abre un gasto nuevo con la foto; «Descartar» no guarda nada. Si nunca se cierra, esto no se pudo probar: lo anoto.
+
+Legibilidad:
+
+- [ ] Modo claro y oscuro: los textos de ayuda de los campos y el pie de la tarjeta de patrimonio se leen sin esfuerzo.
+
+```
+PRUEBAS 1.10.0+31 EN POCO X8 PRO
+Instalar encima, datos intactos: [ ]
+Captura: pago de Bs 1 aparece en «Por confirmar» con monto y dirección: [ ]
+Captura: contraparte correcta / cuenta de la app correcta: [ ] [ ]
+Captura: no se repite si reabro la app: [ ]
+Movimientos: «Ver más» y cifras de arriba cuadran: [ ]
+Patrimonio: ganancia por el dólar coincide con Dólares: [ ]
+Foto perdida recuperada (o no pude provocarla): [ ]
+Qué falló (mensaje exacto y captura):
+```

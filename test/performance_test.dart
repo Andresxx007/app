@@ -5,6 +5,7 @@ import 'package:bitacora/features/dolares/fx_ledger_repository.dart';
 import 'package:bitacora/features/finanzas/data/analytics_repository.dart';
 import 'package:bitacora/features/finanzas/data/finance_repository.dart';
 import 'package:bitacora/features/finanzas/data/investment_repository.dart';
+import 'package:bitacora/features/finanzas/data/movement_query.dart';
 import 'package:bitacora/features/hoy/hoy_repository.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -80,8 +81,9 @@ void main() {
         () => fin.watchRecentTransactions().first);
     await _timed('Editar movimiento · uno por id',
         () => fin.transactionById(12345));
-    await _timed('Movimientos · historial completo',
-        () => fin.watchAllTransactions().first);
+    // Desde 1.10 la lista Movimientos ya no carga el historial: pide páginas.
+    await _timed('Movimientos · primera página (100)',
+        () => MovementSearch(db).page(const MovementQuery(), limit: 100));
   });
 
   test('Hoy con 20.000 movimientos', () async {

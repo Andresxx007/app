@@ -1,7 +1,7 @@
 name: bitacora
 description: "Bitácora — finanzas, agenda y notas personales (offline)."
 publish_to: 'none'
-version: 1.9.0+30
+version: 1.10.0+31
 
 environment:
   sdk: ^3.10.0

@@ -5,6 +5,31 @@ y los informes por versión en `docs/INFORME_*.md`. Nada de lo marcado aquí se
 probó todavía en el Poco X8 Pro salvo que lo diga: la lista de pruebas está en
 `docs/PRUEBAS_MANUALES.md`.
 
+## 1.10.0+31 — Candidata de uso diario (esquema 10, sin cambios)
+
+- **Captura automática, completa**: los pagos que llegan como notificación de
+  tus apps de banco ahora se convierten en propuestas. Aparecen en una bandeja
+  **«Por confirmar»** (Mi cuenta → Captura automática, y una tarjeta en «Hoy»).
+  Cada una se puede **Aceptar**, **Editar** o **Descartar**; nada se anota solo.
+  Cada app marcada pregunta a qué cuenta corresponde. Si el pago es en dólares y
+  la cuenta en bolivianos (o al revés), avisa antes de aceptar. La app aprende:
+  el siguiente pago al mismo comercio llega con su categoría y su cuenta. El
+  texto original de la notificación no se guarda. Sigue siendo experimental.
+- **Interés mensual**: las propuestas de interés ahora salen en la misma bandeja.
+- **Movimientos**: carga de 100 en 100 («Ver más»), con búsqueda y filtros en la
+  base. Arriba muestra cuántos movimientos hay y los ingresos y gastos del
+  filtro, por moneda.
+- **Patrimonio**: si llevas el libro de dólares y guardaste un tipo de cambio,
+  muestra «Ganancia por el cambio del dólar (no realizada)» con la fecha del
+  cambio y cuánto sería tu patrimonio sin esa ganancia.
+- **Primera apertura**: el registro dice en una línea qué es Bitácora; al crear
+  tu primera cuenta en dólares te invita a guardar el tipo de cambio de hoy;
+  «Resumen» te invita a registrar tu primer gasto.
+- **Foto del recibo**: si Android cierra la app mientras sacas la foto, al volver
+  a abrirla te ofrece agregar la foto que alcanzó a guardarse.
+- **Legibilidad**: los textos de ayuda de los campos y el pie de la tarjeta de
+  patrimonio tienen más contraste; la búsqueda global usa los colores del tema.
+
 ## 1.9.0+30 — Cierre de calidad
 
 Sin funciones nuevas.
