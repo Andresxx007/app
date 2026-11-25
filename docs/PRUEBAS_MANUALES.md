@@ -179,3 +179,49 @@ Tras reiniciar, vio la notificación: [ ]
 «Reconectar» hizo falta: [ ] (cuánto tardó)
 Qué falló (mensaje exacto y captura):
 ```
+
+---
+
+## 1.7 — Espacios, metas, libro de dólares y recibos (`dist/bitacora-1.7.0+28.apk`)
+
+Antes: respaldo hecho y copiado fuera del teléfono; instalar **encima** (sin desinstalar). Al abrir, mis cuentas y movimientos siguen igual y todo quedó en el espacio «Personal».
+
+Espacios:
+
+- [ ] Mi cuenta → Espacios: solo aparece «Personal». Creo uno nuevo («Pris Studio»); no me deja repetir el nombre.
+- [ ] Con dos espacios, el formulario de movimiento muestra el selector y Resumen/Movimientos muestran el filtro «Todo / Personal / …».
+- [ ] Registro un gasto en el espacio nuevo: «Personal» no lo cuenta y «Todo» sí.
+- [ ] Un espacio con movimientos se archiva (no se borra) y el filtro vuelve a «Todo».
+
+Metas:
+
+- [ ] En una meta con aportes, sale «A este ritmo llegas a «meta» en {mes}.» y el mes tiene sentido.
+- [ ] Activo «Apartar»: «Hoy» baja lo que puedo gastar y dice «Apartar no mueve tu dinero». Mis saldos no cambian.
+- [ ] Una meta sin aportes recientes no inventa una fecha.
+
+Libro de dólares (Mi cuenta → Dólares):
+
+- [ ] Anoto una compra de dólares con su tipo de cambio; sale en el libro con su lote.
+- [ ] Compro en dos lotes con tipos distintos y vendo parte: la ganancia coincide con mi cuenta hecha a mano.
+- [ ] Muestra la diferencia entre el libro y mis cuentas en dólares sin corregirla sola.
+- [ ] Sin tipo de cambio guardado no inventa ganancia.
+
+Recibos (esta parte solo se prueba en el teléfono):
+
+- [ ] Gasto nuevo → «Agregar recibo» → «Tomar foto»: abre la cámara del sistema (sin pedir permiso de cámara). Guardo y el movimiento muestra un clip.
+- [ ] «Elegir de la galería» también funciona.
+- [ ] Abro el recibo: se ve la foto; «Compartir» abre el menú del teléfono; «Eliminar» pide confirmación.
+- [ ] Con 3 recibos, el botón dice «Ya tiene 3 recibos».
+- [ ] Elimino un movimiento con recibo y toco «Deshacer»: vuelve con su foto.
+- [ ] Respaldo → «Incluir recibos» viene apagado y dice cuánto pesarían. Lo enciendo, respaldo, desinstalo, instalo, restauro con archivo + código: las fotos abren.
+- [ ] Con «Incluir recibos» apagado, restaurar deja los movimientos sin fotos (y sin errores).
+- [ ] «Probar restauración» muestra espacios, lotes, aportes y recibos del archivo.
+
+```
+PRUEBAS 1.7.0+28 EN POCO X8 PRO
+Instalar encima, datos intactos: [ ]
+Cámara abre sin pedir permiso: [ ]
+Tiempo de guardar una foto de cámara (segundos): 
+Restaurar en teléfono limpio con recibos: [ ]
+Qué falló (mensaje exacto y captura):
+```
