@@ -209,9 +209,11 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           '$dictationUsdFallback';
     }
 
-    final cats = await ref.read(financeRepositoryProvider).watchCategories(
-          entry.kind == EntryKind.income ? 'income' : 'expense',
-        ).first;
+    final kind = entry.kind == EntryKind.income ? 'income' : 'expense';
+    final repo = ref.read(financeRepositoryProvider);
+    final cats = await repo.watchCategories(kind).first;
+    final history =
+        await repo.categoryUsedForNote(kind, dictationConcept(entry.what));
     if (!mounted) return;
     setState(() {
       _kind = entry.kind == EntryKind.income ? 'income' : 'expense';
@@ -225,6 +227,8 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
       _categoryId = matchDictationCategory(
         entry.what,
         [for (final c in cats) (c.id, c.name)],
+        transcript: text,
+        historyId: history,
       );
     });
     messenger.showSnackBar(

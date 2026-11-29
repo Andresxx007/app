@@ -93,16 +93,115 @@ int? resolveDictationAccount({
   return (sameCurrency.isNotEmpty ? sameCurrency.first : accounts.first).id;
 }
 
-/// Categoría cuyo nombre coincide con lo dicho («alquiler» → «Alquiler»).
-int? matchDictationCategory(String? what, List<(int, String)> categories) {
-  final w = QuickEntryParser.plain(what ?? '');
-  if (w.isEmpty) return null;
-  for (final (id, name) in categories) {
-    if (QuickEntryParser.plain(name) == w) return id;
+/// Palabras dichas que apuntan a una categoría habitual. Cada grupo lista los
+/// nombres de categoría que acepta (sin tildes) y las palabras que lo delatan.
+const _categoryKeywords = <(List<String>, List<String>)>[
+  (
+    ['alimentacion', 'comida', 'alimentos', 'mercado', 'supermercado'],
+    [
+      'almuerzo', 'desayuno', 'cena', 'comida', 'mercado', 'super',
+      'supermercado', 'pollo', 'carne', 'pan', 'panaderia', 'saltena',
+      'tucumana', 'anticucho', 'restaurante', 'restaurant', 'cafe', 'api',
+      'hamburguesa', 'pizza', 'fruta', 'verdura', 'abarrotes', 'refresco',
+      'gaseosa', 'jugo', 'helado', 'sandwich', 'snack', 'galleta', 'menu', 'salchipapa', 'fricase', 'sopa', 'huevo', 'leche', 'arroz',
+    ],
+  ),
+  (
+    ['transporte', 'movilidad', 'pasajes'],
+    [
+      'taxi', 'micro', 'minibus', 'trufi', 'pasaje', 'gasolina', 'diesel',
+      'combustible', 'uber', 'indriver', 'teleferico', 'bus', 'flota',
+      'parqueo', 'garaje', 'peaje', 'mototaxi', 'radiotaxi', 'colectivo',
+    ],
+  ),
+  (
+    ['servicios', 'servicios basicos'],
+    [
+      'luz', 'agua', 'internet', 'gas', 'telefono', 'celular', 'recarga',
+      'megas', 'entel', 'tigo', 'viva', 'cable', 'wifi', 'expensas', 'netflix',
+      'spotify', 'factura',
+    ],
+  ),
+  (
+    ['salud'],
+    [
+      'farmacia', 'medicina', 'medicamento', 'remedio', 'doctor', 'medico',
+      'consulta', 'clinica', 'hospital', 'dentista', 'pastilla', 'analisis',
+      'laboratorio', 'vacuna', 'optica', 'lentes',
+    ],
+  ),
+  (
+    ['ocio', 'entretenimiento', 'diversion', 'salidas'],
+    [
+      'cine', 'fiesta', 'bar', 'cerveza', 'trago', 'juego', 'paseo', 'viaje',
+      'concierto', 'discoteca', 'boliche', 'karaoke', 'entrada', 'partido',
+    ],
+  ),
+  (
+    ['educacion', 'estudios'],
+    [
+      'colegio', 'universidad', 'curso', 'libro', 'matricula', 'mensualidad',
+      'cuaderno', 'fotocopia', 'utiles', 'clase', 'instituto', 'tesis',
+    ],
+  ),
+  (
+    ['sueldo', 'salario'],
+    ['sueldo', 'salario', 'quincena', 'aguinaldo'],
+  ),
+  (
+    ['otros ingresos', 'ventas', 'ingresos extra'],
+    ['venta', 'vendi', 'propina', 'regalo', 'bono', 'comision'],
+  ),
+];
+
+List<String> _words(String s) => QuickEntryParser.plain(s)
+    .split(RegExp(r'[^a-z0-9]+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+/// «pasajes» también es «pasaje»; «panes», «pan».
+bool _sameWord(String said, String keyword) =>
+    said == keyword || said == '${keyword}s' || said == '${keyword}es';
+
+/// Categoría para lo dictado, de la más segura a la menos:
+/// 1. la que usaste antes con ese mismo concepto ([historyId]);
+/// 2. el nombre de la categoría es el concepto («alquiler» → «Alquiler»);
+/// 3. el concepto contiene el nombre o al revés;
+/// 4. el nombre de una categoría aparece en la frase ([transcript]);
+/// 5. una palabra de la frase delata una categoría habitual («taxi» →
+///    «Transporte»), solo si tienes una categoría con ese nombre.
+int? matchDictationCategory(
+  String? what,
+  List<(int, String)> categories, {
+  String? transcript,
+  int? historyId,
+}) {
+  if (categories.isEmpty) return null;
+  if (historyId != null && categories.any((c) => c.$1 == historyId)) {
+    return historyId;
   }
+  final w = QuickEntryParser.plain(what ?? '');
+  if (w.isNotEmpty) {
+    for (final (id, name) in categories) {
+      if (QuickEntryParser.plain(name) == w) return id;
+    }
+    for (final (id, name) in categories) {
+      final n = QuickEntryParser.plain(name);
+      if (n.length >= 4 && (w.contains(n) || n.contains(w))) return id;
+    }
+  }
+  final said = {..._words(transcript ?? ''), ..._words(what ?? '')};
+  if (said.isEmpty) return null;
   for (final (id, name) in categories) {
-    final n = QuickEntryParser.plain(name);
-    if (n.length >= 4 && (w.contains(n) || n.contains(w))) return id;
+    final nameWords = _words(name).where((n) => n.length >= 4).toList();
+    if (nameWords.isEmpty) continue;
+    if (nameWords.any((n) => said.any((s) => _sameWord(s, n)))) return id;
+  }
+  for (final (targets, keywords) in _categoryKeywords) {
+    if (!keywords.any((k) => said.any((s) => _sameWord(s, k)))) continue;
+    for (final (id, name) in categories) {
+      if (targets.contains(QuickEntryParser.plain(name))) return id;
+    }
   }
   return null;
 }

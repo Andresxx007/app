@@ -276,7 +276,12 @@ class _DictationCardState extends ConsumerState<DictationCard> {
   int? _accountId;
   int? _lastUsed;
   int? _categoryId;
-  String? _categoryName;
+  List<(int, String)> _categories = const [];
+
+  /// El usuario eligió la categoría a mano: ya no se cambia sola.
+  bool _categoryManual = false;
+  bool _categoryAuto = false;
+  int _matchRun = 0;
   int _savedRate = 0;
   String _savedKind = 'official';
   bool _ready = false;
@@ -331,21 +336,28 @@ class _DictationCardState extends ConsumerState<DictationCard> {
     await _matchCategory();
   }
 
+  /// Elige la categoría por lo dicho y por lo que usaste antes con ese
+  /// concepto. Si el usuario ya eligió una a mano, solo refresca la lista.
   Future<void> _matchCategory() async {
-    final cats =
-        await ref.read(financeRepositoryProvider).watchCategories(_kind).first;
-    if (!mounted) return;
-    final id = matchDictationCategory(
-      _concept.text,
-      [for (final c in cats) (c.id, c.name)],
-    );
-    String? name;
-    for (final c in cats) {
-      if (c.id == id) name = c.name;
-    }
+    final run = ++_matchRun;
+    final repo = ref.read(financeRepositoryProvider);
+    final kind = _kind;
+    final concept = _concept.text;
+    final cats = await repo.watchCategories(kind).first;
+    final history = await repo.categoryUsedForNote(kind, concept);
+    if (!mounted || run != _matchRun) return;
+    final list = [for (final c in cats) (c.id, c.name)];
     setState(() {
-      _categoryId = id;
-      _categoryName = name;
+      _categories = list;
+      if (_categoryManual && list.any((c) => c.$1 == _categoryId)) return;
+      _categoryManual = false;
+      _categoryId = matchDictationCategory(
+        concept,
+        list,
+        transcript: widget.transcript,
+        historyId: history,
+      );
+      _categoryAuto = _categoryId != null;
     });
   }
 
@@ -483,7 +495,10 @@ class _DictationCardState extends ConsumerState<DictationCard> {
               ],
               selected: {_kind},
               onSelectionChanged: (s) {
-                setState(() => _kind = s.first);
+                setState(() {
+                  _kind = s.first;
+                  _categoryManual = false;
+                });
                 _matchCategory();
               },
             ),
@@ -524,20 +539,41 @@ class _DictationCardState extends ConsumerState<DictationCard> {
                 labelText: 'Concepto',
                 prefixIcon: Icon(Icons.notes_rounded),
               ),
+              onChanged: (_) {
+                if (!_categoryManual) _matchCategory();
+              },
             ),
-            if (_categoryName != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: InputChip(
-                  label: Text('Categoría: $_categoryName'),
-                  onDeleted: () => setState(() {
-                    _categoryId = null;
-                    _categoryName = null;
-                  }),
-                ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int?>(
+              key: ValueKey('dictation-category-$_kind-${_categoryId ?? 'none'}'),
+              initialValue: _categories.any((c) => c.$1 == _categoryId)
+                  ? _categoryId
+                  : null,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Categoría',
+                prefixIcon: const Icon(Icons.sell_outlined),
+                helperText: _categoryAuto && !_categoryManual
+                    ? 'Elegida por lo que dijiste. Puedes cambiarla.'
+                    : null,
               ),
-            ],
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('Sin categoría'),
+                ),
+                for (final (id, name) in _categories)
+                  DropdownMenuItem<int?>(
+                    value: id,
+                    child: Text(name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) => setState(() {
+                _categoryId = v;
+                _categoryManual = true;
+                _categoryAuto = false;
+              }),
+            ),
             const SizedBox(height: 12),
             if (_accounts.isEmpty)
               Text(

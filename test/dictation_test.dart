@@ -69,6 +69,92 @@ void main() {
     expect(matchDictationCategory('cine', cats), isNull);
   });
 
+  group('categoría por lo que se dijo', () {
+    const base = [
+      (1, 'Alimentación'),
+      (2, 'Transporte'),
+      (3, 'Servicios'),
+      (4, 'Salud'),
+      (5, 'Ocio'),
+      (6, 'Educación'),
+    ];
+
+    test('palabras habituales eligen la categoría', () {
+      expect(
+        matchDictationCategory('taxi', base, transcript: 'gasté 15 en taxi'),
+        2,
+      );
+      expect(
+        matchDictationCategory('almuerzo', base, transcript: 'almuerzo 25'),
+        1,
+      );
+      expect(
+        matchDictationCategory(null, base, transcript: 'pagué la luz 120'),
+        3,
+      );
+      expect(
+        matchDictationCategory('farmacia', base, transcript: 'farmacia 40'),
+        4,
+      );
+      expect(
+        matchDictationCategory(null, base, transcript: '30 de pasajes'),
+        2,
+      );
+    });
+
+    test('solo elige si tienes una categoría con ese nombre', () {
+      expect(
+        matchDictationCategory(
+          'taxi',
+          const [(1, 'Comida')],
+          transcript: 'gasté 15 en taxi',
+        ),
+        isNull,
+      );
+    });
+
+    test('el nombre de tu categoría en la frase gana a las palabras habituales',
+        () {
+      expect(
+        matchDictationCategory(
+          null,
+          const [(1, 'Alimentación'), (9, 'Mascotas')],
+          transcript: 'comida para las mascotas 50',
+        ),
+        9,
+      );
+    });
+
+    test('la que usaste antes con ese concepto manda', () {
+      expect(
+        matchDictationCategory(
+          'taxi',
+          base,
+          transcript: 'gasté 15 en taxi',
+          historyId: 5,
+        ),
+        5,
+      );
+      // Si esa categoría ya no existe, sigue con lo dicho.
+      expect(
+        matchDictationCategory(
+          'taxi',
+          base,
+          transcript: 'gasté 15 en taxi',
+          historyId: 99,
+        ),
+        2,
+      );
+    });
+
+    test('nada que delate una categoría → sin categoría', () {
+      expect(
+        matchDictationCategory('cosas', base, transcript: 'gasté 10 en cosas'),
+        isNull,
+      );
+    });
+  });
+
   group('compra de dólares', () {
     test('«compré 100 dólares a 11,80» abre la transferencia llenada', () {
       final e = QuickEntryParser.parse('compré 100 dólares a 11,80');
@@ -358,6 +444,64 @@ void main() {
       expect(rows.single.note, 'Mercado');
       final yesterday = DateTime.now().subtract(const Duration(days: 1));
       expect(rows.single.date.toLocal().day, yesterday.day);
+    });
+
+    Future<int> categoryId(String name) async {
+      final row = await (db.select(db.categories)
+            ..where((c) => c.name.equals(name)))
+          .getSingle();
+      return row.id;
+    }
+
+    testWidgets('«gasté 15 en taxi» elige Transporte y lo guarda', (tester) async {
+      await openCard(tester, 'gasté 15 en taxi');
+      expect(find.text('Transporte'), findsOneWidget);
+      expect(
+        find.text('Elegida por lo que dijiste. Puedes cambiarla.'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, 'Guardar');
+      final rows = await tester.runAsync(() => db.select(db.transactions).get());
+      expect(rows!.single.categoryId, await tester.runAsync(() => categoryId('Transporte')));
+    });
+
+    testWidgets('usa la categoría que diste antes a ese concepto', (tester) async {
+      final salud = (await tester.runAsync(() => categoryId('Salud')))!;
+      await tester.runAsync(
+        () => db.into(db.transactions).insert(
+              TransactionsCompanion.insert(
+                accountId: cashId,
+                kind: 'expense',
+                amount: 1000,
+                date: DateTime.now().toUtc(),
+                categoryId: Value(salud),
+                note: const Value('Don pepe'),
+              ),
+            ),
+      );
+      await openCard(tester, 'gasté 10 en don pepe');
+      expect(find.text('Salud'), findsOneWidget);
+      await tapVisible(tester, 'Guardar');
+      final rows = await tester.runAsync(
+        () => (db.select(db.transactions)..where((t) => t.amount.equals(1000)))
+            .get(),
+      );
+      expect(rows, hasLength(2));
+      expect(rows!.every((r) => r.categoryId == salud), isTrue);
+    });
+
+    testWidgets('sin pistas: «Sin categoría» y se puede elegir a mano',
+        (tester) async {
+      await openCard(tester, 'gasté 10 en cosas');
+      expect(find.text('Sin categoría'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sin categoría'));
+      await tester.tap(find.text('Sin categoría'));
+      await settle(tester);
+      await tester.tap(find.text('Ocio').last);
+      await settle(tester);
+      await tapVisible(tester, 'Guardar');
+      final rows = await tester.runAsync(() => db.select(db.transactions).get());
+      expect(rows!.single.categoryId, await tester.runAsync(() => categoryId('Ocio')));
     });
   });
 }

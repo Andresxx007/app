@@ -434,6 +434,29 @@ GROUP BY a.currency, t.kind
     return row?.read<int>('account_id');
   }
 
+  /// Categoría que más usaste con esta misma nota (sin distinguir mayúsculas),
+  /// entre las vigentes de ese tipo. Nulo si nunca la usaste.
+  Future<int?> categoryUsedForNote(String kind, String note) async {
+    final n = note.trim();
+    if (n.isEmpty) return null;
+    final row = await _db
+        .customSelect(
+          'SELECT t.category_id AS id, COUNT(*) AS n FROM transactions t '
+          'JOIN categories c ON c.id = t.category_id '
+          'WHERE t.kind = ? AND c.kind = ? AND c.archived = 0 '
+          'AND lower(trim(t.note)) = lower(?) '
+          'GROUP BY t.category_id ORDER BY n DESC, MAX(t.date) DESC LIMIT 1',
+          variables: [
+            Variable.withString(kind),
+            Variable.withString(kind),
+            Variable.withString(n),
+          ],
+          readsFrom: {_db.transactions, _db.categories},
+        )
+        .getSingleOrNull();
+    return row?.read<int>('id');
+  }
+
   Future<int> addTransaction({
     required int accountId,
     required String kind,
