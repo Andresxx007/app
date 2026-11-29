@@ -151,3 +151,21 @@ Pedido por el dueño tras instalar la 1.10.1: la captura no funcionaba y «Recon
 | 1.10.2+33 arm64-v8a (**para el Poco**) | 29,4 MB | `5FAB5EC0588837D828302BA1286027DD25408AE67BE3C2CE7F749CECEB59A57C` |
 
 Misma firma (`6741c005…cc24`), `versionCode` 2033 (se instala encima de la 1.10.1 arm64, 2032), mismos 17 permisos.
+
+## 8. Ajuste 1.10.3+34 (búsquedas por páginas, errores y dictado)
+
+- **Resumen y cuenta**: antes, al buscar o filtrar, se cargaba todo el historial
+  a memoria y se filtraba en Dart. Ahora `movementPageProvider` pide a la base
+  solo la página (`MovementSearch.page`) y los totales; «Ver más» sube el
+  límite de 50 en 50 (Resumen) o de 100 en 100 (cuenta). Pruebas en
+  `test/resumen_cuenta_paging_test.dart`.
+- **Errores (regla 12)**: `lib/shared/friendly_error.dart`. `friendlyError`
+  solo deja pasar frases propias en español; todo lo demás (texto de Dart, de
+  Drift, rutas) cae en un mensaje genérico. Una prueba recorre `lib/` y falla
+  si queda un `$e` crudo (la variable del error) en un texto de pantalla.
+- **Dictado**: respaldo para el concepto cuando no hay «en/de/para».
+- **Captura**: `ingest()` ya no se detiene si una propuesta falla.
+- Esquema 10 sin cambios; sin permisos ni dependencias nuevas; sin red nueva.
+- **Sin probar en el teléfono**: todo lo anterior se verificó con pruebas en la
+  PC (analyze limpio; 649 pruebas en verde), no en el Poco.
+- **APK**: `dist/bitacora-1.10.3+34-arm64-v8a.apk` (29,4 MB), versionCode 2034, 17 permisos (los mismos), misma firma (SHA-256 del certificado 6741c005…cc24). SHA256 del APK: `4A638315949402C6AB3B74CADAF40436A14E93E61E9082E7416CA25FF2A9E2DE`.

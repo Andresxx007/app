@@ -388,3 +388,17 @@ Dictado elige categoría (taxi / almuerzo / luz): [ ] [ ] [ ]
 Acciones rápidas con Pasanaku y Recurrentes: [ ]
 Qué falló (mensaje exacto y captura):
 ```
+
+# 1.10.3 — Búsquedas por páginas, errores y dictado (`dist/bitacora-1.10.3+34-arm64-v8a.apk`)
+
+1. **Búsqueda larga**: en Resumen, escribe una palabra de un movimiento muy
+   antiguo. Debe aparecer. Si hay más de 50 coincidencias, sale «Ver más».
+2. **Detalle de cuenta** con muchos movimientos: se ven 100 y «Ver más» carga
+   otros 100. Buscar dentro de la cuenta solo muestra esa cuenta.
+3. **Anotar un movimiento** con una búsqueda activa: el nuevo aparece sin salir.
+4. **Dictado**: di «taxi 15», «pagué el taxi 15 bolivianos» y «almuerzo 25 con
+   efectivo ayer». Cada uno debe traer concepto, monto y una categoría (o dejar
+   el selector para elegirla).
+5. **Dictado sin internet/sin servicio de voz**: el aviso debe estar en español,
+   sin códigos como «error_network».
+6. **Errores**: nunca debe verse texto en inglés ni nombres técnicos en un aviso.

@@ -5,6 +5,20 @@ y los informes por versión en `docs/INFORME_*.md`. Nada de lo marcado aquí se
 probó todavía en el Poco X8 Pro salvo que lo diga: la lista de pruebas está en
 `docs/PRUEBAS_MANUALES.md`.
 
+## 1.10.3+34 — Búsquedas por páginas, errores en español y dictado más listo
+
+- **Resumen y detalle de cuenta ya no cargan todo el historial**: con búsqueda o
+  filtro, la base devuelve solo lo que coincide, de 50 en 50 (Resumen) o de 100
+  en 100 (cuenta), con el botón «Ver más». La búsqueda sigue encontrando
+  movimientos de cualquier fecha y se actualiza sola al anotar uno nuevo.
+- **Mensajes de error amables**: cuando algo falla ya no se muestra el texto
+  técnico («SqliteException…», «Exception: …»). Ves «No se pudo cargar.
+  Inténtalo de nuevo.» o el aviso propio de la app. Los errores del dictado por
+  voz también salen en español.
+- **Dictado**: entiende el concepto aunque no digas «en»: «taxi 15», «pagué el
+  taxi 15 bolivianos», «almuerzo 25 con efectivo ayer», «recibí sueldo 4500».
+- **Captura automática**: si una notificación no se puede guardar, las demás
+  se procesan igual y esa se reintenta después.
 ## 1.10.2+33 — Captura que se reconecta, dictado con categoría y accesos
 
 - **«Reconectar» de la captura ahora funciona**: obliga a Android a soltar y
