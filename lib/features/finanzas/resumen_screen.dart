@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
 import '../espacios/space_filter_bar.dart';
+import '../espacios/space_providers.dart';
 import '../../core/backup/backup_policy.dart';
 import '../../core/backup/backup_providers.dart';
 import '../../core/db/database.dart';
@@ -17,6 +18,7 @@ import '../../shared/widgets/action_tile.dart';
 import '../../shared/widgets/money_text.dart';
 import '../hoy/hoy_card.dart';
 import 'data/finance_repository.dart';
+import 'data/movement_query.dart';
 import 'dictado/dictation_sheet.dart';
 import 'fx_prompt.dart';
 import 'movement_filters.dart';
@@ -36,6 +38,18 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
   String _moveQuery = '';
   DateTime? _moveFrom;
   DateTime? _moveTo;
+
+  /// Movimientos que se piden a la base cuando hay búsqueda o fechas.
+  static const _movePageSize = 50;
+  int _moveLimit = _movePageSize;
+
+  /// Cambia el filtro y vuelve a la primera página.
+  void _setMoveFilter(VoidCallback change) {
+    setState(() {
+      change();
+      _moveLimit = _movePageSize;
+    });
+  }
 
   @override
   void dispose() {
@@ -66,9 +80,27 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     final filtering = _moveQuery.trim().isNotEmpty ||
         _moveFrom != null ||
         _moveTo != null;
-    final recent = filtering
-        ? ref.watch(allTransactionsProvider)
-        : ref.watch(recentTransactionsProvider);
+    // Con búsqueda o fechas, la base devuelve solo lo que coincide (por
+    // páginas); sin filtro, los últimos movimientos de siempre.
+    var moveHasMore = false;
+    final AsyncValue<List<Transaction>> recent;
+    if (filtering) {
+      final page = ref.watch(
+        movementPageProvider((
+          query: MovementQuery(
+            spaceId: ref.watch(activeSpaceProvider),
+            text: _moveQuery,
+            from: _moveFrom,
+            to: _moveTo,
+          ),
+          limit: _moveLimit,
+        )),
+      );
+      moveHasMore = page.value?.hasMore ?? false;
+      recent = page.whenData((p) => p.rows);
+    } else {
+      recent = ref.watch(recentTransactionsProvider);
+    }
     final month = ref.watch(monthSummaryProvider);
     final rates = ref.watch(fxRatesProvider);
     final prefs = ref.watch(financePrefsProvider);
@@ -101,6 +133,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
           ref.invalidate(accountsProvider);
           ref.invalidate(recentTransactionsProvider);
           ref.invalidate(allTransactionsProvider);
+          ref.invalidate(movementPageProvider);
           ref.invalidate(monthSummaryProvider);
           ref.invalidate(fxRatesProvider);
         },
@@ -377,7 +410,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                         prefixIcon: Icon(Icons.search_rounded),
                         isDense: true,
                       ),
-                      onChanged: (v) => setState(() => _moveQuery = v),
+                      onChanged: (v) => _setMoveFilter(() => _moveQuery = v),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -393,7 +426,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                           onPressed: () => _pickMoveDate(from: true),
                           onDeleted: _moveFrom == null
                               ? null
-                              : () => setState(() => _moveFrom = null),
+                              : () => _setMoveFilter(() => _moveFrom = null),
                         ),
                         InputChip(
                           label: Text(
@@ -405,32 +438,27 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                           onPressed: () => _pickMoveDate(from: false),
                           onDeleted: _moveTo == null
                               ? null
-                              : () => setState(() => _moveTo = null),
+                              : () => _setMoveFilter(() => _moveTo = null),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     recent.when(
+                      skipLoadingOnReload: true,
                       loading: () => const SizedBox.shrink(),
-                      error: (e, _) => Text('$e'),
+                      error: (e, _) => Text(
+                        'No se pudieron cargar los movimientos.',
+                        style: TextStyle(color: tokens.mutedText),
+                      ),
                       data: (txs) {
                         final accMap = {
                           for (final b
                               in accounts.asData?.value ?? <AccountBalance>[])
                             b.account.id: b.account,
                         };
-                        final filtered = txs.where((t) {
-                          final cur = accMap[t.accountId]?.currency ?? 'BOB';
-                          return movementMatches(
-                            tx: t,
-                            query: _moveQuery,
-                            currency: cur,
-                            from: _moveFrom,
-                            to: _moveTo,
-                          );
-                        }).toList();
-                        final shown = filtering ? filtered : filtered.take(8).toList();
-                        if (txs.isEmpty) {
+                        // Con filtro, la base ya entregó solo lo que coincide.
+                        final shown = filtering ? txs : txs.take(8).toList();
+                        if (shown.isEmpty && !filtering) {
                           return _EmptyMoves(
                             onAdd: () => context
                                 .push('/movimientos/nuevo?kind=expense'),
@@ -465,6 +493,17 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                                     duration: 280.ms,
                                   )
                                   .slideY(begin: 0.04, end: 0),
+                            if (filtering && moveHasMore)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: TextButton(
+                                  key: const Key('resumen-ver-mas'),
+                                  onPressed: () => setState(
+                                    () => _moveLimit += _movePageSize,
+                                  ),
+                                  child: const Text('Ver más'),
+                                ),
+                              ),
                           ],
                         );
                       },
@@ -511,7 +550,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
       locale: const Locale('es', 'BO'),
     );
     if (picked == null) return;
-    setState(() {
+    _setMoveFilter(() {
       final day = DateTime(picked.year, picked.month, picked.day);
       if (from) {
         _moveFrom = day;

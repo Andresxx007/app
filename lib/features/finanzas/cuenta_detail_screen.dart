@@ -12,6 +12,7 @@ import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
+import 'data/movement_query.dart';
 import 'interes_card.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
@@ -30,6 +31,18 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
   DateTime? _from;
   DateTime? _to;
 
+  /// Movimientos que se piden a la base por página.
+  static const _pageSize = 100;
+  int _limit = _pageSize;
+
+  /// Cambia el filtro y vuelve a la primera página.
+  void _setFilter(VoidCallback change) {
+    setState(() {
+      change();
+      _limit = _pageSize;
+    });
+  }
+
   Future<void> _pickDate({required bool from}) async {
     final now = DateTime.now();
     final initial = (from ? _from : _to) ?? now;
@@ -42,7 +55,7 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
       locale: const Locale('es', 'BO'),
     );
     if (picked == null) return;
-    setState(() {
+    _setFilter(() {
       final day = DateTime(picked.year, picked.month, picked.day);
       if (from) {
         _from = day;
@@ -58,7 +71,17 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
   Widget build(BuildContext context) {
     final accountId = widget.accountId;
     final detail = ref.watch(accountDetailProvider(accountId));
-    final txs = ref.watch(accountTransactionsProvider(accountId));
+    final page = ref.watch(
+      movementPageProvider((
+        query: MovementQuery(
+          accountId: accountId,
+          text: _query,
+          from: _from,
+          to: _to,
+        ),
+        limit: _limit,
+      )),
+    );
     final tokens = context.tokens;
     final accent = tokens.accent;
 
@@ -218,7 +241,7 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
                   prefixIcon: Icon(Icons.search_rounded),
                   isDense: true,
                 ),
-                onChanged: (v) => setState(() => _query = v),
+                onChanged: (v) => _setFilter(() => _query = v),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -232,7 +255,7 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
                     ),
                     selected: _from != null,
                     onPressed: () => _pickDate(from: true),
-                    onDeleted: _from == null ? null : () => setState(() => _from = null),
+                    onDeleted: _from == null ? null : () => _setFilter(() => _from = null),
                   ),
                   InputChip(
                     label: Text(
@@ -242,25 +265,25 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
                     ),
                     selected: _to != null,
                     onPressed: () => _pickDate(from: false),
-                    onDeleted: _to == null ? null : () => setState(() => _to = null),
+                    onDeleted: _to == null ? null : () => _setFilter(() => _to = null),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              txs.when(
+              page.when(
+                skipLoadingOnReload: true,
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('$e'),
-                data: (list) {
-                  final shown = list.where((t) {
-                    return movementMatches(
-                      tx: t,
-                      query: _query,
-                      currency: a.currency,
-                      from: _from,
-                      to: _to,
-                    );
-                  }).toList();
-                  if (list.isEmpty) {
+                error: (e, _) => Text(
+                  'No se pudieron cargar los movimientos.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                data: (result) {
+                  // La base ya entregó solo lo que coincide con el filtro.
+                  final shown = result.rows;
+                  final filtering = _query.trim().isNotEmpty ||
+                      _from != null ||
+                      _to != null;
+                  if (shown.isEmpty && !filtering) {
                     return Text(
                       'Sin movimientos aún.',
                       style: Theme.of(context).textTheme.bodyMedium,
@@ -350,6 +373,13 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
                               ),
                             ),
                           ),
+                        ),
+                      if (result.hasMore)
+                        TextButton(
+                          key: const Key('cuenta-ver-mas'),
+                          onPressed: () =>
+                              setState(() => _limit += _pageSize),
+                          child: const Text('Ver más'),
                         ),
                     ],
                   );

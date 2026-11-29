@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import 'data/bank_yield_service.dart';
 import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
+import 'data/movement_query.dart';
 
 final financeRepositoryProvider = Provider<FinanceRepository>((ref) {
   return FinanceRepository(ref.watch(databaseProvider));
@@ -179,6 +180,19 @@ final transactionsTickProvider = StreamProvider<int>((ref) {
   return db
       .tableUpdates(TableUpdateQuery.onTable(db.transactions))
       .map((_) => ++n);
+});
+
+/// Qué página de movimientos se pide: el filtro y cuántos como máximo.
+typedef MovementPageKey = ({MovementQuery query, int limit});
+
+/// Los [MovementPageKey.limit] movimientos más recientes que cumplen el filtro,
+/// leídos con SQL (nunca se trae el historial completo a la memoria). Se
+/// vuelve a leer sola cuando se escribe en `transactions`.
+final movementPageProvider = FutureProvider.autoDispose
+    .family<MovementPage, MovementPageKey>((ref, key) async {
+  ref.watch(transactionsTickProvider);
+  final db = ref.watch(databaseProvider);
+  return MovementSearch(db).page(key.query, limit: key.limit);
 });
 
 /// ¿Existe al menos un movimiento (en cualquier espacio)? Una consulta de una fila.
