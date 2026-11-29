@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'space_providers.dart';
 import 'space_repository.dart';
+import '../../shared/friendly_error.dart';
 
 /// Administra los espacios: etiquetas para separar «Personal» de un negocio.
 class EspaciosScreen extends ConsumerWidget {
@@ -24,7 +25,7 @@ class EspaciosScreen extends ConsumerWidget {
       ),
       body: usage.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           final active = list.where((u) => !u.space.archived).toList();
           final archived = list.where((u) => u.space.archived).toList();

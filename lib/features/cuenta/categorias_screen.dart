@@ -6,6 +6,7 @@ import '../../core/db/database.dart';
 import '../../core/icons/category_icons.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import '../finanzas/providers.dart';
+import '../../shared/friendly_error.dart';
 
 class CategoriasScreen extends ConsumerWidget {
   const CategoriasScreen({super.key});
@@ -23,7 +24,7 @@ class CategoriasScreen extends ConsumerWidget {
       ),
       body: cats.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           final expense =
               list.where((c) => c.kind == 'expense').toList(growable: false);
@@ -232,7 +233,7 @@ class CategoriasScreen extends ConsumerWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
+        SnackBar(content: Text(friendlyError(e))),
       );
     }
     name.dispose();

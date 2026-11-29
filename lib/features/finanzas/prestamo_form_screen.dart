@@ -11,6 +11,7 @@ import 'data/finance_repository.dart';
 import 'dictado/dictation_logic.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class PrestamoFormScreen extends ConsumerStatefulWidget {
   const PrestamoFormScreen({super.key, this.prefill});
@@ -154,7 +155,7 @@ class _PrestamoFormScreenState extends ConsumerState<PrestamoFormScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(content: Text(friendlyError(e))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -245,7 +246,7 @@ class _PrestamoFormScreenState extends ConsumerState<PrestamoFormScreen> {
           if (_touchAccount)
             accounts.when(
               loading: () => const LinearProgressIndicator(),
-              error: (e, _) => Text('$e'),
+              error: (e, _) => Text(loadErrorText),
               data: (list) {
                 final filtered =
                     list.where((b) => b.account.currency == _currency).toList();

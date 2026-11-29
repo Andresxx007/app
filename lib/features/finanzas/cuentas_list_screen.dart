@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/safe_bottom.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 /// Lista de cuentas/tarjetas: crear, abrir, archivar.
 class CuentasListScreen extends ConsumerWidget {
@@ -39,7 +40,7 @@ class CuentasListScreen extends ConsumerWidget {
       ),
       body: accounts.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           if (list.isEmpty) {
             return Padding(

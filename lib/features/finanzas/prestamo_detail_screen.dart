@@ -10,6 +10,7 @@ import '../compartir/collection_sheet.dart';
 import 'data/loan_repository.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class PrestamoDetailScreen extends ConsumerWidget {
   const PrestamoDetailScreen({super.key, required this.loanId});
@@ -27,7 +28,7 @@ class PrestamoDetailScreen extends ConsumerWidget {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
+      error: (e, _) => Scaffold(body: Center(child: Text(loadErrorText))),
       data: (view) {
         if (view == null) {
           return Scaffold(
@@ -86,7 +87,7 @@ class PrestamoDetailScreen extends ConsumerWidget {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('No se pudo cerrar: $e'),
+                                content: Text(friendlyError(e, fallback: 'No se pudo cerrar el préstamo.')),
                               ),
                             );
                           }

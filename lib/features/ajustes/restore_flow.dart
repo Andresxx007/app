@@ -210,7 +210,8 @@ String restoreErrorMessage(Object error) {
   }
   if (error is FormatException) return error.message;
   if (error is StateError) return error.message;
-  return 'Error inesperado: $error';
+  return 'Error inesperado al restaurar. Inténtalo de nuevo y revisa que el '
+      'archivo sea un respaldo de Bitácora.';
 }
 
 String _fileLabel(String path) {

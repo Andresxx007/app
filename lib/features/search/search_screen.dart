@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import 'data/search_repository.dart';
 import 'search_providers.dart';
+import '../../shared/friendly_error.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key, this.scope});
@@ -106,7 +107,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ? _Hint(scopeLabel: _scopeTitle)
           : results.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('$e')),
+              error: (e, _) => Center(child: Text(loadErrorText)),
               data: (list) {
                 if (list.isEmpty) {
                   return Center(

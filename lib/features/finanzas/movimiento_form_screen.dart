@@ -30,6 +30,7 @@ import 'loan_providers.dart';
 import 'dictado/dictation_logic.dart';
 import 'dictado/dictation_sheet.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class MovimientoFormScreen extends ConsumerStatefulWidget {
   const MovimientoFormScreen({
@@ -504,7 +505,7 @@ class _MovimientoFormScreenState extends ConsumerState<MovimientoFormScreen> {
           const SizedBox(height: 12),
           accounts.when(
             loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('$e'),
+            error: (e, _) => Text(loadErrorText),
             data: (list) {
               _ensureAccount(list);
               if (list.isEmpty) {

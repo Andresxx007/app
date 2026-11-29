@@ -23,6 +23,7 @@ import 'dictado/dictation_sheet.dart';
 import 'fx_prompt.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class ResumenScreen extends ConsumerStatefulWidget {
   const ResumenScreen({super.key});
@@ -226,7 +227,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                           child: CircularProgressIndicator(color: tokens.accent),
                         ),
                       ),
-                      error: (e, _) => Text('$e',
+                      error: (e, _) => Text(loadErrorText,
                           style: TextStyle(color: tokens.expense)),
                       data: (balances) {
                         if (balances.isEmpty) {

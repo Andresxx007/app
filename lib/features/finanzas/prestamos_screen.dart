@@ -12,6 +12,7 @@ import '../../shared/widgets/section_search_bar.dart';
 import 'data/loan_repository.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class PrestamosScreen extends ConsumerStatefulWidget {
   const PrestamosScreen({super.key});
@@ -50,7 +51,7 @@ class _PrestamosScreenState extends ConsumerState<PrestamosScreen> {
       ),
       body: loans.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           final filtered = q.isEmpty
               ? list

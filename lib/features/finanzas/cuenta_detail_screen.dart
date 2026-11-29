@@ -16,6 +16,7 @@ import 'data/movement_query.dart';
 import 'interes_card.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class CuentaDetailScreen extends ConsumerStatefulWidget {
   const CuentaDetailScreen({super.key, required this.accountId});
@@ -89,7 +90,7 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
+      error: (e, _) => Scaffold(body: Center(child: Text(loadErrorText))),
       data: (bal) {
         if (bal == null) {
           return Scaffold(
@@ -448,7 +449,7 @@ class _CuentaDetailScreenState extends ConsumerState<CuentaDetailScreen> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
+        SnackBar(content: Text(friendlyError(e))),
       );
     }
   }

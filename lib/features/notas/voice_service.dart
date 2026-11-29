@@ -1,6 +1,28 @@
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+/// Texto en español para un código de error del reconocimiento de voz.
+/// Nunca se muestra el código ni el texto crudo del sistema.
+String voiceErrorMessage(String? code) {
+  final c = (code ?? '').toLowerCase();
+  if (c.contains('no_match') || c.contains('speech_timeout')) {
+    return 'No te escuché. Habla cerca del teléfono e inténtalo de nuevo.';
+  }
+  if (c.contains('permission')) return 'Necesitas permiso de micrófono';
+  if (c.contains('language')) {
+    return 'El dictado en español no está disponible en este teléfono.';
+  }
+  if (c.contains('network')) {
+    return 'El dictado necesita el idioma español instalado en el teléfono. '
+        'Revisa los ajustes de voz de Android.';
+  }
+  if (c.contains('busy')) {
+    return 'El reconocimiento de voz está ocupado. Espera un momento.';
+  }
+  if (c.contains('audio')) return 'No se pudo usar el micrófono.';
+  return 'No se pudo usar el dictado de voz.';
+}
+
 /// Dictado continuo → texto. No guarda audio.
 class VoiceService {
   VoiceService();
@@ -38,7 +60,7 @@ class VoiceService {
 
     _ready = await _stt.initialize(
       onError: (e) {
-        lastError = e.errorMsg;
+        lastError = voiceErrorMessage(e.errorMsg);
         status = 'error';
         _onStatus?.call(status);
       },
@@ -149,7 +171,7 @@ class VoiceService {
         ),
       );
     } catch (e) {
-      lastError = e.toString();
+      lastError = voiceErrorMessage(null);
       status = 'error';
       _onStatus?.call(status);
     }

@@ -9,6 +9,7 @@ import '../../shared/widgets/amount_field.dart';
 import 'budget_providers.dart';
 import 'data/budget_purchase_repository.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class PresupuestosScreen extends ConsumerWidget {
   const PresupuestosScreen({super.key});
@@ -37,7 +38,7 @@ class PresupuestosScreen extends ConsumerWidget {
           const SizedBox(height: 14),
           budgets.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Text('$e'),
+            error: (e, _) => Text(loadErrorText),
             data: (list) {
               if (list.isEmpty) {
                 return _Empty(

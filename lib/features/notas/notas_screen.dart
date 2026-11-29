@@ -9,6 +9,7 @@ import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/section_search_bar.dart';
 import 'data/notes_repository.dart';
 import 'notes_providers.dart';
+import '../../shared/friendly_error.dart';
 
 class NotasScreen extends ConsumerStatefulWidget {
   const NotasScreen({super.key});
@@ -56,7 +57,7 @@ class _NotasScreenState extends ConsumerState<NotasScreen> {
       ),
       body: notes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           if (list.isEmpty) {
             return _Empty(

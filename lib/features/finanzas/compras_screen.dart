@@ -9,6 +9,7 @@ import '../../shared/widgets/amount_field.dart';
 import 'budget_providers.dart';
 import 'data/budget_purchase_repository.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class ComprasScreen extends ConsumerWidget {
   const ComprasScreen({super.key});
@@ -27,7 +28,7 @@ class ComprasScreen extends ConsumerWidget {
       ),
       body: purchases.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           if (list.isEmpty) {
             return Center(
@@ -351,7 +352,7 @@ class ComprasScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo marcar: $e')),
+          SnackBar(content: Text(friendlyError(e, fallback: 'No se pudo marcar la compra.'))),
         );
       }
     }

@@ -10,6 +10,7 @@ import 'data/analytics_repository.dart';
 import 'data/investment_repository.dart';
 import 'investment_providers.dart';
 import 'widgets/chart_palette.dart';
+import '../../shared/friendly_error.dart';
 
 class ReportesScreen extends ConsumerWidget {
   const ReportesScreen({super.key});
@@ -53,7 +54,7 @@ class ReportesScreen extends ConsumerWidget {
               icon: Icons.donut_large_rounded,
               child: categories.when(
                 loading: () => const _ChartLoader(),
-                error: (e, _) => Text('$e'),
+                error: (e, _) => Text(loadErrorText),
                 data: (list) {
                   if (list.isEmpty) {
                     return const _EmptyBlock(
@@ -87,7 +88,7 @@ class ReportesScreen extends ConsumerWidget {
               icon: Icons.bar_chart_rounded,
               child: flows.when(
                 loading: () => const _ChartLoader(),
-                error: (e, _) => Text('$e'),
+                error: (e, _) => Text(loadErrorText),
                 data: (list) {
                   final hasData = list.any(
                     (m) => m.incomeBob > 0 || m.expenseBob > 0,
@@ -112,7 +113,7 @@ class ReportesScreen extends ConsumerWidget {
               icon: Icons.show_chart_rounded,
               child: portfolio.when(
                 loading: () => const _ChartLoader(),
-                error: (e, _) => Text('$e'),
+                error: (e, _) => Text(loadErrorText),
                 data: (points) {
                   if (points.length < 2) {
                     return const _EmptyBlock(

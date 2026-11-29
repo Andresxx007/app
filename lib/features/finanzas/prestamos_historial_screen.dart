@@ -6,6 +6,7 @@ import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import 'data/loan_repository.dart';
 import 'loan_providers.dart';
+import '../../shared/friendly_error.dart';
 
 final closedLoansProvider = StreamProvider<List<LoanView>>((ref) {
   return ref
@@ -27,7 +28,7 @@ class PrestamosHistorialScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Préstamos cerrados')),
       body: closed.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           if (list.isEmpty) {
             return const Center(child: Text('No hay préstamos cerrados'));

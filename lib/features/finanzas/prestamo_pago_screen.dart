@@ -10,6 +10,7 @@ import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class PrestamoPagoScreen extends ConsumerStatefulWidget {
   const PrestamoPagoScreen({super.key, required this.loanId});
@@ -111,7 +112,7 @@ class _PrestamoPagoScreenState extends ConsumerState<PrestamoPagoScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
+        SnackBar(content: Text(friendlyError(e))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -127,7 +128,7 @@ class _PrestamoPagoScreenState extends ConsumerState<PrestamoPagoScreen> {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
+      error: (e, _) => Scaffold(body: Center(child: Text(loadErrorText))),
       data: (view) {
         if (view == null) {
           return Scaffold(
@@ -188,7 +189,7 @@ class _PrestamoPagoScreenState extends ConsumerState<PrestamoPagoScreen> {
               ),
               accounts.when(
                 loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text('$e'),
+                error: (e, _) => Text(loadErrorText),
                 data: (list) {
                   final filtered = list
                       .where((b) => b.account.currency == loan.currency)

@@ -11,6 +11,7 @@ import '../../shared/widgets/safe_bottom.dart';
 import '../finanzas/providers.dart';
 import 'dolares_providers.dart';
 import 'fx_ledger_repository.dart';
+import '../../shared/friendly_error.dart';
 
 /// Sin espacios de más: la moneda de la app va al final y a veces con
 /// espacios duros alrededor.
@@ -57,7 +58,7 @@ class _DolaresScreenState extends ConsumerState<DolaresScreen> {
       appBar: AppBar(title: const Text('Dólares')),
       body: summary.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (s) => ListView(
           padding: EdgeInsets.fromLTRB(
             20,

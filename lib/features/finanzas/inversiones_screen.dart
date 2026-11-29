@@ -12,6 +12,7 @@ import '../../shared/widgets/section_search_bar.dart';
 import 'data/investment_repository.dart';
 import 'investment_providers.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class InversionesScreen extends ConsumerStatefulWidget {
   const InversionesScreen({super.key});
@@ -56,7 +57,7 @@ class _InversionesScreenState extends ConsumerState<InversionesScreen> {
       ),
       body: investments.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           if (list.isEmpty) {
             return _Empty(onAdd: () => context.push('/inversiones/nueva'));

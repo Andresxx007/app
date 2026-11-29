@@ -12,6 +12,7 @@ import '../../shared/widgets/amount_field.dart';
 import 'data/investment_repository.dart';
 import 'investment_providers.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class InversionDetailScreen extends ConsumerWidget {
   const InversionDetailScreen({super.key, required this.investmentId});
@@ -27,7 +28,7 @@ class InversionDetailScreen extends ConsumerWidget {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
+      error: (e, _) => Scaffold(body: Center(child: Text(loadErrorText))),
       data: (view) {
         if (view == null) {
           return Scaffold(

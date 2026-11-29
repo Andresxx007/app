@@ -12,6 +12,7 @@ import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
 import 'fx_prompt.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class CuentaFormScreen extends ConsumerStatefulWidget {
   const CuentaFormScreen({super.key});
@@ -177,7 +178,7 @@ class _CuentaFormScreenState extends ConsumerState<CuentaFormScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $e')),
+        SnackBar(content: Text(friendlyError(e, fallback: 'No se pudo guardar la cuenta.'))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/db/database.dart';
 import 'agenda_providers.dart';
+import '../../shared/friendly_error.dart';
 
 class AgendaScreen extends ConsumerWidget {
   const AgendaScreen({super.key});
@@ -139,7 +140,7 @@ class AgendaScreen extends ConsumerWidget {
           if (ui.view == AgendaViewMode.month)
             events.when(
               loading: () => const SizedBox(height: 200),
-              error: (e, _) => Text('$e'),
+              error: (e, _) => Text(loadErrorText),
               data: (list) => _MonthGrid(
                 month: ui.selectedDay,
                 selected: ui.selectedDay,
@@ -161,7 +162,7 @@ class AgendaScreen extends ConsumerWidget {
           Expanded(
             child: events.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('$e')),
+              error: (e, _) => Center(child: Text(loadErrorText)),
               data: (list) {
                 final dayEvents = repo.eventsForDay(list, ui.selectedDay);
                 if (dayEvents.isEmpty) {

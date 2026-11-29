@@ -13,6 +13,7 @@ import '../espacios/space_providers.dart';
 import 'data/finance_repository.dart';
 import 'dictado/dictation_logic.dart';
 import 'providers.dart';
+import '../../shared/friendly_error.dart';
 
 class TransferScreen extends ConsumerStatefulWidget {
   const TransferScreen({super.key, this.prefill});
@@ -275,7 +276,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(content: Text(friendlyError(e))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -299,7 +300,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
       appBar: AppBar(title: const Text('Pasar de una cuenta a otra')),
       body: accounts.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(loadErrorText)),
         data: (list) {
           if (list.length < 2) {
             return Center(
