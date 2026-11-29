@@ -3,8 +3,10 @@ package bo.jose.bitacora.capture
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import bo.jose.bitacora.SystemSettings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -29,10 +31,9 @@ object CaptureChannel {
                         result.success(true)
                     }
                     "openSettings" -> result.success(openSettings(app))
-                    "rebind" -> {
-                        NotificationListenerService.requestRebind(component(app))
-                        result.success(true)
-                    }
+                    "rebind" -> result.success(rebind(app))
+                    "openAutostart" -> result.success(SystemSettings.openAutostart(app))
+                    "openBattery" -> result.success(SystemSettings.openBattery(app))
                     "seenApps" -> result.success(CaptureStore.seenList(app))
                     "setSelected" -> {
                         val pkg = call.argument<String>("package")
@@ -114,14 +115,38 @@ object CaptureChannel {
         )
     }
 
-    private fun openSettings(ctx: Context): Boolean {
+    /**
+     * `requestRebind` solo reconecta un servicio que la app desconectó con
+     * `requestUnbind`; si fue el sistema (Xiaomi lo hace al cerrar la app), no
+     * hace nada. Apagar y prender el componente obliga a Android a soltarlo y
+     * volver a conectarlo sin quitar el acceso que dio el usuario.
+     */
+    private fun rebind(ctx: Context): Boolean {
+        if (!permissionGranted(ctx)) return false
+        val cn = component(ctx)
+        val pm = ctx.packageManager
+        try {
+            pm.setComponentEnabledSetting(
+                cn,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+            pm.setComponentEnabledSetting(
+                cn,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        } catch (e: Exception) {
+            // Sigue con el pedido normal.
+        }
         return try {
-            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ctx.startActivity(intent)
+            NotificationListenerService.requestRebind(cn)
             true
         } catch (e: Exception) {
             false
         }
     }
+
+    private fun openSettings(ctx: Context): Boolean =
+        SystemSettings.start(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 }

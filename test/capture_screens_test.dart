@@ -148,6 +148,51 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(fake.rebinds, 1);
       expect(find.text('Captura activa'), findsOneWidget);
+      expect(find.text('Captura reconectada.'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets(
+        'si Android no reconecta, lo dice y deja abrir inicio automático, '
+        'batería y acceso', (tester) async {
+      final fake = FakeCaptureChannel(
+        permission: true,
+        enabled: true,
+        connected: false,
+      )..rebindWorks = false;
+      await pump(tester, fake, const CapturaScreen());
+      await tester.tap(find.text('Reconectar'));
+      await tester.pump();
+      expect(find.text('Reconectando…'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump();
+      expect(fake.rebinds, 1);
+      expect(find.text('El teléfono detuvo el servicio'), findsOneWidget);
+      expect(
+        find.text('Android no la reconectó. Sigue los pasos de abajo.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('captura-mantener-viva')), findsOneWidget);
+      expect(find.textContaining('apaga Bitácora'), findsOneWidget);
+
+      await tester.tap(find.text('Inicio automático'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.text('Batería'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.text('Acceso a notificaciones'));
+      await tester.pump(const Duration(seconds: 2));
+      expect(fake.autostartOpened, 1);
+      expect(fake.batteryOpened, 1);
+      expect(fake.settingsOpened, 1);
+      await unmount(tester);
+    });
+
+    testWidgets('con la captura activa también muestra cómo mantenerla viva',
+        (tester) async {
+      final fake = FakeCaptureChannel(permission: true, enabled: true);
+      await pump(tester, fake, const CapturaScreen());
+      expect(find.byKey(const Key('captura-mantener-viva')), findsOneWidget);
+      expect(find.text('Acceso a notificaciones'), findsNothing);
       await unmount(tester);
     });
 
@@ -215,7 +260,7 @@ void main() {
       await settle(tester);
       // Solo la app marcada pregunta por la cuenta.
       expect(find.text('¿A qué cuenta corresponde?'), findsOneWidget);
-      await tester.tap(find.text('¿A qué cuenta corresponde?'));
+      await tester.tap(find.byKey(const Key('captura-cuenta-bo.banco.uno-none')));
       await settle(tester);
       await tester.tap(find.text('Banco Uno (BOB)').last);
       await settle(tester);

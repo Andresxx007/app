@@ -6,9 +6,27 @@ import '../db/database.dart';
 import '../providers.dart';
 import 'capture_channel.dart';
 import 'capture_inbox.dart';
+import 'capture_models.dart';
 
 final captureChannelProvider =
     Provider<CaptureChannel>((ref) => MethodCaptureChannel());
+
+/// Pide reconectar el servicio y espera hasta [wait] a que Android lo conecte.
+/// Devuelve el estado final (mirar `connected`).
+Future<CaptureStatus> reconnectCapture(
+  CaptureChannel ch, {
+  Duration wait = const Duration(seconds: 6),
+  Duration step = const Duration(milliseconds: 500),
+}) async {
+  await ch.rebind();
+  var tries = wait.inMilliseconds ~/ step.inMilliseconds;
+  var s = await ch.status();
+  while (!s.connected && s.permission && tries-- > 0) {
+    await Future<void>.delayed(step);
+    s = await ch.status();
+  }
+  return s;
+}
 
 /// Cuánto dura el modo diagnóstico antes de apagarse solo.
 const diagnosticDuration = Duration(minutes: 30);
@@ -81,6 +99,10 @@ class CaptureIngestor {
 
   final Ref _ref;
   Timer? _timer;
+  DateTime? _lastRebind;
+
+  /// Cada cuánto, como máximo, se intenta reconectar el servicio solo.
+  static const rebindEvery = Duration(minutes: 2);
 
   bool get running => _timer != null;
 
@@ -99,8 +121,18 @@ class CaptureIngestor {
       if (_ref.read(authControllerProvider).phase != AuthPhase.unlocked) {
         return 0; // bloqueada: la base está cerrada
       }
-      final status = await _ref.read(captureChannelProvider).status();
+      final ch = _ref.read(captureChannelProvider);
+      final status = await ch.status();
       if (!status.enabled) return 0;
+      // HyperOS suelta el servicio al cerrar la app: al volver se reconecta.
+      if (status.permission && !status.connected) {
+        final now = DateTime.now();
+        final last = _lastRebind;
+        if (last == null || now.difference(last) >= rebindEvery) {
+          _lastRebind = now;
+          await ch.rebind();
+        }
+      }
       return await _ref.read(captureInboxProvider).ingest();
     } catch (_) {
       return 0; // un fallo de captura nunca debe tumbar la app

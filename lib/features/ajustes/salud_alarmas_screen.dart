@@ -264,8 +264,7 @@ class _CaptureHealthTileState extends ConsumerState<CaptureHealthTile> {
         await Future<void>.delayed(const Duration(seconds: 1));
       });
     } else {
-      await ch.rebind();
-      await Future<void>.delayed(const Duration(seconds: 1));
+      await reconnectCapture(ch);
     }
     await _load();
   }

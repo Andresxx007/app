@@ -53,10 +53,28 @@ class FakeCaptureChannel implements CaptureChannel {
     return true;
   }
 
+  /// Si es falso, «Reconectar» no logra que Android conecte el servicio.
+  bool rebindWorks = true;
+  int autostartOpened = 0;
+  int batteryOpened = 0;
+
   @override
-  Future<void> rebind() async {
+  Future<bool> rebind() async {
     rebinds++;
-    connected = true;
+    if (rebindWorks) connected = true;
+    return true;
+  }
+
+  @override
+  Future<bool> openAutostart() async {
+    autostartOpened++;
+    return true;
+  }
+
+  @override
+  Future<bool> openBattery() async {
+    batteryOpened++;
+    return true;
   }
 
   @override

@@ -137,6 +137,34 @@ void main() {
     });
   });
 
+  group('reconectar el servicio', () {
+    test('si Android lo conecta, vuelve enseguida conectado', () async {
+      final fake = FakeCaptureChannel(
+        permission: true,
+        enabled: true,
+        connected: false,
+      );
+      final s = await reconnectCapture(fake);
+      expect(fake.rebinds, 1);
+      expect(s.connected, isTrue);
+    });
+
+    test('si no lo conecta, espera y devuelve desconectado', () async {
+      final fake = FakeCaptureChannel(
+        permission: true,
+        enabled: true,
+        connected: false,
+      )..rebindWorks = false;
+      final s = await reconnectCapture(
+        fake,
+        wait: const Duration(milliseconds: 120),
+        step: const Duration(milliseconds: 30),
+      );
+      expect(fake.rebinds, 1);
+      expect(s.connected, isFalse);
+    });
+  });
+
   group('modo diagnóstico (lado Dart)', () {
     testWidgets('se apaga solo a los 30 minutos y avisa al lado nativo',
         (tester) async {

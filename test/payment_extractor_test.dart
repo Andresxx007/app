@@ -190,6 +190,31 @@ void main() {
       expect(p?.isIncoming, isFalse);
       expect(p?.counterparty, 'MARIA LOPEZ');
     });
+    test('otras formas de decir que salió dinero', () {
+      for (final (title, body) in const [
+        ('Transferencia exitosa', 'Bs 1.00 a la cuenta de MARIA LOPEZ'),
+        ('Yape', 'Yapeaste Bs. 1.00 a MARIA LOPEZ'),
+        ('Pago enviado', 'Se envió Bs 1,00 desde tu cuenta'),
+        ('Banco', 'Realizaste una transferencia de Bs 1.00'),
+        ('Banco', 'Has pagado Bs 1.00 con QR'),
+        ('Banco', 'Se ha debitado Bs 1.00 de tu cuenta'),
+      ]) {
+        final p = PaymentExtractor.extract(title: title, body: body);
+        expect(p?.isIncoming, isFalse, reason: '$title | $body');
+        expect(p?.amountCents, 100, reason: '$title | $body');
+      }
+    });
+    test('otras formas de decir que entró dinero', () {
+      for (final (title, body) in const [
+        ('Banco', 'Has recibido Bs 1.00 de MARIA LOPEZ'),
+        ('Yape', 'MARIA LOPEZ te yapeó Bs. 1.00'),
+        ('Banco', 'Se ha acreditado Bs 1.00 en tu cuenta'),
+      ]) {
+        final p = PaymentExtractor.extract(title: title, body: body);
+        expect(p?.isIncoming, isTrue, reason: '$title | $body');
+        expect(p?.amountCents, 100, reason: '$title | $body');
+      }
+    });
   });
 
   group('ambigüedad: NO se crea propuesta', () {

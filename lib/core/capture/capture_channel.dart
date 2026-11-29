@@ -14,8 +14,15 @@ abstract class CaptureChannel {
   /// Abre la pantalla del sistema «Acceso a notificaciones».
   Future<bool> openSettings();
 
-  /// Pide al sistema que vuelva a conectar el servicio.
-  Future<void> rebind();
+  /// Obliga al sistema a soltar y volver a conectar el servicio. La conexión
+  /// llega después: hay que mirar [status].
+  Future<bool> rebind();
+
+  /// Abre «Inicio automático» (Xiaomi) o la ficha de la app.
+  Future<bool> openAutostart();
+
+  /// Pide batería sin restricciones o abre la ficha de la app.
+  Future<bool> openBattery();
 
   Future<List<SeenApp>> seenApps();
   Future<void> setSelected(String package, bool selected);
@@ -71,12 +78,22 @@ class MethodCaptureChannel implements CaptureChannel {
   }
 
   @override
-  Future<void> rebind() async {
-    if (!_supported) return;
+  Future<bool> rebind() => _call('rebind');
+
+  @override
+  Future<bool> openAutostart() => _call('openAutostart');
+
+  @override
+  Future<bool> openBattery() => _call('openBattery');
+
+  Future<bool> _call(String method) async {
+    if (!_supported) return false;
     try {
-      await _channel.invokeMethod<bool>('rebind');
+      return await _channel.invokeMethod<bool>(method) ?? false;
     } on PlatformException {
-      // El sistema no dejó reconectar; el estado lo dirá.
+      return false;
+    } on MissingPluginException {
+      return false;
     }
   }
 

@@ -33,6 +33,7 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
   Map<String, int> _appAccounts = const {};
   Timer? _poll;
   var _busy = false;
+  var _reconnecting = false;
 
   @override
   void initState() {
@@ -91,8 +92,29 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
   }
 
   Future<void> _reconnect() async {
-    await ref.read(captureChannelProvider).rebind();
-    await Future<void>.delayed(const Duration(seconds: 1));
+    if (_reconnecting) return;
+    setState(() => _reconnecting = true);
+    final s = await reconnectCapture(ref.read(captureChannelProvider));
+    if (!mounted) return;
+    setState(() => _reconnecting = false);
+    await _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          s.connected
+              ? 'Captura reconectada.'
+              : 'Android no la reconectó. Sigue los pasos de abajo.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSystem(Future<bool> Function() open) async {
+    await ExternalActivity.run(() async {
+      await open();
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
     await _refresh();
   }
 
@@ -160,6 +182,10 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
                 ),
                 const SizedBox(height: 12),
                 _statusCard(context, s),
+                if (s.enabled && s.permission) ...[
+                  const SizedBox(height: 12),
+                  _keepAliveCard(context, s),
+                ],
                 if (s.enabled) ...[
                   const SizedBox(height: 12),
                   _pendingTile(context),
@@ -240,11 +266,11 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
       color = t.warning;
       title = 'El teléfono detuvo el servicio';
       body = 'Tienes el acceso, pero Android no tiene conectado el servicio. '
-          'Pasa a veces en Xiaomi. Toca «Reconectar»; si sigue igual, activa '
-          'el inicio automático de Bitácora y bloquéala en Recientes.';
+          'Pasa en Xiaomi cuando cierra la app. Toca «Reconectar». Si sigue '
+          'igual, haz los pasos de abajo.';
       action = FilledButton(
-        onPressed: _reconnect,
-        child: const Text('Reconectar'),
+        onPressed: _reconnecting ? null : _reconnect,
+        child: Text(_reconnecting ? 'Reconectando…' : 'Reconectar'),
       );
     } else {
       icon = Icons.check_circle_outline_rounded;
@@ -273,6 +299,67 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
           const SizedBox(height: 4),
           Text(body, style: TextStyle(color: t.mutedText, height: 1.35)),
           if (action != null) ...[const SizedBox(height: 12), action],
+        ],
+      ),
+    );
+  }
+
+  /// Lo que HyperOS exige para no soltar el servicio al cerrar la app.
+  Widget _keepAliveCard(BuildContext context, CaptureStatus s) {
+    final t = context.tokens;
+    final ch = ref.read(captureChannelProvider);
+    final steps = [
+      '1. Inicio automático: actívalo para Bitácora.',
+      '2. Batería: elige «Sin restricciones».',
+      '3. En Recientes, mantén presionada Bitácora y toca el candado.',
+      if (!s.connected)
+        '4. Si aún no conecta: en «Acceso a notificaciones» apaga Bitácora, '
+            'vuelve a prenderla y regresa aquí.',
+    ];
+    return _Box(
+      key: const Key('captura-mantener-viva'),
+      icon: Icons.battery_charging_full_rounded,
+      iconColor: s.connected ? t.accent : t.warning,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Para que el teléfono no la detenga',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              color: t.text,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final step in steps)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                step,
+                style: TextStyle(color: t.mutedText, height: 1.35),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: () => _openSystem(ch.openAutostart),
+                child: const Text('Inicio automático'),
+              ),
+              OutlinedButton(
+                onPressed: () => _openSystem(ch.openBattery),
+                child: const Text('Batería'),
+              ),
+              if (!s.connected)
+                OutlinedButton(
+                  onPressed: () => _openSystem(ch.openSettings),
+                  child: const Text('Acceso a notificaciones'),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -401,6 +488,7 @@ class _CapturaScreenState extends ConsumerState<CapturaScreen>
 
 class _Box extends StatelessWidget {
   const _Box({
+    super.key,
     required this.icon,
     required this.child,
     this.iconColor,

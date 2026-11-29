@@ -216,12 +216,15 @@ class PaymentExtractor {
     caseSensitive: false,
   );
   static final _in = RegExp(
-    r'\b(recibiste|recibido|recibida|abono|deposito|te envio|te enviaron|'
-    r'te transfirieron|te pago|credito|acreditaron)\b',
+    r'\b(recibiste|recibido|recibida|has recibido|abono|abonado|abonaron|'
+    r'deposito|te envio|te enviaron|te transfirieron|te pago|credito|'
+    r'acreditaron|acreditado|te yapeo|te yapearon)\b',
   );
   static final _out = RegExp(
-    r'\b(pagaste|pago realizado|pago exitoso|compra|enviaste|transferiste|'
-    r'debito|se debito|retiro)\b',
+    r'\b(pagaste|pago realizado|pago exitoso|pago enviado|compra|enviaste|'
+    r'transferiste|transferencia exitosa|transferencia realizada|'
+    r'transferencia enviada|realizaste|yapeaste|has pagado|has enviado|'
+    r'has transferido|debito|se debito|debitado|retiro)\b',
   );
   static final _usd = RegExp(r'\b(usd|\$us|us\$|dolar|dolares)\b');
 
