@@ -292,7 +292,7 @@ Qué falló (mensaje exacto y captura):
 
 ---
 
-# 1.10 — Candidata de uso diario (`dist/bitacora-1.10.0+31-arm64-v8a.apk`)
+# 1.10 — Candidata de uso diario (instala `dist/bitacora-1.10.2+33-arm64-v8a.apk`)
 
 Lo nuevo de verdad es la **captura automática completa**. Hazla en este orden. Antes: respaldo hecho y copiado fuera del teléfono; instalar **encima** de la 1.9 (misma firma). Todo lo de esta lista está probado solo en la computadora: aquí se prueba en el teléfono.
 
@@ -352,5 +352,39 @@ Captura: no se repite si reabro la app: [ ]
 Movimientos: «Ver más» y cifras de arriba cuadran: [ ]
 Patrimonio: ganancia por el dólar coincide con Dólares: [ ]
 Foto perdida recuperada (o no pude provocarla): [ ]
+Qué falló (mensaje exacto y captura):
+```
+---
+
+# 1.10.2 — Captura que se reconecta, dictado con categoría y accesos (`dist/bitacora-1.10.2+33-arm64-v8a.apk`)
+
+Se instala **encima** de la 1.10.1 (misma firma, no se pierde nada). Probado solo en la computadora.
+
+Captura:
+
+- [ ] Mi cuenta → Captura automática: con el acceso dado, aparece la tarjeta «Para que el teléfono no la detenga». «Inicio automático» abre la pantalla de inicio automático de Xiaomi (o la ficha de Bitácora); lo activo. «Batería» pide «Sin restricciones» (o abre la ficha); lo acepto. Bloqueo Bitácora en Recientes con el candado.
+- [ ] Si sale «El teléfono detuvo el servicio», toco «Reconectar»: dice «Reconectando…» y en unos segundos «Captura reconectada.» y la tarjeta pasa a «Captura activa». Si dice «Android no la reconectó…», uso «Acceso a notificaciones», apago y prendo Bitácora, vuelvo y debe decir «Captura activa».
+- [ ] Cierro la app (la quito de Recientes), espero 5 minutos, recibo un pago de Bs 1 y abro la app: sigue «Captura activa» (o se reconecta sola en unos segundos) y la propuesta aparece en «Por confirmar».
+- [ ] Hago un pago **enviado** de Bs 1. Si no aparece en «Por confirmar», activo el modo diagnóstico, repito y te paso la muestra (sin datos personales): es lo que falta para entender los pagos enviados.
+
+Dictado:
+
+- [ ] «Gasté 15 en taxi» → la tarjeta trae Categoría «Transporte» con «Elegida por lo que dijiste. Puedes cambiarla.».
+- [ ] «Almuerzo 25» → «Alimentación». «Pagué la luz 120» → «Servicios». «Farmacia 40» → «Salud».
+- [ ] Cambio la categoría en la tarjeta y guardo. Vuelvo a dictar el mismo concepto: ahora trae la que elegí.
+- [ ] «Gasté 10 en cosas» → «Sin categoría», y puedo elegir una del selector.
+
+Acciones rápidas (Resumen):
+
+- [ ] Se ven Gasto, Ingreso, Transferir, Cuentas / Compras, Invertir, Pasanaku, Recurrentes. No están «Reportes» ni «Más». Pasanaku abre el cuaderno de pasanakus y Recurrentes los pagos recurrentes. Con letra al 130 % se leen (se achican, no se cortan).
+
+```
+PRUEBAS 1.10.2+33 EN POCO X8 PRO
+Reconectar funciona (o con apagar/prender acceso): [ ]
+Captura sigue viva tras cerrar la app 5 min: [ ]
+Pago recibido Bs 1 en «Por confirmar»: [ ]
+Pago enviado Bs 1 en «Por confirmar» (o muestra de diagnóstico): [ ]
+Dictado elige categoría (taxi / almuerzo / luz): [ ] [ ] [ ]
+Acciones rápidas con Pasanaku y Recurrentes: [ ]
 Qué falló (mensaje exacto y captura):
 ```

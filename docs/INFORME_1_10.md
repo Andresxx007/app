@@ -125,3 +125,29 @@ Verificado: misma firma (`6741c005…cc24`), mismos 17 permisos que la 1.10.0+31
 en `dist/` sin tocar. **Aviso de instalación:** Flutter suma 2000 al `versionCode` de los APK por arquitectura
 (el arm64 de esta versión es 2032), así que una vez instalado el arm64 ya no se puede instalar encima el universal
 (sería «bajar de versión»). En el Poco usa siempre el arm64-v8a.
+## 7. Ajuste 1.10.2+33 (captura, dictado y acciones rápidas)
+
+Pedido por el dueño tras instalar la 1.10.1: la captura no funcionaba y «Reconectar» no hacía nada.
+
+- **Causa de «Reconectar»:** usaba solo `requestRebind`, que Android documenta para reconectar un servicio que la
+  propia app soltó con `requestUnbind`. Cuando lo suelta el sistema (Xiaomi al cerrar la app), no hace nada. Ahora
+  apaga y prende el componente del servicio (sin quitar el acceso del usuario) y luego pide la reconexión; la
+  pantalla espera hasta 6 s y dice si funcionó. ⚠️ No probado en teléfono.
+- **Reconexión sola:** al abrir la app o volver a ella, si hay acceso y el servicio está suelto, se reconecta (máximo
+  una vez cada 2 minutos). Las notificaciones que llegaron mientras estaba suelto no se recuperan.
+- **Tarjeta «Para que el teléfono no la detenga»:** botones a Inicio automático (pantalla de Xiaomi o ficha de la
+  app), Batería (pide «sin restricciones») y, si sigue suelta, Acceso a notificaciones. El código que abre esas
+  pantallas vive en `SystemSettings.kt`, fuera de `capture/`, porque el test de red prohíbe `android.net.` ahí.
+- **Extractor:** más frases de pago enviado y recibido. Son probables, no muestras reales; los pagos enviados siguen
+  pendientes de muestras del modo diagnóstico.
+- **Dictado con categoría:** historial del concepto → nombre de categoría en la frase → palabras habituales, solo
+  entre las categorías que existen. Selector de categoría en la tarjeta.
+- **Acciones rápidas:** Gasto, Ingreso, Transferir, Cuentas, Compras, Invertir, Pasanaku, Recurrentes.
+
+628 pruebas en verde, analyze sin avisos. Sin permisos ni dependencias nuevas, esquema 10.
+
+| APK | Tamaño | SHA256 |
+|---|---|---|
+| 1.10.2+33 arm64-v8a (**para el Poco**) | 29,4 MB | `5FAB5EC0588837D828302BA1286027DD25408AE67BE3C2CE7F749CECEB59A57C` |
+
+Misma firma (`6741c005…cc24`), `versionCode` 2033 (se instala encima de la 1.10.1 arm64, 2032), mismos 17 permisos.

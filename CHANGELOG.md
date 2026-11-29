@@ -5,6 +5,31 @@ y los informes por versión en `docs/INFORME_*.md`. Nada de lo marcado aquí se
 probó todavía en el Poco X8 Pro salvo que lo diga: la lista de pruebas está en
 `docs/PRUEBAS_MANUALES.md`.
 
+## 1.10.2+33 — Captura que se reconecta, dictado con categoría y accesos
+
+- **«Reconectar» de la captura ahora funciona**: obliga a Android a soltar y
+  volver a conectar el servicio (antes solo lo pedía, y Xiaomi lo ignoraba).
+  Espera la respuesta y dice «Captura reconectada.» o, si no lo logró, «Android
+  no la reconectó. Sigue los pasos de abajo.».
+- **La app se reconecta sola** al abrirla o volver a ella si HyperOS soltó el
+  servicio (como máximo una vez cada 2 minutos).
+- **Nueva tarjeta «Para que el teléfono no la detenga»** en Captura automática,
+  con botones directos a **Inicio automático** y **Batería**, y, si sigue
+  desconectada, a **Acceso a notificaciones** (apagar y prender Bitácora).
+- La captura entiende más formas de decir que salió dinero («Transferencia
+  exitosa», «Yapeaste», «Pago enviado», «Realizaste», «Has pagado», «debitado»)
+  y que entró («Has recibido», «te yapeó», «acreditado»). Son frases probables,
+  no muestras reales: los pagos enviados siguen pendientes de muestras.
+- **Dictado con categoría**: al dictar un gasto o ingreso se elige sola una de
+  tus categorías: la que usaste antes con ese mismo concepto; si no, la que se
+  nombra en la frase; si no, por palabras habituales («taxi», «pasaje» →
+  Transporte; «almuerzo», «mercado» → Alimentación; «luz», «internet» →
+  Servicios; «farmacia» → Salud…). La tarjeta trae un selector de categoría
+  para cambiarla o elegir una si no se adivinó.
+- **Acciones rápidas** en Resumen: Gasto, Ingreso, Transferir, Cuentas, Compras,
+  Invertir, **Pasanaku** y **Recurrentes**. Se quitaron «Reportes» (sigue en Mi
+  cuenta) y «Más».
+
 ## 1.10.1+32 — Ajuste del patrimonio
 
 - La ganancia por el cambio del dólar y la frase «Sin esa ganancia, tu patrimonio
