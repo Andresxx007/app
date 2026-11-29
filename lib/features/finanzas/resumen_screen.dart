@@ -353,11 +353,11 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                       onIncome: () =>
                           context.push('/movimientos/nuevo?kind=income'),
                       onTransfer: () => context.push('/transferir'),
+                      onCards: () => context.push('/cuentas'),
                       onPurchases: () => context.push('/compras'),
                       onInvest: () => context.push('/inversiones'),
-                      onReports: () => context.push('/reportes'),
-                      onCards: () => context.push('/cuentas'),
-                      onMore: () => context.go('/mi-cuenta'),
+                      onPasanaku: () => context.push('/cuenta/pasanaku'),
+                      onRecurring: () => context.push('/recurrentes'),
                     )
                         .animate()
                         .fadeIn(delay: 140.ms)
@@ -938,21 +938,21 @@ class _QuickGrid extends StatelessWidget {
     required this.onExpense,
     required this.onIncome,
     required this.onTransfer,
+    required this.onCards,
     required this.onPurchases,
     required this.onInvest,
-    required this.onReports,
-    required this.onCards,
-    required this.onMore,
+    required this.onPasanaku,
+    required this.onRecurring,
   });
 
   final VoidCallback onExpense;
   final VoidCallback onIncome;
   final VoidCallback onTransfer;
+  final VoidCallback onCards;
   final VoidCallback onPurchases;
   final VoidCallback onInvest;
-  final VoidCallback onReports;
-  final VoidCallback onCards;
-  final VoidCallback onMore;
+  final VoidCallback onPasanaku;
+  final VoidCallback onRecurring;
 
   @override
   Widget build(BuildContext context) {
@@ -961,11 +961,11 @@ class _QuickGrid extends StatelessWidget {
       (Icons.south_west_rounded, 'Gasto', onExpense, tokens.expense),
       (Icons.north_east_rounded, 'Ingreso', onIncome, tokens.income),
       (Icons.swap_horiz_rounded, 'Transferir', onTransfer, tokens.accent),
+      (Icons.credit_card_rounded, 'Cuentas', onCards, tokens.accent),
       (Icons.savings_outlined, 'Compras', onPurchases, tokens.accent),
       (Icons.show_chart_rounded, 'Invertir', onInvest, tokens.accent),
-      (Icons.credit_card_rounded, 'Cuentas', onCards, tokens.accent),
-      (Icons.insights_rounded, 'Reportes', onReports, tokens.accent),
-      (Icons.more_horiz_rounded, 'Más', onMore, tokens.accent),
+      (Icons.groups_outlined, 'Pasanaku', onPasanaku, tokens.accent),
+      (Icons.event_repeat_rounded, 'Recurrentes', onRecurring, tokens.accent),
     ];
     return GridView.count(
       crossAxisCount: 4,
@@ -1004,15 +1004,17 @@ class _QuickGrid extends StatelessWidget {
                         child: Icon(it.$1, color: it.$4, size: 20),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        it.$2,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                          color: tokens.text,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          it.$2,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: tokens.text,
+                          ),
                         ),
                       ),
                     ],

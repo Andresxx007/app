@@ -227,4 +227,33 @@ void main() {
       await unmount(tester);
     });
   });
+
+  testWidgets('acciones rápidas: Pasanaku y Recurrentes, sin Reportes ni Más',
+      (tester) async {
+    await pump(tester, simple(const ResumenScreen()));
+    final grid = find.ancestor(
+      of: find.text('Pasanaku'),
+      matching: find.byType(GridView),
+    );
+    expect(grid, findsOneWidget);
+    for (final label in const [
+      'Gasto',
+      'Ingreso',
+      'Transferir',
+      'Cuentas',
+      'Compras',
+      'Invertir',
+      'Pasanaku',
+      'Recurrentes',
+    ]) {
+      expect(
+        find.descendant(of: grid, matching: find.text(label)),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+    expect(find.descendant(of: grid, matching: find.text('Reportes')), findsNothing);
+    expect(find.descendant(of: grid, matching: find.text('Más')), findsNothing);
+    await unmount(tester);
+  });
 }
