@@ -87,6 +87,35 @@ class QuickEntryParser {
     r'\bcon\s+(efectivo|qr|banco|tarjeta|billetera|yape|[a-z]+)',
   );
 
+  /// Palabras que no son el concepto: verbos de gasto/ingreso, moneda, fecha,
+  /// artículos y preposiciones.
+  static const _filler = {
+    'gaste', 'gasto', 'gastos', 'gastamos', 'pague', 'pagamos', 'pago',
+    'compre', 'compramos', 'cobre', 'gane', 'recibi', 'vendi', 'ingreso',
+    'ingresos', 'ingresaron', 'me', 'pagaron', 'depositaron', 'deposito',
+    'transfirieron', 'un', 'una', 'el', 'la', 'los', 'las', 'de', 'del', 'en',
+    'por', 'para', 'bs', 'boliviano', 'bolivianos', 'dolar', 'dolares', 'usd',
+    'hoy', 'ayer', 'anteayer', 'a', 'mi', 'mis', 'mil', 'y', 'que', 'fue',
+    'fueron', 'es', 'son', 'con', 'desde',
+  };
+
+  static final _withAccount = RegExp(
+    r'\bcon\s+(?:efectivo|qr|banco|tarjeta|billetera|yape|[a-z]+)\b',
+  );
+
+  /// El concepto cuando la frase no trae «en/de/para»: de 1 a 3 palabras que
+  /// quedan al quitar el relleno. Nulo si no queda nada claro.
+  static String? _leftover(String rest) {
+    final words = rest
+        .replaceAll(_withAccount, ' ')
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((w) => w.length >= 3 && !_filler.contains(w))
+        .where((w) => !RegExp(r'^\d+$').hasMatch(w))
+        .toList();
+    if (words.isEmpty || words.length > 3) return null;
+    return words.join(' ');
+  }
+
   static int? _cents(String raw) {
     try {
       final v = Money.parse(raw);
@@ -156,6 +185,9 @@ class QuickEntryParser {
       final w = _what.firstMatch(rest);
       final candidate = w?.group(1)?.trim();
       if (candidate != null && !_usd.hasMatch(candidate)) what = candidate;
+      // «taxi 15», «pagué el taxi 15 bolivianos»: sin «en/de/para», lo que
+      // queda al quitar verbos, moneda y relleno es el concepto.
+      what ??= _leftover(rest);
     }
 
     final acc = _account.firstMatch(t);

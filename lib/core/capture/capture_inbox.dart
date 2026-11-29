@@ -97,15 +97,20 @@ class CaptureInbox {
       var created = 0;
       final done = <String>[];
       for (final n in items) {
-        final p = PaymentExtractor.extract(
-          package: n.package,
-          title: n.title,
-          body: n.text,
-        );
-        if (p != null) {
-          if (await _propose(n, p)) created++;
+        try {
+          final p = PaymentExtractor.extract(
+            package: n.package,
+            title: n.title,
+            body: n.text,
+          );
+          if (p != null) {
+            if (await _propose(n, p)) created++;
+          }
+          done.add(n.id);
+        } catch (_) {
+          // Una que falla (base ocupada, dato raro) se queda en la cola para
+          // el próximo intento y no frena a las demás.
         }
-        done.add(n.id);
       }
       await _channel.ackQueue(done);
       return created;

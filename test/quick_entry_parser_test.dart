@@ -155,6 +155,48 @@ void main() {
     });
   });
 
+  group('concepto sin «en/de/para»', () {
+    test('«taxi 15» y «15 taxi»', () {
+      expect(p('taxi 15').what, 'taxi');
+      expect(p('taxi 15').amountCents, 1500);
+      expect(p('15 taxi').what, 'taxi');
+    });
+
+    test('«pagué el taxi 15 bolivianos»', () {
+      final r = p('pagué el taxi 15 bolivianos');
+      expect(r.what, 'taxi');
+      expect(r.amountCents, 1500);
+      expect(r.currency, 'BOB');
+    });
+
+    test('quita la cuenta y la fecha: «almuerzo 25 con efectivo ayer»', () {
+      final r = p('almuerzo 25 con efectivo ayer');
+      expect(r.what, 'almuerzo');
+      expect(r.accountHint, 'efectivo');
+      expect(r.daysAgo, 1);
+    });
+
+    test('ingresos: «sueldo 4500»', () {
+      final r = p('recibí sueldo 4500');
+      expect(r.kind, EntryKind.income);
+      expect(r.what, 'sueldo');
+    });
+
+    test('si hay «en/de/para», manda eso', () {
+      expect(p('gasté 20 en el mercado').what, 'mercado');
+    });
+
+    test('sin concepto claro no inventa nada', () {
+      expect(p('gasté 20').what, isNull);
+      expect(p('compré 50 dólares').what, isNull);
+      expect(p('gasté 20 con QR').what, isNull);
+    });
+
+    test('demasiadas palabras sueltas: no adivina', () {
+      expect(p('gasté 20 pan leche huevos queso arroz').what, isNull);
+    });
+  });
+
   test('el cambio sin dólares no se toma como cambio', () {
     final r = p('gasté 50 a las 3 en taxi');
     expect(r.currency, 'BOB');
