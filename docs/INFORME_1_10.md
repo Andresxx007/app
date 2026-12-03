@@ -179,3 +179,4 @@ Misma firma (`6741c005…cc24`), `versionCode` 2033 (se instala encima de la 1.1
   `accentProvider` (SharedPreferences) con 6 `AccentPreset`. `buildTheme`
   y `AppTokens` toman el acento.
 - Esquema 10 sin cambios; 17 permisos; sin red nueva.
+- **APK**: `dist/bitacora-1.10.4+35-arm64-v8a.apk` (29,4 MB), versionCode 2035, 17 permisos (los mismos), misma firma (SHA-256 del certificado 6741c005…cc24). SHA256 del APK: `883C8E40BAADBB9BB5DA11CA445369CA156B2E7A42FAB690B04BE0E0500E9C37`.
