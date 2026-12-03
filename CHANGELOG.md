@@ -5,6 +5,15 @@ y los informes por versión en `docs/INFORME_*.md`. Nada de lo marcado aquí se
 probó todavía en el Poco X8 Pro salvo que lo diga: la lista de pruebas está en
 `docs/PRUEBAS_MANUALES.md`.
 
+## 1.10.4+35 — Tarjetas con color de banco y Personalizar
+
+- **Resumen**: cada cuenta en el carrusel de saldos usa el mismo diseño y
+  colores de su tarjeta de banco o billetera (ya no todas salen azules). La
+  tarjeta «Todas tus cuentas» sigue con el color general de la app.
+- **Mi cuenta → Personalizar**: modo Sistema / Día / Noche y seis colores de
+  acento (Bitácora, Esmeralda, Uva, Rubí, Ámbar, Ónix) con vista previa.
+  El color se guarda en el teléfono y se aplica a botones, enlaces y la tarjeta
+  de saldo total.
 ## 1.10.3+34 — Búsquedas por páginas, errores en español y dictado más listo
 
 - **Resumen y detalle de cuenta ya no cargan todo el historial**: con búsqueda o

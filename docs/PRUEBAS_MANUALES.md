@@ -402,3 +402,14 @@ Qué falló (mensaje exacto y captura):
 5. **Dictado sin internet/sin servicio de voz**: el aviso debe estar en español,
    sin códigos como «error_network».
 6. **Errores**: nunca debe verse texto en inglés ni nombres técnicos en un aviso.
+
+# 1.10.4 — Tarjetas de banco y Personalizar (`dist/bitacora-1.10.4+35-arm64-v8a.apk`)
+
+1. **Resumen**: con varias cuentas (BNB, Yape, efectivo…), el carrusel debe
+   mostrar cada una con los colores de esa cuenta, no todas azules.
+2. **Todas tus cuentas** (primera tarjeta si hay más de una) sigue con el color
+   general de la app.
+3. **Mi cuenta → Personalizar**: cambia Día/Noche y el color de acento; la
+   vista previa y los botones deben actualizarse al instante.
+4. Cierra y abre la app: el color de acento debe recordarse.
+5. Fuente al 130 % y modo claro/oscuro: sin desbordes en Personalizar.

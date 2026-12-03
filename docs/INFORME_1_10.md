@@ -169,3 +169,13 @@ Misma firma (`6741c005…cc24`), `versionCode` 2033 (se instala encima de la 1.1
 - **Sin probar en el teléfono**: todo lo anterior se verificó con pruebas en la
   PC (analyze limpio; 649 pruebas en verde), no en el Poco.
 - **APK**: `dist/bitacora-1.10.3+34-arm64-v8a.apk` (29,4 MB), versionCode 2034, 17 permisos (los mismos), misma firma (SHA-256 del certificado 6741c005…cc24). SHA256 del APK: `4A638315949402C6AB3B74CADAF40436A14E93E61E9082E7416CA25FF2A9E2DE`.
+
+## 9. Ajuste 1.10.4+35 (tarjetas de banco en Resumen y Personalizar)
+
+- **Resumen**: `_HeroBalanceCard` acepta `BankTemplate` y pinta con
+  `BankCardBgPainter` (el mismo fondo de Cuentas). «Todas tus cuentas» sigue
+  con `heroGradient` del tema.
+- **Personalizar** (`/cuenta/personalizar`): `AppearanceSelector` +
+  `accentProvider` (SharedPreferences) con 6 `AccentPreset`. `buildTheme`
+  y `AppTokens` toman el acento.
+- Esquema 10 sin cambios; 17 permisos; sin red nueva.
