@@ -18,7 +18,7 @@ void main() {
   });
 
   test('watchAccountBalances agrega en SQL con schema 9', () async {
-    expect(AppDatabase.currentSchemaVersion, 10);
+    expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(10));
 
     final a = await db.into(db.accounts).insert(
           AccountsCompanion.insert(

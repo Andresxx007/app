@@ -108,8 +108,8 @@ void main() {
     expect(await db.select(db.pasanakuRounds).get(), isEmpty);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
-    expect(AppDatabase.currentSchemaVersion, 10);
+    expect(version.read<int>('user_version'), AppDatabase.currentSchemaVersion);
+    expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(10));
     await db.close();
   });
 

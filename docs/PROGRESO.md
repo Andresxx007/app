@@ -84,3 +84,27 @@ esquema previsto (si hace falta uno: parar). `READ_EXTERNAL_STORAGE` NO se toca.
 | C3 Ajuste 1.10.2+33 | hecho | Reconectar con apagar/prender el componente del servicio (requestRebind solo no basta en Xiaomi), reconexión sola al abrir la app (máx. cada 2 min), tarjeta con Inicio automático/Batería/Acceso (SystemSettings.kt fuera de capture/ porque el test de red prohíbe android.net.), más frases de pago enviado/recibido (sin muestras reales), dictado elige categoría (historial del concepto, nombre en la frase, palabras habituales) con selector en la tarjeta, acciones rápidas con Pasanaku y Recurrentes sin Reportes ni Más. 628 pruebas, analyze limpio. Sin permisos ni dependencias nuevas, esquema 10. dist/bitacora-1.10.2+33-arm64-v8a.apk SHA256 5FAB5EC0588837D828302BA1286027DD25408AE67BE3C2CE7F749CECEB59A57C. |
 | C4 Ajuste 1.10.3+34 | hecho | Resumen y detalle de cuenta paginados en SQL (MovementSearch.page, «Ver más» 50/100); friendlyError/loadErrorText en 21 pantallas + restore_flow + voice_service (regla 12 de AGENTS.md); concepto del dictado sin en/de/para; ingest() de captura tolera una propuesta fallida. Sin cambio de esquema (10), sin permisos ni dependencias nuevas. Probado en el Poco por el dueño (captura, dictado y uso 1.10). |
 | C5 Ajuste 1.10.4+35 | hecho | Resumen: carrusel de saldos con BankCardBgPainter/templateForAccount por cuenta. Mi cuenta → Personalizar (tema + 6 acentos persistidos). Sin cambio de esquema, permisos ni dependencias. Probado en el Poco por el dueño (captura, dictado y uso 1.10). |
+
+---
+
+# Cierre 1.10 → main + etiqueta v1.10.0
+
+El dueño confirmó en el Poco (2/12/2026): captura de punta a punta, dictado y uso diario de 1.10.
+- `feature/1.10` fusionada a `main` (fast-forward).
+- Etiqueta anotada local: `v1.10.0` (apunta a 1.10.4+35). **Sin push** hasta que el dueño lo pida (revisar que el repo de GitHub sea privado).
+
+---
+
+# Corrida 2.0 — Grupos por archivo (experimental, rama `feature/2.0`)
+
+Según `docs/BITACORA_SPEC.md` §5.7. Esquema 11. Sin servidor: cada integrante exporta un paquete
+cifrado y el otro lo importa; la fusión ignora eventos ya vistos.
+
+## Plan
+| Paso | Estado | Notas |
+|---|---|---|
+| 2.0-0 Plan | hecho | Este documento |
+| 2.0-1 Migración 10→11 + eventos/saldos/paquete | hecho | Tablas ShareGroups/Members/Events; `group_ledger` + `group_package` (MAC con código); repositorio; pruebas migration_10_to_11, group_ledger, share_group_repository. Clave de invitación aún no en Keystore ni UI. |
+| 2.0-2 UI: lista, crear, detalle, exportar/importar | pendiente | Mi cuenta → Grupos. Código de invitación una sola vez. |
+| 2.0-3 Cifrado AES del archivo (canal nativo) + compartir | pendiente | Mismo patrón que recibos; sin dependencias nuevas. |
+| 2.0-4 Unirse con código + pruebas manuales + APK | pendiente | Probar intercambio real entre 2 teléfonos. |

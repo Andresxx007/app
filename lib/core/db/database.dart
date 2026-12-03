@@ -373,6 +373,54 @@ class MerchantRules extends Table {
   IntColumn get hits => integer().withDefault(const Constant(1))();
 }
 
+/// Grupo compartido por archivo (2.0, experimental). Las cuentas privadas no
+/// entran aquí: solo un registro de eventos que crece y se intercambia cifrado.
+class ShareGroups extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// Identificador estable entre teléfonos (UUID).
+  TextColumn get uuid => text().unique()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+
+  /// Últimos 4 del código de invitación (solo pista; la clave vive en el Keystore).
+  TextColumn get inviteHint => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+/// Integrante de un grupo compartido (2.0).
+class ShareGroupMembers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get groupId =>
+      integer().references(ShareGroups, #id, onDelete: KeyAction.cascade)();
+
+  /// UUID del integrante (estable entre paquetes).
+  TextColumn get memberUuid => text()();
+  TextColumn get displayName => text().withLength(min: 1, max: 60)();
+  BoolColumn get isSelf => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get joinedAt => dateTime()();
+}
+
+/// Evento del grupo (2.0): solo se agrega; editar/borrar es otro evento.
+/// La fusión ignora [eventUuid] ya vistos → sin conflictos.
+class ShareGroupEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get groupId =>
+      integer().references(ShareGroups, #id, onDelete: KeyAction.cascade)();
+  TextColumn get eventUuid => text()();
+  TextColumn get authorUuid => text()();
+
+  /// add_expense | edit_expense | delete_expense | settle | member_join
+  TextColumn get kind => text()();
+  TextColumn get payloadJson => text()();
+
+  /// Hora del autor (UTC).
+  DateTimeColumn get occurredAt => dateTime()();
+
+  /// Cuándo llegó a este teléfono.
+  DateTimeColumn get receivedAt => dateTime()();
+}
+
 @DriftDatabase(tables: [
   Accounts,
   Categories,
@@ -396,13 +444,16 @@ class MerchantRules extends Table {
   Attachments,
   PasanakuGroups,
   PasanakuRounds,
+  ShareGroups,
+  ShareGroupMembers,
+  ShareGroupEvents,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? openEncryptedExecutor());
 
   /// Única fuente de verdad para migraciones y validación de respaldos.
-  static const int currentSchemaVersion = 10;
+  static const int currentSchemaVersion = 11;
 
   /// «Personal»: el espacio base (id 1). No se elimina ni se renombra a vacío.
   static const int personalSpaceId = 1;
@@ -425,6 +476,7 @@ class AppDatabase extends _$AppDatabase {
           );
           await _createIndexesV9();
           await _createIndexesV10();
+          await _createIndexesV11();
           await _seed();
           await into(spaces).insert(
             SpacesCompanion.insert(name: personalSpaceName),
@@ -460,6 +512,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 10) {
             await _migrateTo10(m);
+          }
+          if (from < 11) {
+            await _migrateTo11(m);
           }
         },
         beforeOpen: (details) async {
@@ -518,6 +573,28 @@ class AppDatabase extends _$AppDatabase {
     const sql = [
       'CREATE INDEX IF NOT EXISTS idx_loans_source_tx ON loans(source_transaction_id)',
       'CREATE INDEX IF NOT EXISTS idx_pasanaku_rounds ON pasanaku_rounds(group_id, round_number)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
+
+  /// 2.0 Grupos por archivo: registro de eventos compartidos (sin cuentas privadas).
+  Future<void> _migrateTo11(Migrator m) async {
+    await m.createTable(shareGroups);
+    await m.createTable(shareGroupMembers);
+    await m.createTable(shareGroupEvents);
+    await _createIndexesV11();
+  }
+
+  Future<void> _createIndexesV11() async {
+    const sql = [
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_share_event_uuid '
+          'ON share_group_events(group_id, event_uuid)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_share_member_uuid '
+          'ON share_group_members(group_id, member_uuid)',
+      'CREATE INDEX IF NOT EXISTS idx_share_events_group_time '
+          'ON share_group_events(group_id, occurred_at)',
     ];
     for (final s in sql) {
       await customStatement(s);
