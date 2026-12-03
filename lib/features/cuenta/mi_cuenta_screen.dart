@@ -195,6 +195,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 ),
                 _tile(
                   context,
+                  icon: Icons.diversity_3_rounded,
+                  title: 'Grupos',
+                  subtitle: 'Gastos compartidos por archivo (experimental)',
+                  onTap: () => context.push('/cuenta/grupos'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.savings_outlined,
                   title: 'Compras planificadas',
                   subtitle: 'Metas de ahorro',

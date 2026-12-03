@@ -223,4 +223,94 @@ class ShareGroupRepository {
       events: await eventsOf(groupId),
     );
   }
+
+  /// Une este teléfono a un grupo a partir de un paquete + código.
+  /// Si el grupo ya existe, solo importa eventos nuevos.
+  Future<({int groupId, String memberUuid, int added})> joinFromPackage({
+    required GroupPackage package,
+    required String inviteCode,
+    required String myDisplayName,
+    DateTime Function()? clock,
+    String Function()? uuidFn,
+  }) async {
+    // Valida MAC antes de tocar la base.
+    GroupPackage.decodePlain(package.encodePlain(inviteCode), inviteCode);
+    final now = (clock ?? DateTime.now)().toUtc();
+    final newUuid = uuidFn ?? newGroupUuid;
+    final myName = myDisplayName.trim().isEmpty ? 'Yo' : myDisplayName.trim();
+
+    final existing = await getByUuid(package.groupUuid);
+    if (existing != null) {
+      final added = await importEvents(
+        groupId: existing.id,
+        incoming: package.events,
+        clock: () => now,
+      );
+      final self = await selfMember(existing.id);
+      return (
+        groupId: existing.id,
+        memberUuid: self?.memberUuid ?? '',
+        added: added,
+      );
+    }
+
+    final memberUuid = newUuid();
+    return _db.transaction(() async {
+      final groupId = await _db.into(_db.shareGroups).insert(
+            ShareGroupsCompanion.insert(
+              uuid: package.groupUuid,
+              name: 'Grupo', // se puede renombrar luego; el paquete no trae nombre
+              inviteHint: Value(inviteHint(inviteCode)),
+              createdAt: now,
+            ),
+          );
+      await _db.into(_db.shareGroupMembers).insert(
+            ShareGroupMembersCompanion.insert(
+              groupId: groupId,
+              memberUuid: memberUuid,
+              displayName: myName,
+              isSelf: const Value(true),
+              joinedAt: now,
+            ),
+          );
+      // Eventos del paquete (incluye a los demás).
+      for (final e in package.events) {
+        try {
+          await _insertEvent(groupId, e, receivedAt: now);
+          if (e.kind == GroupEventKind.memberJoin) {
+            await _ensureMember(groupId, e);
+          }
+        } catch (_) {
+          // Duplicado improbable en grupo nuevo: se ignora.
+        }
+      }
+      // Mi alta local.
+      final join = GroupEvent(
+        eventUuid: newUuid(),
+        authorUuid: memberUuid,
+        kind: GroupEventKind.memberJoin,
+        payload: {
+          'memberUuid': memberUuid,
+          'displayName': myName,
+        },
+        occurredAt: now,
+      );
+      await _insertEvent(groupId, join, receivedAt: now);
+      return (groupId: groupId, memberUuid: memberUuid, added: package.events.length + 1);
+    });
+  }
+
+  Future<void> renameGroup(int groupId, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('El nombre no puede quedar vacío');
+    }
+    await (_db.update(_db.shareGroups)..where((g) => g.id.equals(groupId)))
+        .write(ShareGroupsCompanion(name: Value(trimmed)));
+  }
+
+  Future<void> archiveGroup(int groupId) async {
+    await (_db.update(_db.shareGroups)..where((g) => g.id.equals(groupId)))
+        .write(const ShareGroupsCompanion(archived: Value(true)));
+  }
 }

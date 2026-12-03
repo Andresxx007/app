@@ -105,6 +105,6 @@ cifrado y el otro lo importa; la fusión ignora eventos ya vistos.
 |---|---|---|
 | 2.0-0 Plan | hecho | Este documento |
 | 2.0-1 Migración 10→11 + eventos/saldos/paquete | hecho | Tablas ShareGroups/Members/Events; `group_ledger` + `group_package` (MAC con código); repositorio; pruebas migration_10_to_11, group_ledger, share_group_repository. Clave de invitación aún no en Keystore ni UI. |
-| 2.0-2 UI: lista, crear, detalle, exportar/importar | pendiente | Mi cuenta → Grupos. Código de invitación una sola vez. |
+| 2.0-2 UI: lista, crear, detalle, exportar/importar | hecho | Mi cuenta → Grupos; crear con código (Keystore); unirse con paquete+código; detalle con saldos, publicar gasto, exportar/importar .btg (MAC con código; AES del archivo aún pendiente). 664 pruebas. |
 | 2.0-3 Cifrado AES del archivo (canal nativo) + compartir | pendiente | Mismo patrón que recibos; sin dependencias nuevas. |
 | 2.0-4 Unirse con código + pruebas manuales + APK | pendiente | Probar intercambio real entre 2 teléfonos. |

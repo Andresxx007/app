@@ -15,6 +15,9 @@ import '../features/captura/captura_diagnostico_screen.dart';
 import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
 import '../features/cuenta/personalizar_screen.dart';
+import '../features/grupos/grupo_detail_screen.dart';
+import '../features/grupos/grupo_join_screen.dart';
+import '../features/grupos/grupos_list_screen.dart';
 import '../features/dolares/dolares_screen.dart';
 import '../features/espacios/espacios_screen.dart';
 import '../features/captura/por_confirmar_screen.dart';
@@ -310,6 +313,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/cuenta/personalizar',
         builder: (context, state) => const PersonalizarScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/grupos',
+        builder: (context, state) => const GruposListScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/grupos/unirse',
+        builder: (context, state) => const GrupoJoinScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/grupos/:id',
+        builder: (context, state) => GrupoDetailScreen(
+          groupId: int.parse(state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/compras',
