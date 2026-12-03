@@ -17,7 +17,8 @@ void main() {
   late int food;
   late int studio;
 
-  final now = DateTime(2026, 11, 24, 10);
+  // Mes actual: lastMonths() mira DateTime.now(), no una fecha fija.
+  final now = DateTime(DateTime.now().year, DateTime.now().month, 15, 10);
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());

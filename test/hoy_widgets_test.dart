@@ -178,19 +178,29 @@ void main() {
 
   testWidgets('Elegir otro día guarda el movimiento con esa fecha', (tester) async {
     final now = DateTime.now();
-    // El día 1 solo sirve si hoy no es día 1 (si lo es, no hay otro día que elegir).
+    // Hace falta un día del mes actual que no sea hoy. Si es día 1, no hay.
     if (now.day == 1) return;
+    // Día 1: si hoy es el 2, la etiqueta es «ayer», no «1 de…».
+    const targetDay = 1;
+    final isYesterday = now.day - targetDay == 1;
     await tester.runAsync(() => dueToday());
     await pumpScreen(tester, const RecurrentesScreen());
     await tester.tap(find.text('Ya pagué'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cambiar fecha'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1').first);
+    await tester.tap(find.text('$targetDay').first);
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining(RegExp(r'^aceptar$', caseSensitive: false)));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Fecha del movimiento: 1 de'), findsOneWidget);
+    if (isYesterday) {
+      expect(find.textContaining('Fecha del movimiento: ayer'), findsOneWidget);
+    } else {
+      expect(
+        find.textContaining('Fecha del movimiento: $targetDay de'),
+        findsOneWidget,
+      );
+    }
 
     await tester.tap(find.text('Sí, registrar'));
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
@@ -198,7 +208,10 @@ void main() {
     final txs = (await tester.runAsync(() => db.select(db.transactions).get()))!;
     expect(txs, hasLength(1));
     final d = txs.single.date.toLocal();
-    expect([d.year, d.month, d.day, d.hour], [now.year, now.month, 1, 12]);
+    expect(
+      [d.year, d.month, d.day, d.hour],
+      [now.year, now.month, targetDay, 12],
+    );
     expect(tester.takeException(), isNull);
     await unmount(tester);
   });
