@@ -11,10 +11,12 @@ import '../espacios/space_providers.dart';
 import '../../core/backup/backup_policy.dart';
 import '../../core/backup/backup_providers.dart';
 import '../../core/db/database.dart';
+import '../../core/money/bank_templates.dart';
 import '../../core/money/fx_service.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../shared/widgets/action_tile.dart';
+import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/money_text.dart';
 import '../hoy/hoy_card.dart';
 import 'data/finance_repository.dart';
@@ -286,6 +288,12 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                                           b.balance,
                                           b.account.currency,
                                         );
+                                  final bankLook = templateForAccount(
+                                    type: b.account.type,
+                                    bankCode: b.account.bankCode,
+                                    accountName: b.account.name,
+                                    cardColor: b.account.cardColor,
+                                  );
                                   return Padding(
                                     padding: const EdgeInsets.only(right: 8),
                                     child: _HeroBalanceCard(
@@ -300,6 +308,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                                           b.account.currency == 'USD',
                                       pageDots: pages,
                                       pageIndex: _pageIndex,
+                                      template: bankLook,
                                       onToggleHide: () => ref
                                           .read(hideBalancesProvider.notifier)
                                           .toggle(),
@@ -718,6 +727,7 @@ class _HeroBalanceCard extends StatelessWidget {
     required this.onToggleHide,
     required this.onOpen,
     required this.onFx,
+    this.template,
   });
 
   final String name;
@@ -733,147 +743,197 @@ class _HeroBalanceCard extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onFx;
 
+  /// Si viene, la tarjeta usa el mismo fondo y colores del banco/billetera.
+  final BankTemplate? template;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final bank = template;
+    final darkInk = bank?.darkText ?? false;
+    final fg = darkInk ? AppColors.dayText : AppColors.heroText;
+    final muted = darkInk
+        ? AppColors.dayMuted
+        : AppColors.heroMuted;
+    final warn = darkInk ? AppColors.dayWarning : AppColors.heroWarning;
+    final shadowColor = bank?.colorB.withValues(alpha: 0.38) ??
+        AppColors.heroA.withValues(alpha: 0.35);
+    const radius = 28.0;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(radius),
         child: Ink(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: tokens.heroGradient,
-            ),
+            borderRadius: BorderRadius.circular(radius),
+            border: darkInk
+                ? Border.all(color: tokens.cardBorder)
+                : null,
             boxShadow: [
               BoxShadow(
-                color: AppColors.heroA.withValues(alpha: 0.35),
+                color: shadowColor,
                 blurRadius: 24,
                 offset: const Offset(0, 12),
               ),
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.heroText,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                if (bank != null)
+                  CustomPaint(painter: BankCardBgPainter(bank))
+                else
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: tokens.heroGradient,
                       ),
                     ),
-                    if (pageDots > 1)
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Row(
                         children: [
-                          for (var i = 0; i < pageDots; i++)
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              margin: const EdgeInsets.only(left: 4),
-                              width: i == pageIndex ? 14 : 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: AppColors.heroText.withValues(
-                                  alpha: i == pageIndex ? 1 : 0.35,
-                                ),
+                          if (bank != null) ...[
+                            Icon(bank.icon, color: fg, size: 18),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          if (pageDots > 1)
+                            Row(
+                              children: [
+                                for (var i = 0; i < pageDots; i++)
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    margin: const EdgeInsets.only(left: 4),
+                                    width: i == pageIndex ? 14 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: fg.withValues(
+                                        alpha: i == pageIndex ? 1 : 0.35,
+                                      ),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          IconButton(
+                            tooltip: hide ? 'Mostrar saldo' : 'Ocultar saldo',
+                            style: IconButton.styleFrom(
+                              foregroundColor: fg,
+                              minimumSize: const Size(40, 40),
+                            ),
+                            onPressed: onToggleHide,
+                            icon: Icon(
+                              hide
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: muted,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        balanceText,
+                        style: Theme.of(context)
+                            .textTheme
+                            .displaySmall
+                            ?.copyWith(color: fg, fontSize: 34)
+                            .tabular,
+                      ),
+                      if (usdLine != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          usdLine!,
+                          style: TextStyle(
+                            color: muted,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      Row(
+                        children: [
+                          if (lastFour != null && lastFour!.isNotEmpty)
+                            Text(
+                              '•••• $lastFour',
+                              style: TextStyle(
+                                color: muted,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            )
+                          else if (bank != null)
+                            Text(
+                              switch (bank.type) {
+                                'cash' => 'Efectivo',
+                                'wallet' => 'Billetera',
+                                _ => 'Banco',
+                              },
+                              style: TextStyle(
+                                color: muted,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          const Spacer(),
+                          if (showFxChip)
+                            Material(
+                              color: warn.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(99),
+                              child: InkWell(
+                                onTap: onFx,
                                 borderRadius: BorderRadius.circular(99),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    'Fijar tipo de cambio',
+                                    style: TextStyle(
+                                      color: warn,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                         ],
                       ),
-                    IconButton(
-                      tooltip: hide ? 'Mostrar saldo' : 'Ocultar saldo',
-                      style: IconButton.styleFrom(
-                        foregroundColor: AppColors.heroText,
-                        minimumSize: const Size(40, 40),
-                      ),
-                      onPressed: onToggleHide,
-                      icon: Icon(
-                        hide
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 20,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.heroMuted,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    ],
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  balanceText,
-                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        color: AppColors.heroText,
-                        fontSize: 34,
-                      ).tabular,
-                ),
-                if (usdLine != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    usdLine!,
-                    style: const TextStyle(
-                      color: AppColors.heroMuted,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                Row(
-                  children: [
-                    if (lastFour != null && lastFour!.isNotEmpty)
-                      Text(
-                        '•••• $lastFour',
-                        style: const TextStyle(
-                          color: AppColors.heroMuted,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    const Spacer(),
-                    if (showFxChip)
-                      Material(
-                        color: AppColors.heroWarning.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(99),
-                        child: InkWell(
-                          onTap: onFx,
-                          borderRadius: BorderRadius.circular(99),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              'Fijar tipo de cambio',
-                              style: TextStyle(
-                                color: AppColors.heroWarning,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
                 ),
               ],
             ),

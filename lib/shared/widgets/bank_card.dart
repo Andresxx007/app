@@ -67,7 +67,7 @@ class BankCardVisual extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             CustomPaint(
-              painter: _CardBgPainter(template),
+              painter: BankCardBgPainter(template),
             ),
             Padding(
               padding: EdgeInsets.all(compact ? 12 : 18),
@@ -377,8 +377,8 @@ class _ChipMock extends StatelessWidget {
   }
 }
 
-class _CardBgPainter extends CustomPainter {
-  _CardBgPainter(this.template);
+class BankCardBgPainter extends CustomPainter {
+  BankCardBgPainter(this.template);
 
   final BankTemplate template;
 
@@ -636,6 +636,9 @@ class _CardBgPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CardBgPainter oldDelegate) =>
-      oldDelegate.template.code != template.code;
+  bool shouldRepaint(covariant BankCardBgPainter oldDelegate) =>
+      oldDelegate.template.code != template.code ||
+      oldDelegate.template.colorA != template.colorA ||
+      oldDelegate.template.colorB != template.colorB ||
+      oldDelegate.template.style != template.style;
 }
