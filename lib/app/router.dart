@@ -14,6 +14,7 @@ import '../features/ajustes/salud_alarmas_screen.dart';
 import '../features/captura/captura_diagnostico_screen.dart';
 import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
+import '../features/cuenta/personalizar_screen.dart';
 import '../features/dolares/dolares_screen.dart';
 import '../features/espacios/espacios_screen.dart';
 import '../features/captura/por_confirmar_screen.dart';
@@ -305,6 +306,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/cuenta/categorias',
         builder: (context, state) => const CategoriasScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/personalizar',
+        builder: (context, state) => const PersonalizarScreen(),
       ),
       GoRoute(
         path: '/compras',

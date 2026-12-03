@@ -16,6 +16,7 @@ import '../core/security/secure_screen.dart';
 import '../features/agenda/agenda_providers.dart';
 import '../features/hoy/close_day_settings.dart';
 import '../features/hoy/hoy_providers.dart';
+import 'accent_provider.dart';
 import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -230,11 +231,12 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     });
 
     final themeMode = ref.watch(themeModeProvider);
+    final accent = ref.watch(accentProvider);
     return MaterialApp.router(
       title: 'Bitácora',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, accent: accent),
+      darkTheme: buildTheme(Brightness.dark, accent: accent),
       themeMode: themeMode,
       locale: appLocale,
       supportedLocales: appSupportedLocales,

@@ -204,6 +204,13 @@ class MiCuentaScreen extends ConsumerWidget {
                 _section(context, 'App y privacidad'),
                 _tile(
                   context,
+                  icon: Icons.palette_outlined,
+                  title: 'Personalizar',
+                  subtitle: 'Tema, colores y aspecto de la app',
+                  onTap: () => context.push('/cuenta/personalizar'),
+                ),
+                _tile(
+                  context,
                   icon: Icons.backup_outlined,
                   title: 'Respaldo',
                   subtitle: 'Exportar e importar datos',

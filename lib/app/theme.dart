@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'accent_palette.dart';
+
 /// Paleta Bitácora v2 — navy noche + acento cian / royal.
-/// Colores literales solo aquí. En widgets: `context.tokens` / `ColorScheme`.
+/// Colores literales solo aquí y en [accent_palette.dart].
+/// En widgets: `context.tokens` / `ColorScheme`.
 class AppColors {
   // —— Marca (compatibilidad de nombres) ——
   static const navy = Color(0xFF0A1D38);
@@ -100,7 +103,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final List<BoxShadow> cardShadows;
   final Color navBackground;
 
-  static AppTokens light() => const AppTokens(
+  static AppTokens light([AccentPreset accent = accentBitacora]) => AppTokens(
         income: AppColors.income,
         expense: AppColors.expense,
         warning: AppColors.dayWarning,
@@ -109,13 +112,13 @@ class AppTokens extends ThemeExtension<AppTokens> {
         elevatedSurface: AppColors.dayCard,
         mutedText: AppColors.dayMuted,
         text: AppColors.dayText,
-        accent: AppColors.dayAccent,
-        onAccent: Color(0xFFFFFFFF),
-        heroGradient: [AppColors.heroA, AppColors.heroC],
+        accent: accent.dayAccent,
+        onAccent: accent.dayOnAccent,
+        heroGradient: accent.heroGradient,
         pageBackground: AppColors.dayBg,
         chipFill: AppColors.dayBubble,
         cardBorder: AppColors.dayBorder,
-        cardShadows: [
+        cardShadows: const [
           BoxShadow(
             color: Color(0x140A1D38),
             blurRadius: 18,
@@ -125,31 +128,33 @@ class AppTokens extends ThemeExtension<AppTokens> {
         navBackground: AppColors.dayCard,
       );
 
-  static AppTokens dark() => const AppTokens(
+  static AppTokens dark([AccentPreset accent = accentBitacora]) => AppTokens(
         income: AppColors.nightIncome,
         expense: AppColors.nightExpense,
         warning: AppColors.nightWarning,
-        warningSurface: Color(0x33FFC266),
+        warningSurface: const Color(0x33FFC266),
         cardSurface: AppColors.nightCard,
         elevatedSurface: AppColors.nightElevated,
         mutedText: AppColors.nightMuted,
         text: AppColors.nightText,
-        accent: AppColors.nightAccent,
-        onAccent: Color(0xFF04213F),
-        heroGradient: [AppColors.heroA, AppColors.heroB],
+        accent: accent.nightAccent,
+        onAccent: accent.nightOnAccent,
+        heroGradient: accent.heroGradient.length >= 2
+            ? [accent.heroGradient.first, accent.heroGradient.last]
+            : accent.heroGradient,
         pageBackground: AppColors.nightBg,
         chipFill: AppColors.nightBubble,
         cardBorder: AppColors.nightHairline,
         cardShadows: [
-          BoxShadow(
+          const BoxShadow(
             color: Color(0x66000000),
             blurRadius: 24,
             offset: Offset(0, 10),
           ),
           BoxShadow(
-            color: Color(0x1A4CD0DE),
+            color: accent.nightAccent.withValues(alpha: 0.1),
             blurRadius: 28,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
         navBackground: AppColors.nightNav,
@@ -254,9 +259,12 @@ SystemUiOverlayStyle systemOverlay(ThemeData theme) {
   );
 }
 
-ThemeData buildTheme(Brightness brightness) {
+ThemeData buildTheme(
+  Brightness brightness, {
+  AccentPreset accent = accentBitacora,
+}) {
   final dark = brightness == Brightness.dark;
-  final tokens = dark ? AppTokens.dark() : AppTokens.light();
+  final tokens = dark ? AppTokens.dark(accent) : AppTokens.light(accent);
 
   const family = 'Manrope';
   TextStyle manrope({
