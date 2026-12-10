@@ -208,11 +208,14 @@ final monthSummaryProvider = FutureProvider<MonthSummary>((ref) async {
   final rates = await ref.watch(fxRatesProvider.future);
   final prefs = ref.watch(financePrefsProvider);
   final rateE4 = rates.activeE4(prefs.fxKind);
+  // Resumen del mes: todas las cuentas y todos los espacios. No usa el
+  // filtro de espacio (eso es solo para listas). Ingresos = income;
+  // gastos = expense + tab_charge (el pago de fiado no se vuelve a sumar).
   return ref
       .read(financeRepositoryProvider)
       .monthSummary(
         DateTime.now(),
         rateE4,
-        spaceId: ref.watch(activeSpaceProvider),
+        spaceId: null,
       );
 });

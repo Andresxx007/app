@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'space_providers.dart';
 
-/// Filtro «Todo / espacio» para Resumen. No aparece mientras solo exista
-/// «Personal». Los saldos de las cuentas no cambian: el espacio es una etiqueta.
+/// Filtro «Todo / espacio» para la lista Movimientos. No aparece mientras solo
+/// exista «Personal». Los saldos de las cuentas no cambian: el espacio etiqueta.
 class SpaceFilterBar extends ConsumerWidget {
   const SpaceFilterBar({super.key});
 

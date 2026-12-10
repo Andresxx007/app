@@ -5,9 +5,13 @@ import '../../core/money/goal_projection.dart';
 import '../dolares/fx_ledger_repository.dart';
 import '../../core/money/daily_allowance.dart';
 import '../agenda/data/agenda_repository.dart';
+import '../cuenta/module_settings.dart';
 import '../finanzas/data/budget_purchase_repository.dart';
+import '../finanzas/data/finance_repository.dart';
 import '../finanzas/data/loan_repository.dart';
 import '../finanzas/data/recurring_repository.dart';
+import '../libreta/libreta_repository.dart';
+import '../mi_plata/data/month_plan_repository.dart';
 import 'narrator.dart';
 
 enum HoyDueKind { loanLent, loanBorrowed, recurringExpense, recurringIncome }
@@ -191,7 +195,7 @@ class HoyRepository {
 SELECT a.currency AS currency, t.kind AS kind, SUM(t.amount) AS total
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
-WHERE t.kind IN ('income','expense') AND t.date >= ? AND t.date < ?
+WHERE t.kind IN ('income','expense','tab_charge') AND t.date >= ? AND t.date < ?
   $_spaceSql
 GROUP BY a.currency, t.kind
 ''',
@@ -206,8 +210,14 @@ GROUP BY a.currency, t.kind
     final spent = <String, int>{};
     final collected = <String, int>{};
     for (final r in rows) {
-      final target = r.read<String>('kind') == 'expense' ? spent : collected;
-      target[r.read<String>('currency')] = r.read<int>('total');
+      final kind = r.read<String>('kind');
+      final cur = r.read<String>('currency');
+      final total = r.read<int>('total');
+      if (kind == 'income') {
+        collected[cur] = (collected[cur] ?? 0) + total;
+      } else {
+        spent[cur] = (spent[cur] ?? 0) + total;
+      }
     }
     // Igual que el aviso: una transferencia cuenta una vez.
     final count = await _db
@@ -286,42 +296,59 @@ GROUP BY a.currency, t.kind
           : a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
 
-    // —— Presupuesto del mes (solo en Bs) ——
+    // —— Presupuesto / plan del mes (solo en Bs) ——
     final month = BudgetPurchaseRepository.monthKey(now);
-    final progress = await BudgetPurchaseRepository(
-      _db,
-    ).watchBudgetsForMonth(month, spaceId: spaceId).first;
-    final bob = progress.where((p) => p.budget.currency == 'BOB').toList();
+    final daysLeft = daysLeftInMonth(today);
+    final reserved =
+        await BudgetPurchaseRepository(_db).reservedForGoalsCents();
     HoyBudget? budget;
-    if (bob.isNotEmpty) {
-      final limit = bob.fold<int>(0, (s, p) => s + p.budget.limitAmount);
-      final spent = bob.fold<int>(0, (s, p) => s + p.spent);
-      final budgeted = {for (final p in bob) p.budget.categoryId};
-      // Lo fijo que falta pagar este mes, solo de categorías con presupuesto
-      // (así se compara con lo gastado, que también es de esas categorías).
-      var pendingFixed = 0;
-      for (final r in rules) {
-        if (r.kind != 'expense') continue;
-        if (currencyOf[r.accountId] != 'BOB') continue;
-        if (r.categoryId == null || !budgeted.contains(r.categoryId)) continue;
-        pendingFixed += r.amount * recurringDatesLeftInMonth(r, today).length;
-      }
-      final daysLeft = daysLeftInMonth(today);
-      final reserved =
-          await BudgetPurchaseRepository(_db).reservedForGoalsCents();
+
+    // Si hay «Mi plata» armado, «Hoy puedes gastar» sale del plan.
+    final planPeek = await MonthPlanRepository(
+      _db,
+      FinanceRepository(_db),
+    ).peekSpendable(today);
+    if (planPeek != null) {
       budget = HoyBudget(
         reservedCents: reserved,
-        limitCents: limit,
-        spentCents: spent,
+        limitCents: planPeek.limitCents,
+        spentCents: planPeek.spentCents,
         daysLeft: daysLeft,
-        allowanceCents: dailyAllowanceCents(
-          monthlyBudgetCents: limit,
-          spentThisMonthCents: spent,
-          pendingFixedCents: pendingFixed,
-          reservedForGoalsCents: reserved,
-          daysLeftInclToday: daysLeft,
-        ),
+        allowanceCents: planPeek.perDayCents,
       );
+    } else {
+      final progress = await BudgetPurchaseRepository(
+        _db,
+      ).watchBudgetsForMonth(month, spaceId: spaceId).first;
+      final bob = progress.where((p) => p.budget.currency == 'BOB').toList();
+      if (bob.isNotEmpty) {
+        final limit = bob.fold<int>(0, (s, p) => s + p.budget.limitAmount);
+        final spent = bob.fold<int>(0, (s, p) => s + p.spent);
+        final budgeted = {for (final p in bob) p.budget.categoryId};
+        var pendingFixed = 0;
+        for (final r in rules) {
+          if (r.kind != 'expense') continue;
+          if (currencyOf[r.accountId] != 'BOB') continue;
+          if (r.categoryId == null || !budgeted.contains(r.categoryId)) {
+            continue;
+          }
+          pendingFixed +=
+              r.amount * recurringDatesLeftInMonth(r, today).length;
+        }
+        budget = HoyBudget(
+          reservedCents: reserved,
+          limitCents: limit,
+          spentCents: spent,
+          daysLeft: daysLeft,
+          allowanceCents: dailyAllowanceCents(
+            monthlyBudgetCents: limit,
+            spentThisMonthCents: spent,
+            pendingFixedCents: pendingFixed,
+            reservedForGoalsCents: reserved,
+            daysLeftInclToday: daysLeft,
+          ),
+        );
+      }
     }
 
     // —— Resumen en palabras ——
@@ -334,7 +361,7 @@ SELECT c.name AS name, SUM(t.amount) AS total
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 INNER JOIN categories c ON c.id = t.category_id
-WHERE t.kind = 'expense' AND a.currency = 'BOB'
+WHERE t.kind IN ('expense', 'tab_charge') AND a.currency = 'BOB'
   AND t.date >= ? AND t.date < ?
   $_spaceSql
 GROUP BY t.category_id
@@ -389,6 +416,7 @@ LIMIT 2
                 currency: d.currency,
               ),
         ],
+        tabsClosingTomorrow: await _tabsClosingOn(tomorrow),
       ),
     );
 
@@ -446,6 +474,32 @@ LIMIT 2
           currency: l.currency,
           refId: l.id,
           overdue: date.isBefore(today),
+        ),
+      );
+    }
+    return out;
+  }
+
+  Future<List<NarratorTabClosing>> _tabsClosingOn(DateTime day) async {
+    if (!await ModuleSettings.isLibretaEnabled()) return const [];
+    final repo = LibretaRepository(_db);
+    final tabs = await (_db.select(_db.openTabs)
+          ..where(
+            (t) => t.archived.equals(false) & t.direction.equals('owe'),
+          ))
+        .get();
+    final out = <NarratorTabClosing>[];
+    final last = DateTime(day.year, day.month + 1, 0).day;
+    for (final t in tabs) {
+      final closeDay = t.closingDay == 0 ? last : t.closingDay.clamp(1, last);
+      if (closeDay != day.day) continue;
+      final bal = await repo.tabBalanceCents(t.id);
+      if (bal <= 0) continue;
+      out.add(
+        NarratorTabClosing(
+          name: t.name,
+          cents: bal,
+          currency: t.currency,
         ),
       );
     }

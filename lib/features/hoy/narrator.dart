@@ -60,12 +60,24 @@ class NarratorFx {
   final int valueBobCents;
 }
 
+class NarratorTabClosing {
+  const NarratorTabClosing({
+    required this.name,
+    required this.cents,
+    required this.currency,
+  });
+  final String name;
+  final int cents;
+  final String currency;
+}
+
 class NarratorInput {
   const NarratorInput({
     this.fx,
     this.topCategories = const [],
     this.budget,
     this.loansDueTomorrow = const [],
+    this.tabsClosingTomorrow = const [],
     this.goal,
   });
 
@@ -76,6 +88,7 @@ class NarratorInput {
   final List<NarratorCategory> topCategories;
   final NarratorBudget? budget;
   final List<NarratorLoanDue> loansDueTomorrow;
+  final List<NarratorTabClosing> tabsClosingTomorrow;
 }
 
 /// Resumen en palabras: frases armadas con reglas y datos reales.
@@ -95,6 +108,12 @@ List<String> narrate(NarratorInput input) {
           ? '$name debe pagarte mañana $amount.'
           : 'Mañana vence el préstamo de $name: $amount.',
     );
+  }
+
+  for (final t in input.tabsClosingTomorrow.take(2)) {
+    final name = _capitalize(t.name.trim());
+    if (name.isEmpty || t.cents <= 0) continue;
+    out.add('Mañana cierras en $name: debes ${_m(t.cents, t.currency)}.');
   }
 
   final b = input.budget;

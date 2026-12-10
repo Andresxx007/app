@@ -119,6 +119,10 @@ class InvestmentValuations extends Table {
   DateTimeColumn get date => dateTime()();
 }
 
+/// Tipos de [PlannedPurchases.kind].
+const plannedKindPurchase = 'purchase';
+const plannedKindPiggy = 'piggy';
+
 class PlannedPurchases extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
@@ -130,6 +134,10 @@ class PlannedPurchases extends Table {
 
   /// «Apartada» (1.7): reserva virtual, no mueve dinero ni crea movimientos.
   BoolColumn get reserved => boolean().withDefault(const Constant(false))();
+
+  /// `purchase` = compra planificada; `piggy` = chanchito / alcancía.
+  TextColumn get kind =>
+      text().withDefault(const Constant(plannedKindPurchase))();
 }
 
 /// Tipo de cambio propio. [kind]: official | parallel (FX dual desde Fase 1).
@@ -373,6 +381,249 @@ class MerchantRules extends Table {
   IntColumn get hits => integer().withDefault(const Constant(1))();
 }
 
+/// Lista de compra / pendientes (1.11 Libreta).
+class ShoppingLists extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get spaceId => integer().nullable()();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  BoolColumn get showPrices => boolean().withDefault(const Constant(false))();
+  BoolColumn get isTemplate => boolean().withDefault(const Constant(false))();
+
+  /// open | done
+  TextColumn get status => text().withDefault(const Constant('open'))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+class ListItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get listId => integer()
+      .references(ShoppingLists, #id, onDelete: KeyAction.cascade)();
+
+  /// Qué anotaste (no se llama `text`: choca con Table.text()).
+  TextColumn get label => text().withLength(min: 1, max: 120)();
+  RealColumn get qty => real().nullable()();
+  TextColumn get unit => text().nullable()();
+  IntColumn get estPriceCents => integer().nullable()();
+  IntColumn get realPriceCents => integer().nullable()();
+  BoolColumn get checked => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+/// Cuenta de fiado con una tienda o persona (1.11). Dirección owe = yo debo.
+class OpenTabs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+
+  /// owe | owed (v1 solo usa owe)
+  TextColumn get direction => text().withDefault(const Constant('owe'))();
+
+  /// 1–31; 0 = último día del mes.
+  IntColumn get closingDay => integer().withDefault(const Constant(0))();
+  IntColumn get limitCents => integer().nullable()();
+  TextColumn get currency => text()();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get spaceId => integer().nullable()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+class TabEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get tabId =>
+      integer().references(OpenTabs, #id, onDelete: KeyAction.cascade)();
+
+  /// charge | payment
+  TextColumn get kind => text()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get description => text().withLength(min: 0, max: 120)();
+  IntColumn get amountCents => integer()();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+
+  /// Gasto (tab_charge) o pago (tab_pay) ligado.
+  IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+  IntColumn get attachmentId => integer()
+      .nullable()
+      .references(Attachments, #id, onDelete: KeyAction.setNull)();
+}
+
+/// Vehículo del Garaje (1.12).
+class Vehicles extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+
+  /// auto | camioneta | moto | otro
+  TextColumn get kind => text().withDefault(const Constant('auto'))();
+
+  /// Ilustración: sedan | hatch | suv | pickup | moto
+  TextColumn get artKey => text().withDefault(const Constant('sedan'))();
+
+  /// gasolina | diesel | gnv
+  TextColumn get fuelType => text()();
+  IntColumn get initialOdometerKm =>
+      integer().withDefault(const Constant(0))();
+  IntColumn get tankCapacityMl => integer().nullable()();
+  IntColumn get defaultSpaceId => integer().nullable()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+/// Carga de combustible (1.12). volumeMilli: ml (L×1000) o m³×1000 (GNV).
+class FuelFills extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get vehicleId =>
+      integer().references(Vehicles, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get odometerKm => integer()();
+  IntColumn get volumeMilli => integer()();
+  TextColumn get fuelType => text()();
+  IntColumn get priceCentsPerUnit => integer()();
+  IntColumn get totalCents => integer()();
+  BoolColumn get fullTank => boolean().withDefault(const Constant(false))();
+  TextColumn get station => text().nullable()();
+  IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+  IntColumn get spaceId => integer().nullable()();
+}
+
+class OdometerReadings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get vehicleId =>
+      integer().references(Vehicles, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get odometerKm => integer()();
+
+  /// fill | manual | service
+  TextColumn get source => text()();
+}
+
+/// Tarea del plan de mantenimiento (1.13).
+class MaintenanceTasks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get vehicleId =>
+      integer().references(Vehicles, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get everyKm => integer().nullable()();
+  IntColumn get everyMonths => integer().nullable()();
+  DateTimeColumn get lastDoneDate => dateTime().nullable()();
+  IntColumn get lastDoneKm => integer().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+/// Servicio realizado (1.13).
+class ServiceRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get vehicleId =>
+      integer().references(Vehicles, #id, onDelete: KeyAction.cascade)();
+  IntColumn get taskId => integer()
+      .nullable()
+      .references(MaintenanceTasks, #id, onDelete: KeyAction.setNull)();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get odometerKm => integer()();
+  IntColumn get costCents => integer()();
+  TextColumn get shop => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+  IntColumn get spaceId => integer().nullable()();
+}
+
+/// Documento con vencimiento (1.13).
+class VehicleDocuments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get vehicleId =>
+      integer().references(Vehicles, #id, onDelete: KeyAction.cascade)();
+
+  /// soat | inspeccion | impuesto | licencia | seguro | otro
+  TextColumn get kind => text()();
+  TextColumn get title => text().nullable()();
+  DateTimeColumn get dueDate => dateTime()();
+  IntColumn get costCents => integer().nullable()();
+
+  /// Días de aviso, separados por coma: «30,7,1».
+  TextColumn get remindDays =>
+      text().withDefault(const Constant('30,7,1'))();
+  TextColumn get notes => text().nullable()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+/// Plan del mes («Mi plata»): agenda virtual del sueldo. No mueve saldos.
+class MonthPlans extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// `yyyy-MM` en hora local.
+  TextColumn get month => text()();
+  IntColumn get spaceId =>
+      integer().nullable().withDefault(const Constant(1))();
+
+  /// Ingresos ya recibidos este mes (centavos BOB).
+  IntColumn get incomeReceivedCents =>
+      integer().withDefault(const Constant(0))();
+
+  /// Sobrante arrastrado del mes anterior.
+  IntColumn get carryoverCents => integer().withDefault(const Constant(0))();
+
+  /// simple | full
+  TextColumn get mode => text().withDefault(const Constant('simple'))();
+
+  /// open | closed
+  TextColumn get status => text().withDefault(const Constant('open'))();
+  DateTimeColumn get closedAt => dateTime().nullable()();
+}
+
+/// Sobre del plan: fijo, variable, ahorro o colchón. Montos en centavos BOB.
+class PlanEnvelopes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get planId =>
+      integer().references(MonthPlans, #id, onDelete: KeyAction.cascade)();
+
+  /// fixed | variable | savings | buffer
+  TextColumn get kind => text()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get recurringRuleId => integer()
+      .nullable()
+      .references(RecurringRules, #id, onDelete: KeyAction.setNull)();
+
+  /// Meta / chanchito (`planned_purchases.id`).
+  IntColumn get savingsPocketId => integer().nullable()();
+  IntColumn get plannedCents => integer()();
+
+  /// carry | release al cerrar el mes.
+  TextColumn get rollover => text().withDefault(const Constant('release'))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+/// Plazo fijo (DPF) en Ahorros. La tasa la escribe el usuario.
+class TermDeposits extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  TextColumn get currency => text().withDefault(const Constant('BOB'))();
+  IntColumn get capitalCents => integer()();
+
+  /// Tasa anual en puntos básicos (200 = 2 %).
+  IntColumn get rateBps => integer()();
+  IntColumn get days => integer()();
+  DateTimeColumn get startDate => dateTime()();
+  IntColumn get accountId => integer()
+      .nullable()
+      .references(Accounts, #id, onDelete: KeyAction.setNull)();
+
+  /// active | matured | closed
+  TextColumn get status => text().withDefault(const Constant('active'))();
+}
+
 /// Grupo compartido por archivo (2.0, experimental). Las cuentas privadas no
 /// entran aquí: solo un registro de eventos que crece y se intercambia cifrado.
 class ShareGroups extends Table {
@@ -447,13 +698,29 @@ class ShareGroupEvents extends Table {
   ShareGroups,
   ShareGroupMembers,
   ShareGroupEvents,
+  ShoppingLists,
+  ListItems,
+  OpenTabs,
+  TabEntries,
+  Vehicles,
+  FuelFills,
+  OdometerReadings,
+  MaintenanceTasks,
+  ServiceRecords,
+  VehicleDocuments,
+  MonthPlans,
+  PlanEnvelopes,
+  TermDeposits,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? openEncryptedExecutor());
 
   /// Única fuente de verdad para migraciones y validación de respaldos.
-  static const int currentSchemaVersion = 11;
+  static const int currentSchemaVersion = 17;
+
+  /// Cuenta interna donde viven los `tab_charge` (no mueve saldo real).
+  static const String systemTabBankCode = 'system_tab';
 
   /// «Personal»: el espacio base (id 1). No se elimina ni se renombra a vacío.
   static const int personalSpaceId = 1;
@@ -477,7 +744,12 @@ class AppDatabase extends _$AppDatabase {
           await _createIndexesV9();
           await _createIndexesV10();
           await _createIndexesV11();
+          await _createIndexesV12();
+          await _createIndexesV13();
+          await _createIndexesV14();
+          await _createIndexesV16();
           await _seed();
+          await _ensureGarageCategories();
           await into(spaces).insert(
             SpacesCompanion.insert(name: personalSpaceName),
           );
@@ -515,6 +787,24 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 11) {
             await _migrateTo11(m);
+          }
+          if (from < 12) {
+            await _migrateTo12(m);
+          }
+          if (from < 13) {
+            await _migrateTo13(m);
+          }
+          if (from < 14) {
+            await _migrateTo14(m);
+          }
+          if (from < 15) {
+            await _migrateTo15(m);
+          }
+          if (from < 16) {
+            await _migrateTo16(m);
+          }
+          if (from < 17) {
+            await _migrateTo17(m);
           }
         },
         beforeOpen: (details) async {
@@ -595,6 +885,142 @@ class AppDatabase extends _$AppDatabase {
           'ON share_group_members(group_id, member_uuid)',
       'CREATE INDEX IF NOT EXISTS idx_share_events_group_time '
           'ON share_group_events(group_id, occurred_at)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
+
+  /// 1.11 Libreta: listas de compra y fiados.
+  Future<void> _migrateTo12(Migrator m) async {
+    await m.createTable(shoppingLists);
+    await m.createTable(listItems);
+    await m.createTable(openTabs);
+    await m.createTable(tabEntries);
+    await _createIndexesV12();
+  }
+
+  Future<void> _createIndexesV12() async {
+    const sql = [
+      'CREATE INDEX IF NOT EXISTS idx_list_items_list ON list_items(list_id, sort_order)',
+      'CREATE INDEX IF NOT EXISTS idx_tab_entries_tab ON tab_entries(tab_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_open_tabs_archived ON open_tabs(archived, name)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
+
+  /// 1.12 Garaje: vehículos y cargas de combustible.
+  Future<void> _migrateTo13(Migrator m) async {
+    await m.createTable(vehicles);
+    await m.createTable(fuelFills);
+    await m.createTable(odometerReadings);
+    await _createIndexesV13();
+    await _ensureGarageCategories();
+  }
+
+  Future<void> _createIndexesV13() async {
+    const sql = [
+      'CREATE INDEX IF NOT EXISTS idx_fuel_fills_vehicle ON fuel_fills(vehicle_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_odo_vehicle ON odometer_readings(vehicle_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_vehicles_archived ON vehicles(archived, name)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
+
+  Future<void> _ensureGarageCategories() async {
+    final hasCats = (await customSelect(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='categories'",
+    ).get()).isNotEmpty;
+    if (!hasCats) return;
+
+    Future<void> ensure(String name, IconData icon) async {
+      final existing = await (select(categories)
+            ..where((c) => c.name.equals(name) & c.kind.equals('expense')))
+          .getSingleOrNull();
+      if (existing != null) return;
+      await into(categories).insert(
+        CategoriesCompanion.insert(
+          name: name,
+          kind: 'expense',
+          iconCode: Value(icon.codePoint),
+        ),
+      );
+    }
+
+    await ensure('Combustible', Icons.local_gas_station_rounded);
+    await ensure('Mantenimiento del auto', Icons.build_rounded);
+    await ensure('Documentos del auto', Icons.badge_outlined);
+  }
+
+  /// 1.13 Garaje parte 2: mantenimiento y documentos.
+  Future<void> _migrateTo14(Migrator m) async {
+    await m.createTable(maintenanceTasks);
+    await m.createTable(serviceRecords);
+    await m.createTable(vehicleDocuments);
+    await _createIndexesV14();
+  }
+
+  /// 2.0.4: ilustración elegible por vehículo.
+  Future<void> _migrateTo15(Migrator m) async {
+    if (!await _hasColumn('vehicles', 'art_key')) {
+      await m.addColumn(vehicles, vehicles.artKey);
+    }
+    await customStatement(
+      "UPDATE vehicles SET art_key = 'moto' WHERE kind = 'moto'",
+    );
+    await customStatement(
+      "UPDATE vehicles SET art_key = 'pickup' "
+      "WHERE kind = 'camioneta' AND (art_key IS NULL OR art_key = 'sedan')",
+    );
+  }
+
+  /// Mi plata: plan del mes (sobres) y plazos fijos. Migra presupuestos del
+  /// mes actual a sobres variables; no borra la tabla budgets.
+  Future<void> _migrateTo16(Migrator m) async {
+    await m.createTable(monthPlans);
+    await m.createTable(planEnvelopes);
+    await m.createTable(termDeposits);
+    await _createIndexesV16();
+  }
+
+  /// Chanchito ≠ compra: columna kind en planned_purchases.
+  Future<void> _migrateTo17(Migrator m) async {
+    final hasTable = await customSelect(
+      "SELECT 1 AS ok FROM sqlite_master "
+      "WHERE type = 'table' AND name = 'planned_purchases' LIMIT 1",
+    ).get();
+    if (hasTable.isEmpty) return;
+    if (!await _hasColumn('planned_purchases', 'kind')) {
+      await m.addColumn(plannedPurchases, plannedPurchases.kind);
+    }
+  }
+
+  Future<void> _createIndexesV16() async {
+    const sql = [
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_month_plans_month_space '
+          'ON month_plans(month, space_id)',
+      'CREATE INDEX IF NOT EXISTS idx_plan_envelopes_plan '
+          'ON plan_envelopes(plan_id, sort_order)',
+      'CREATE INDEX IF NOT EXISTS idx_term_deposits_status '
+          'ON term_deposits(status, start_date)',
+    ];
+    for (final s in sql) {
+      await customStatement(s);
+    }
+  }
+
+  Future<void> _createIndexesV14() async {
+    const sql = [
+      'CREATE INDEX IF NOT EXISTS idx_maint_tasks_vehicle '
+          'ON maintenance_tasks(vehicle_id, archived, sort_order)',
+      'CREATE INDEX IF NOT EXISTS idx_service_records_vehicle '
+          'ON service_records(vehicle_id, date)',
+      'CREATE INDEX IF NOT EXISTS idx_vehicle_docs_due '
+          'ON vehicle_documents(archived, due_date)',
     ];
     for (final s in sql) {
       await customStatement(s);
@@ -787,6 +1213,21 @@ WHERE account_id NOT IN (SELECT id FROM accounts)
           name: 'Educación',
           kind: 'expense',
           iconCode: Value(Icons.school_rounded.codePoint),
+        ),
+        CategoriesCompanion.insert(
+          name: 'Combustible',
+          kind: 'expense',
+          iconCode: Value(Icons.local_gas_station_rounded.codePoint),
+        ),
+        CategoriesCompanion.insert(
+          name: 'Mantenimiento del auto',
+          kind: 'expense',
+          iconCode: Value(Icons.build_rounded.codePoint),
+        ),
+        CategoriesCompanion.insert(
+          name: 'Documentos del auto',
+          kind: 'expense',
+          iconCode: Value(Icons.badge_outlined.codePoint),
         ),
         CategoriesCompanion.insert(
           name: 'Sueldo',

@@ -5,7 +5,6 @@ import 'package:bitacora/core/capture/capture_models.dart';
 import 'package:bitacora/core/capture/capture_providers.dart';
 import 'package:bitacora/core/db/database.dart';
 import 'package:bitacora/core/providers.dart';
-import 'package:bitacora/features/ajustes/salud_alarmas_screen.dart';
 import 'package:bitacora/features/captura/captura_diagnostico_screen.dart';
 import 'package:bitacora/features/captura/captura_screen.dart';
 import 'package:bitacora/features/captura/diagnostic_strip.dart';
@@ -400,66 +399,4 @@ void main() {
     });
   });
 
-  group('fila «Captura activa» en Salud de alarmas', () {
-    Future<void> row(WidgetTester tester, FakeCaptureChannel fake) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-          captureChannelProvider.overrideWithValue(fake),
-          databaseProvider.overrideWithValue(db),
-        ],
-          child: MaterialApp(
-            theme: buildTheme(Brightness.light),
-            home: const Scaffold(body: CaptureHealthTile()),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-    }
-
-    testWidgets('desactivada: informa sin dar error', (tester) async {
-      await row(tester, FakeCaptureChannel());
-      expect(find.text('Captura activa'), findsOneWidget);
-      expect(find.textContaining('No la activaste'), findsOneWidget);
-      expect(find.text('Arreglar'), findsNothing);
-    });
-
-    testWidgets('escuchando: dice cuándo vio la última notificación',
-        (tester) async {
-      await row(
-        tester,
-        FakeCaptureChannel(permission: true, enabled: true),
-      );
-      expect(find.textContaining('Escuchando'), findsOneWidget);
-      expect(find.textContaining('hace 5 min'), findsOneWidget);
-      expect(find.text('Arreglar'), findsNothing);
-    });
-
-    testWidgets('sin servicio: avisa y «Arreglar» reconecta', (tester) async {
-      final fake = FakeCaptureChannel(
-        permission: true,
-        enabled: true,
-        connected: false,
-      );
-      await row(tester, fake);
-      expect(find.textContaining('detuvo el servicio'), findsOneWidget);
-      await tester.tap(find.text('Arreglar'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 2));
-      expect(fake.rebinds, 1);
-      expect(find.text('Arreglar'), findsNothing);
-    });
-
-    testWidgets('sin acceso: avisa y «Arreglar» abre los ajustes',
-        (tester) async {
-      final fake = FakeCaptureChannel(enabled: true);
-      await row(tester, fake);
-      expect(find.textContaining('Falta el acceso'), findsOneWidget);
-      await tester.tap(find.text('Arreglar'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 2));
-      expect(fake.settingsOpened, 1);
-    });
-  });
 }

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/providers.dart';
+import '../../shared/widgets/soft_ui.dart';
+import '../../shared/widgets/visible_text_field.dart';
+import '../finanzas/providers.dart';
 import '../hoy/close_day_tile.dart';
+import 'module_settings.dart';
 
 /// Perfil, seguridad y ajustes del usuario.
 class MiCuentaScreen extends ConsumerWidget {
@@ -16,300 +19,362 @@ class MiCuentaScreen extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     final name = auth.displayName ?? 'Usuario';
     final user = auth.username ?? '—';
+    final tokens = context.tokens;
+    final accounts = ref.watch(accountsProvider).asData?.value ?? const [];
+    final activeAccounts =
+        accounts.where((b) => !b.account.archived).length;
+    final libretaOn =
+        ref.watch(libretaModuleEnabledProvider).value ?? true;
+    final garajeOn =
+        ref.watch(garajeModuleEnabledProvider).value ?? true;
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.paddingOf(context).top + 16,
-                20,
-                28,
-              ),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: context.tokens.heroGradient,
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(28),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mi cuenta',
-                    style: const TextStyle(
-                      fontFamily: 'Manrope',
-                      color: AppColors.heroText,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
+      backgroundColor: tokens.pageBackground,
+      body: ListView(
+        padding: EdgeInsets.only(
+          bottom: 24 + MediaQuery.paddingOf(context).bottom + 72,
+        ),
+        children: [
+          SoftAmbientBackground(
+            colors: tokens.heroGradient.length >= 2
+                ? tokens.heroGradient
+                : [tokens.accent, tokens.accent],
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Mi cuenta',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        color: AppColors.heroText,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: AppColors.heroText.withValues(alpha: 0.2),
-                        child: Text(
-                          name.isEmpty ? '?' : name[0].toUpperCase(),
-                          style: const TextStyle(
-                            color: AppColors.heroText,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                          ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: AppColors.heroText.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: AppColors.heroText.withValues(alpha: 0.18),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 30,
+                            backgroundColor:
+                                AppColors.heroText.withValues(alpha: 0.22),
+                            child: Text(
+                              name.isEmpty ? '?' : name[0].toUpperCase(),
                               style: const TextStyle(
                                 color: AppColors.heroText,
-                                fontSize: 20,
+                                fontSize: 26,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            Text(
-                              '@$user',
-                              style: TextStyle(
-                                color: AppColors.heroMuted,
-                                fontWeight: FontWeight.w600,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  style: const TextStyle(
+                                    color: AppColors.heroText,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '@$user',
+                                  style: TextStyle(
+                                    color: AppColors.heroMuted,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.cyan.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'Privado · en este teléfono',
+                                    style: TextStyle(
+                                      color: AppColors.heroText,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Material(
+                            color: AppColors.heroText.withValues(alpha: 0.18),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: 'Editar nombre',
+                              onPressed: () => _editName(context, ref, name),
+                              icon: const Icon(
+                                Icons.edit_rounded,
+                                color: AppColors.heroText,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ).animate().fadeIn().slideY(begin: -0.04, end: 0),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              18,
-              20,
-              24 + MediaQuery.paddingOf(context).bottom + 72,
             ),
-            sliver: SliverList.list(
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Row(
               children: [
-                _section(context, 'Perfil y seguridad'),
-                _tile(
-                  context,
-                  icon: Icons.badge_outlined,
-                  title: 'Editar nombre',
-                  subtitle: 'Cómo te saludamos en el resumen',
-                  onTap: () => _editName(context, ref, name),
+                SoftStatChip(
+                  value: '$activeAccounts',
+                  label: activeAccounts == 1 ? 'Cuenta' : 'Cuentas',
                 ),
-                _tile(
-                  context,
-                  icon: Icons.password_rounded,
-                  title: 'Cambiar contraseña',
-                  subtitle: 'Actualiza tu acceso',
-                  onTap: () => _changePassword(context, ref),
+                const SizedBox(width: 10),
+                SoftStatChip(
+                  value: libretaOn || garajeOn ? 'On' : 'Off',
+                  label: 'Módulos',
                 ),
-                _BioTile(),
-                _tile(
-                  context,
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Cerrar sesión / bloquear',
-                  subtitle: 'Pide usuario y contraseña otra vez',
-                  onTap: () =>
-                      ref.read(authControllerProvider.notifier).lock(),
-                ),
-                const SizedBox(height: 16),
-                _section(context, 'Mis finanzas'),
-                _tile(
-                  context,
-                  icon: Icons.account_balance_wallet_outlined,
-                  title: 'Cuentas y tarjetas',
-                  subtitle: 'Crear, editar o eliminar',
-                  onTap: () => context.push('/cuentas'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.currency_exchange_rounded,
-                  title: 'Tipo de cambio',
-                  subtitle: 'Oficial y paralelo',
-                  onTap: () => context.push('/ajustes/tipo-cambio'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.category_outlined,
-                  title: 'Categorías',
-                  subtitle: 'Gastos e ingresos personalizados',
-                  onTap: () => context.push('/cuenta/categorias'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.event_repeat_rounded,
-                  title: 'Pagos recurrentes',
-                  subtitle: 'Alquiler, sueldo, internet…',
-                  onTap: () => context.push('/recurrentes'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.show_chart_rounded,
-                  title: 'Inversiones',
-                  subtitle: 'Portafolio y rendimiento',
-                  onTap: () => context.push('/inversiones'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.insights_rounded,
-                  title: 'Reportes',
-                  subtitle: 'Gastos, flujo y patrimonio',
-                  onTap: () => context.push('/reportes'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.attach_money_rounded,
-                  title: 'Dólares',
-                  subtitle: 'Libro de compras, costo y ganancia por el cambio',
-                  onTap: () => context.push('/dolares'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.folder_copy_outlined,
-                  title: 'Espacios',
-                  subtitle: 'Personal, negocio u otros',
-                  onTap: () => context.push('/cuenta/espacios'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.groups_outlined,
-                  title: 'Pasanaku',
-                  subtitle: 'Cuaderno opcional: cuotas, turno y cobro',
-                  onTap: () => context.push('/cuenta/pasanaku'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.diversity_3_rounded,
-                  title: 'Grupos',
-                  subtitle: 'Gastos compartidos por archivo (experimental)',
-                  onTap: () => context.push('/cuenta/grupos'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.savings_outlined,
-                  title: 'Compras planificadas',
-                  subtitle: 'Metas de ahorro',
-                  onTap: () => context.push('/compras'),
-                ),
-                const SizedBox(height: 16),
-                _section(context, 'App y privacidad'),
-                _tile(
-                  context,
-                  icon: Icons.palette_outlined,
-                  title: 'Personalizar',
-                  subtitle: 'Tema, colores y aspecto de la app',
-                  onTap: () => context.push('/cuenta/personalizar'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.backup_outlined,
-                  title: 'Respaldo',
-                  subtitle: 'Exportar e importar datos',
-                  onTap: () => context.push('/ajustes/respaldo'),
-                ),
-                const CloseDaySettingsTile(),
-                _tile(
-                  context,
-                  icon: Icons.notifications_active_outlined,
-                  title: 'Captura automática',
-                  subtitle: 'Leer avisos de tus apps de banco',
-                  onTap: () => context.push('/ajustes/captura'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.phonelink_setup_rounded,
-                  title: 'Salud de alarmas',
-                  subtitle: 'Permisos y prueba',
-                  onTap: () => context.push('/ajustes/salud-alarmas'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.privacy_tip_outlined,
-                  title: 'Privacidad y seguridad',
-                  subtitle: 'Política, capturas y protecciones',
-                  onTap: () => context.push('/ajustes/privacidad'),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.info_outline_rounded,
-                  title: 'Acerca de',
-                  subtitle: 'Versión y tips',
-                  onTap: () => context.push('/ajustes/acerca'),
+                const SizedBox(width: 10),
+                const SoftStatChip(
+                  value: 'Local',
+                  label: 'Sin nube',
                 ),
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SoftSectionLabel(
+                  'Perfil',
+                  subtitle: 'Cómo te reconocemos en Bitácora',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.badge_outlined,
+                      title: 'Editar nombre',
+                      subtitle: 'Saludo en el resumen y al entrar',
+                      onTap: () => _editName(context, ref, name),
+                    ),
+                  ],
+                ),
+                SoftSectionLabel(
+                  'Seguridad y acceso',
+                  subtitle: 'Protegé tus datos en este teléfono',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.password_rounded,
+                      title: 'Cambiar contraseña',
+                      subtitle: 'Actualiza tu acceso',
+                      onTap: () => _changePassword(context, ref),
+                    ),
+                    const _BioRow(),
+                    _SettingsRow(
+                      icon: Icons.privacy_tip_outlined,
+                      title: 'Privacidad y bloqueo',
+                      subtitle: 'Capturas y bloqueo de pantalla',
+                      onTap: () => context.push('/ajustes/privacidad'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.lock_outline_rounded,
+                      title: 'Cerrar sesión / bloquear',
+                      subtitle: 'Pide usuario y contraseña otra vez',
+                      onTap: () =>
+                          ref.read(authControllerProvider.notifier).lock(),
+                      destructive: true,
+                    ),
+                  ],
+                ),
+                SoftSectionLabel(
+                  'Mis finanzas',
+                  subtitle: 'Cuentas, categorías y tipo de cambio',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'Cuentas y tarjetas',
+                      subtitle: 'Crear, editar o archivar',
+                      onTap: () => context.push('/cuentas'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.category_outlined,
+                      title: 'Categorías',
+                      subtitle: 'Gastos e ingresos',
+                      onTap: () => context.push('/cuenta/categorias'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.currency_exchange_rounded,
+                      title: 'Tipo de cambio',
+                      subtitle: 'Oficial y paralelo (Bs / USD)',
+                      onTap: () => context.push('/ajustes/tipo-cambio'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.savings_rounded,
+                      title: 'Mi plata',
+                      subtitle: 'Plan del mes y ahorros',
+                      onTap: () => context.push('/mi-plata'),
+                    ),
+                  ],
+                ),
+                SoftSectionLabel(
+                  'Parámetros de finanzas',
+                  subtitle: 'Herramientas y reportes opcionales',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.folder_copy_outlined,
+                      title: 'Espacios',
+                      subtitle: 'Personal, negocio u otros',
+                      onTap: () => context.push('/cuenta/espacios'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.attach_money_rounded,
+                      title: 'Dólares',
+                      subtitle: 'Libro de costo y ganancia',
+                      onTap: () => context.push('/dolares'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.show_chart_rounded,
+                      title: 'Inversiones',
+                      subtitle: 'Portafolio y patrimonio',
+                      onTap: () => context.push('/inversiones'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.insights_rounded,
+                      title: 'Reportes',
+                      subtitle: 'Gastos, flujo y patrimonio',
+                      onTap: () => context.push('/reportes'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.shopping_bag_outlined,
+                      title: 'Compras planificadas',
+                      subtitle: 'Metas de ahorro hacia una compra',
+                      onTap: () => context.push('/compras'),
+                    ),
+                  ],
+                ),
+                SoftSectionLabel(
+                  'Módulos',
+                  subtitle: 'Activá o abrí lo que usás',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.extension_outlined,
+                      title: 'Activar o desactivar',
+                      subtitle: 'Libreta y Garaje',
+                      onTap: () => context.push('/cuenta/modulos'),
+                    ),
+                    if (libretaOn)
+                      _SettingsRow(
+                        icon: Icons.menu_book_rounded,
+                        title: 'Libreta',
+                        subtitle: 'Listas de compra y fiados',
+                        onTap: () => context.push('/cuenta/libreta'),
+                      ),
+                    if (garajeOn)
+                      _SettingsRow(
+                        icon: Icons.directions_car_outlined,
+                        title: 'Garaje',
+                        subtitle: 'Combustible y mantenimiento',
+                        onTap: () => context.push('/cuenta/garaje'),
+                      ),
+                    _SettingsRow(
+                      icon: Icons.groups_outlined,
+                      title: 'Pasanaku',
+                      subtitle: 'Cuotas, turno y cobro',
+                      onTap: () => context.push('/cuenta/pasanaku'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.diversity_3_rounded,
+                      title: 'Grupos',
+                      subtitle: 'Gastos compartidos (experimental)',
+                      onTap: () => context.push('/cuenta/grupos'),
+                    ),
+                  ],
+                ),
+                SoftSectionLabel(
+                  'Apariencia',
+                  subtitle: 'Tema, colores y atajos del resumen',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.palette_outlined,
+                      title: 'Personalizar',
+                      subtitle: 'Tema, colores y acciones rápidas',
+                      onTap: () => context.push('/cuenta/personalizar'),
+                    ),
+                  ],
+                ),
+                SoftSectionLabel(
+                  'Avisos',
+                  subtitle: 'Recordatorios del día a día',
+                ),
+                const CloseDaySettingsTile(),
+                SoftSectionLabel(
+                  'Datos y sistema',
+                  subtitle: 'Respaldo, alarmas y versión',
+                ),
+                _SettingsGroup(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.backup_outlined,
+                      title: 'Respaldo',
+                      subtitle: 'Exportar e importar datos',
+                      onTap: () => context.push('/ajustes/respaldo'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.phonelink_setup_rounded,
+                      title: 'Salud de alarmas',
+                      subtitle: 'Permisos y prueba en el Poco',
+                      onTap: () => context.push('/ajustes/salud-alarmas'),
+                    ),
+                    _SettingsRow(
+                      icon: Icons.info_outline_rounded,
+                      title: 'Acerca de',
+                      subtitle: 'Versión y tips',
+                      onTap: () => context.push('/ajustes/acerca'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _section(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10, top: 4),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontWeight: FontWeight.w800,
-          fontSize: 15,
-          color: context.tokens.text,
-        ),
-      ),
-    );
-  }
-
-  Widget _tile(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    final t = context.tokens;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      color: t.cardSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: t.cardBorder),
-      ),
-      child: ListTile(
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: t.chipFill,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: t.accent),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: t.text,
-          ),
-        ),
-        subtitle: Text(subtitle, style: TextStyle(color: t.mutedText)),
-        trailing: Icon(Icons.chevron_right_rounded, color: t.mutedText),
-        onTap: onTap,
       ),
     );
   }
@@ -345,7 +410,7 @@ class MiCuentaScreen extends ConsumerWidget {
                     style: TextStyle(color: ctx.tokens.mutedText),
                   ),
                   const SizedBox(height: 16),
-                  TextField(
+                  VisibleTextField(
                     controller: ctrl,
                     autofocus: true,
                     textCapitalization: TextCapitalization.words,
@@ -412,14 +477,13 @@ class MiCuentaScreen extends ConsumerWidget {
                         'Tu contraseña protege la base cifrada de Bitácora.',
                         style: TextStyle(color: context.tokens.mutedText),
                       ),
-                      const SizedBox(height: 16),
-                      TextField(
+                      const SizedBox(height: 14),
+                      VisibleTextField(
                         controller: current,
                         obscureText: obscureCurrent,
                         decoration: InputDecoration(
                           labelText: 'Contraseña actual',
                           suffixIcon: IconButton(
-                            tooltip: obscureCurrent ? 'Mostrar' : 'Ocultar',
                             onPressed: () => setLocal(
                               () => obscureCurrent = !obscureCurrent,
                             ),
@@ -431,15 +495,13 @@ class MiCuentaScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
+                      const SizedBox(height: 10),
+                      VisibleTextField(
                         controller: next,
                         obscureText: obscureNext,
                         decoration: InputDecoration(
                           labelText: 'Nueva contraseña',
-                          helperText: 'Mín. 8 caracteres, letra y número',
                           suffixIcon: IconButton(
-                            tooltip: obscureNext ? 'Mostrar' : 'Ocultar',
                             onPressed: () =>
                                 setLocal(() => obscureNext = !obscureNext),
                             icon: Icon(
@@ -450,14 +512,13 @@ class MiCuentaScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
+                      const SizedBox(height: 10),
+                      VisibleTextField(
                         controller: next2,
                         obscureText: obscureConfirm,
                         decoration: InputDecoration(
-                          labelText: 'Confirmar nueva',
+                          labelText: 'Repetir nueva',
                           suffixIcon: IconButton(
-                            tooltip: obscureConfirm ? 'Mostrar' : 'Ocultar',
                             onPressed: () => setLocal(
                               () => obscureConfirm = !obscureConfirm,
                             ),
@@ -484,11 +545,12 @@ class MiCuentaScreen extends ConsumerWidget {
                       Navigator.pop(ctx, 'Las contraseñas no coinciden');
                       return;
                     }
-                    final msg =
-                        await ref.read(userAuthServiceProvider).changePassword(
-                              current: current.text,
-                              next: next.text,
-                            );
+                    final msg = await ref
+                        .read(userAuthServiceProvider)
+                        .changePassword(
+                          current: current.text,
+                          next: next.text,
+                        );
                     if (ctx.mounted) Navigator.pop(ctx, msg ?? '');
                   },
                   child: const Text('Guardar'),
@@ -512,14 +574,122 @@ class MiCuentaScreen extends ConsumerWidget {
   }
 }
 
-class _BioTile extends ConsumerStatefulWidget {
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+
+  final List<Widget> children;
+
   @override
-  ConsumerState<_BioTile> createState() => _BioTileState();
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: tokens.cardSurface,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: tokens.cardBorder),
+            boxShadow: [
+              BoxShadow(
+                color: tokens.text.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: tokens.cardBorder),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _BioTileState extends ConsumerState<_BioTile> {
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final tint = destructive ? tokens.expense : tokens.accent;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: tint, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: destructive ? tokens.expense : tokens.text,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: tokens.mutedText,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: tokens.mutedText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BioRow extends ConsumerStatefulWidget {
+  const _BioRow();
+
+  @override
+  ConsumerState<_BioRow> createState() => _BioRowState();
+}
+
+class _BioRowState extends ConsumerState<_BioRow> {
   bool? _enabled;
   bool _available = false;
+  var _loaded = false;
 
   @override
   void initState() {
@@ -534,46 +704,45 @@ class _BioTileState extends ConsumerState<_BioTile> {
       setState(() {
         _available = avail;
         _enabled = en;
+        _loaded = true;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_available) return const SizedBox.shrink();
     final t = context.tokens;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      color: t.cardSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: t.cardBorder),
+    final ready = _loaded && _available;
+    return SwitchListTile.adaptive(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      secondary: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: t.accent.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(Icons.fingerprint_rounded, color: t.accent, size: 22),
       ),
-      child: SwitchListTile.adaptive(
-        secondary: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: t.chipFill,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(Icons.fingerprint_rounded, color: t.accent),
-        ),
-        title: Text(
-          'Huella o rostro',
-          style: TextStyle(fontWeight: FontWeight.w800, color: t.text),
-        ),
-        subtitle: Text(
-          'Entrar sin escribir la contraseña',
-          style: TextStyle(color: t.mutedText),
-        ),
-        value: _enabled ?? false,
-        onChanged: (v) async {
-          await ref.read(authControllerProvider.notifier).setBiometricEnabled(v);
-          setState(() => _enabled = v);
-        },
+      title: Text(
+        'Huella o rostro',
+        style: TextStyle(fontWeight: FontWeight.w800, color: t.text),
       ),
+      subtitle: Text(
+        ready
+            ? 'Entrar sin escribir la contraseña'
+            : 'No disponible en este teléfono',
+        style: TextStyle(color: t.mutedText, fontSize: 12.5),
+      ),
+      value: ready && (_enabled ?? false),
+      onChanged: !ready
+          ? null
+          : (v) async {
+              await ref
+                  .read(authControllerProvider.notifier)
+                  .setBiometricEnabled(v);
+              setState(() => _enabled = v);
+            },
     );
   }
 }

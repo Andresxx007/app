@@ -16,7 +16,7 @@ class ThemeToggleButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(themeModeProvider);
+    ref.watch(themeModeProvider); // rebuild si cambia el modo guardado
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tokens = context.tokens;
     final icon = isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded;
@@ -30,10 +30,9 @@ class ThemeToggleButton extends ConsumerWidget {
       ),
       onPressed: () {
         HapticFeedback.selectionClick();
-        final next = isDark ? ThemeMode.light : ThemeMode.dark;
-        // Si estaba en system, fijamos explícitamente el opuesto.
+        // Fija día/noche (sale de «Sistema») al opuesto del brillo actual.
         ref.read(themeModeProvider.notifier).setMode(
-              mode == ThemeMode.system ? next : next,
+              isDark ? ThemeMode.light : ThemeMode.dark,
             );
       },
       icon: AnimatedSwitcher(
@@ -68,7 +67,7 @@ class AppearanceSelector extends ConsumerWidget {
       child: Row(
         children: [
           for (final entry in const [
-            (ThemeMode.system, 'Sistema', Icons.phone_android_rounded),
+            (ThemeMode.system, 'Sistema', Icons.brightness_auto_rounded),
             (ThemeMode.light, 'Día', Icons.light_mode_rounded),
             (ThemeMode.dark, 'Noche', Icons.dark_mode_rounded),
           ])
@@ -106,7 +105,7 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     return Material(
-      color: selected ? tokens.cardSurface : Colors.transparent,
+      color: selected ? tokens.cardSurface : tokens.chipFill.withValues(alpha: 0),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -118,9 +117,9 @@ class _Segment extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             boxShadow: selected ? tokens.cardShadows : null,
-            border: selected
-                ? Border.all(color: tokens.cardBorder)
-                : Border.all(color: Colors.transparent),
+            border: Border.all(
+              color: selected ? tokens.cardBorder : tokens.chipFill.withValues(alpha: 0),
+            ),
           ),
           child: Column(
             children: [

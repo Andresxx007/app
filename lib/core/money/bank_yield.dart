@@ -55,6 +55,44 @@ class BankYield {
     return '$whole,$frac %';
   }
 
+  /// Tasa anual efectiva a partir del interés real que pagó el banco.
+  /// [capitalCents] ≈ saldo promedio del período; [days] del período.
+  /// `interés ≈ capital × tasa × días / (10.000 × 360)`.
+  static int effectiveAnnualBps({
+    required int capitalCents,
+    required int interestCents,
+    required int days,
+  }) {
+    if (capitalCents <= 0 || interestCents <= 0 || days <= 0) return 0;
+    return (interestCents * 10000 * 360) ~/ (capitalCents * days);
+  }
+
+  /// Proyección simple: aportes mensuales + interés mensual (tasa/12).
+  /// Devuelve (total, de los cuales interés).
+  static ({int totalCents, int interestCents}) projectMonthlySavings({
+    required int startCents,
+    required int monthlyCents,
+    required int months,
+    required int rateBps,
+  }) {
+    if (months <= 0) {
+      return (totalCents: startCents < 0 ? 0 : startCents, interestCents: 0);
+    }
+    var bal = startCents < 0 ? 0 : startCents;
+    final beforeInterest = bal + monthlyCents * months;
+    for (var i = 0; i < months; i++) {
+      if (monthlyCents > 0) bal += monthlyCents;
+      if (rateBps > 0 && bal > 0) {
+        bal += (bal * rateBps) ~/ (10000 * 12);
+      }
+    }
+    final interest = bal - beforeInterest;
+    return (
+      totalCents: bal,
+      interestCents: interest < 0 ? 0 : interest,
+    );
+  }
+
   /// "2,5" → 250 bps. Acepta coma o punto; nulo si no es un porcentaje válido.
   static int? parsePercentToBps(String input) {
     var s = input.trim().replaceAll('%', '').replaceAll(' ', '');

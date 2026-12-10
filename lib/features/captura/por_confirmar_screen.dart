@@ -6,10 +6,10 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/capture/capture_providers.dart';
 import '../../core/db/database.dart';
+import '../../core/money/bank_yield.dart';
 import '../../core/money/money.dart';
 import '../../shared/widgets/amount_field.dart';
 import '../../shared/widgets/safe_bottom.dart';
-import '../finanzas/data/bank_yield_service.dart';
 import '../finanzas/providers.dart';
 import 'por_confirmar_providers.dart';
 
@@ -572,34 +572,31 @@ class _InterestCard extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final service = await ref.read(bankYieldServiceProvider.future);
     final p = item.proposal;
-    final ok = await service.register(
-      netCents == null
-          ? p
-          : YieldProposal(
-              accountId: p.accountId,
-              periodStart: p.periodStart,
-              periodEnd: p.periodEnd,
-              days: p.days,
-              grossCents: p.grossCents,
-              taxCents: p.taxCents,
-              netCents: netCents,
-              rateBps: p.rateBps,
-              taxBps: p.taxBps,
-            ),
-    );
-    if (ok) {
+    String msg;
+    if (netCents != null && netCents != p.netCents) {
+      final effective = await service.correctWithActual(
+        p: p,
+        actualNetCents: netCents,
+        account: item.account,
+      );
       ref.invalidate(accountsProvider);
       ref.invalidate(allTransactionsProvider);
       ref.invalidate(monthSummaryProvider);
+      msg = effective > 0
+          ? 'Interés registrado. Tu banco te está pagando ≈ '
+              '${BankYield.formatBps(effective)} anual.'
+          : 'Interés registrado.';
+    } else {
+      final ok = await service.register(p);
+      if (ok) {
+        ref.invalidate(accountsProvider);
+        ref.invalidate(allTransactionsProvider);
+        ref.invalidate(monthSummaryProvider);
+      }
+      msg = ok ? 'Interés registrado.' : 'Ese interés ya estaba resuelto.';
     }
     ref.invalidate(interestProposalsProvider);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? 'Interés registrado.' : 'Ese interés ya estaba resuelto.',
-        ),
-      ),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
@@ -705,7 +702,7 @@ class _InterestCard extends ConsumerWidget {
                 key: Key('pc-interes-editar-$id'),
                 style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                 onPressed: () => _edit(context, ref),
-                child: const Text('Editar'),
+                child: const Text('Corregir'),
               ),
               TextButton(
                 key: Key('pc-interes-descartar-$id'),

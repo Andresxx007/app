@@ -89,6 +89,15 @@ void main() {
     ]);
   });
 
+  test('cierre de fiado mañana', () {
+    final r = narrate(const NarratorInput(tabsClosingTomorrow: [
+      NarratorTabClosing(name: 'doña Rosa', cents: 42050, currency: 'BOB'),
+    ]));
+    expect(r, [
+      'Mañana cierras en Doña Rosa: debes 420,50 Bs.',
+    ]);
+  });
+
   test('máximo 3 frases, vencimientos primero', () {
     final r = narrate(const NarratorInput(
       loansDueTomorrow: [

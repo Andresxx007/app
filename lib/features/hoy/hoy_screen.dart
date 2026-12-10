@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../captura/por_confirmar_screen.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
+import '../../shared/widgets/friendly_empty.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../../shared/widgets/surface_card.dart';
 import '../compartir/collection_sheet.dart';
 import '../finanzas/recurrentes/recurring_labels.dart';
 import '../finanzas/recurrentes/recurring_respond_sheet.dart';
+import '../mi_plata/payday_banner.dart';
 import 'hoy_banners.dart';
 import 'hoy_providers.dart';
 import 'hoy_repository.dart';
@@ -49,7 +51,6 @@ class _HoyBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tokens = context.tokens;
     final theme = Theme.of(context);
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 4, 16, safeBottom(context) + 24),
@@ -63,52 +64,68 @@ class _HoyBody extends ConsumerWidget {
           ),
         ),
         const NotificationsOffStrip(),
+        const PaydayBanner(),
+        const AprietoBanner(),
         const CloseDayAskCard(),
-        const PorConfirmarCard(),
+        const FiadosPorCerrarBanner(),
+        const VenceEstaSemanaBanner(),
         if (data.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'No tienes nada pendiente para hoy.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(color: tokens.mutedText),
-            ),
+          const FriendlyEmpty(
+            title: 'Día tranquilo',
+            message: 'No tienes nada pendiente para hoy. '
+                'Cuando haya agenda o pagos, aparecen acá.',
+            asset: 'assets/illustrations/empty_hoy.jpg',
+            icon: Icons.wb_sunny_outlined,
           ),
         if (data.agenda.isNotEmpty)
-          HoySection(
-            title: 'Agenda',
-            children: [
-              for (final e in data.agenda)
-                _Row(
-                  icon: e.type == 'task'
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.event_rounded,
-                  title: e.title,
-                  subtitle: e.allDay
-                      ? 'Todo el día'
-                      : DateFormat.Hm('es_BO').format(e.start.toLocal()),
-                  onTap: () => context.push('/agenda/${e.id}'),
-                ),
-            ],
+          FadeSlideIn(
+            index: 0,
+            child: HoySection(
+              title: 'Agenda',
+              children: [
+                for (final e in data.agenda)
+                  _Row(
+                    icon: e.type == 'task'
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.event_rounded,
+                    title: e.title,
+                    subtitle: e.allDay
+                        ? 'Todo el día'
+                        : DateFormat.Hm('es_BO').format(e.start.toLocal()),
+                    onTap: () => context.push('/agenda/${e.id}'),
+                  ),
+              ],
+            ),
           ),
         if (data.dues.isNotEmpty)
-          HoySection(
-            title: 'Dinero que vence',
-            children: [
-              for (final d in data.dues) HoyDueRow(due: d, today: data.today),
-            ],
+          FadeSlideIn(
+            index: 1,
+            child: HoySection(
+              title: 'Dinero que vence',
+              children: [
+                for (final d in data.dues)
+                  HoyDueRow(due: d, today: data.today),
+              ],
+            ),
           ),
-        if (data.budget != null) _BudgetSection(budget: data.budget!, day: data.today),
+        if (data.budget != null)
+          FadeSlideIn(
+            index: 2,
+            child: _BudgetSection(budget: data.budget!, day: data.today),
+          ),
         if (data.phrases.isNotEmpty)
-          HoySection(
-            title: 'En palabras',
-            children: [
-              for (final p in data.phrases)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(p, style: theme.textTheme.bodyLarge),
-                ),
-            ],
+          FadeSlideIn(
+            index: 3,
+            child: HoySection(
+              title: 'En palabras',
+              children: [
+                for (final p in data.phrases)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(p, style: theme.textTheme.bodyLarge),
+                  ),
+              ],
+            ),
           ),
       ],
     );

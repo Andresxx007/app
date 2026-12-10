@@ -27,22 +27,22 @@ class AppColors {
   static const inkMutedDark = Color(0xFFA3B5CE);
   static const line = Color(0xFFE1E9F3);
 
-  // —— Capas noche (más profundidad que el mock) ——
-  static const nightBg = Color(0xFF050E1C);
-  static const nightCard = Color(0xFF0F2444);
-  static const nightElevated = Color(0xFF163056);
-  static const nightBubble = Color(0xFF1A3A66);
-  static const nightNav = Color(0xFF0A1830);
-  static const nightText = Color(0xFFEAF2FC);
-  static const nightMuted = Color(0xFFA3B5CE);
+  // —— Capas noche (contraste suave, sin negro puro) ——
+  static const nightBg = Color(0xFF07111F);
+  static const nightCard = Color(0xFF122847);
+  static const nightElevated = Color(0xFF1A3558);
+  static const nightBubble = Color(0xFF1E3F6A);
+  static const nightNav = Color(0xFF0C1A30);
+  static const nightText = Color(0xFFEEF4FC);
+  static const nightMuted = Color(0xFFA9BBD4);
   static const nightAccent = Color(0xFF4CD0DE);
   static const nightIncome = Color(0xFF5BD68A);
   static const nightExpense = Color(0xFFFF8A80);
   static const nightWarning = Color(0xFFFFC266);
-  static const nightHairline = Color(0x14FFFFFF); // blanco ~8 %
+  static const nightHairline = Color(0x1AFFFFFF); // blanco ~10 %
 
   // —— Día ——
-  static const dayBg = Color(0xFFF3F6FB);
+  static const dayBg = Color(0xFFF6F8FC);
   static const dayCard = Color(0xFFFFFFFF);
   static const dayBubble = Color(0xFFE6EEF8);
   static const dayText = Color(0xFF0A1D38);
@@ -121,8 +121,13 @@ class AppTokens extends ThemeExtension<AppTokens> {
         cardShadows: const [
           BoxShadow(
             color: Color(0x140A1D38),
-            blurRadius: 18,
-            offset: Offset(0, 8),
+            blurRadius: 28,
+            offset: Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Color(0x080A1D38),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
         navBackground: AppColors.dayCard,
@@ -139,22 +144,20 @@ class AppTokens extends ThemeExtension<AppTokens> {
         text: AppColors.nightText,
         accent: accent.nightAccent,
         onAccent: accent.nightOnAccent,
-        heroGradient: accent.heroGradient.length >= 2
-            ? [accent.heroGradient.first, accent.heroGradient.last]
-            : accent.heroGradient,
+        heroGradient: accent.nightHeroGradient,
         pageBackground: AppColors.nightBg,
         chipFill: AppColors.nightBubble,
         cardBorder: AppColors.nightHairline,
         cardShadows: [
           const BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 24,
-            offset: Offset(0, 10),
+            color: Color(0x73000000),
+            blurRadius: 28,
+            offset: Offset(0, 12),
           ),
           BoxShadow(
-            color: accent.nightAccent.withValues(alpha: 0.1),
-            blurRadius: 28,
-            offset: const Offset(0, 4),
+            color: accent.nightAccent.withValues(alpha: 0.14),
+            blurRadius: 32,
+            offset: const Offset(0, 6),
           ),
         ],
         navBackground: AppColors.nightNav,
@@ -423,10 +426,10 @@ ThemeData buildTheme(
     cardTheme: CardThemeData(
       elevation: 0,
       color: tokens.cardSurface,
-      shadowColor: Colors.transparent,
+      shadowColor: dark ? const Color(0x66000000) : const Color(0x140A1D38),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: tokens.cardBorder, width: dark ? 1 : 1),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: tokens.cardBorder),
       ),
       margin: EdgeInsets.zero,
     ),
@@ -437,8 +440,10 @@ ThemeData buildTheme(
         disabledBackgroundColor: tokens.accent.withValues(alpha: 0.35),
         disabledForegroundColor: tokens.onAccent.withValues(alpha: 0.7),
         minimumSize: const Size.fromHeight(54),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        elevation: dark ? 0 : 2,
+        shadowColor: tokens.accent.withValues(alpha: 0.35),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         textStyle: manrope(size: 16, weight: FontWeight.w800),
       ),
     ),
@@ -446,8 +451,8 @@ ThemeData buildTheme(
       style: OutlinedButton.styleFrom(
         foregroundColor: tokens.accent,
         minimumSize: const Size.fromHeight(54),
-        side: BorderSide(color: tokens.accent, width: 1.4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        side: BorderSide(color: tokens.accent.withValues(alpha: 0.45), width: 1.2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         textStyle: manrope(size: 15, weight: FontWeight.w800),
       ),
     ),
@@ -466,46 +471,79 @@ ThemeData buildTheme(
       focusElevation: dark ? 8 : 4,
       highlightElevation: dark ? 10 : 5,
     ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: tokens.accent,
+      selectionColor: tokens.accent.withValues(alpha: 0.28),
+      selectionHandleColor: tokens.accent,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: tokens.chipFill,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      fillColor: dark ? tokens.elevatedSurface : tokens.chipFill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      floatingLabelBehavior: FloatingLabelBehavior.auto,
       labelStyle: manrope(
         size: 14,
         weight: FontWeight.w600,
         color: tokens.mutedText,
       ),
-      hintStyle: manrope(
+      floatingLabelStyle: manrope(
         size: 14,
+        weight: FontWeight.w700,
+        color: tokens.accent,
+      ),
+      hintStyle: manrope(
+        size: 15,
         weight: FontWeight.w500,
+        color: tokens.mutedText,
+      ),
+      prefixStyle: manrope(
+        size: 17,
+        weight: FontWeight.w700,
+        color: tokens.text,
+      ),
+      suffixStyle: manrope(
+        size: 14,
+        weight: FontWeight.w600,
         color: tokens.mutedText,
       ),
       prefixIconColor: tokens.accent,
       suffixIconColor: tokens.mutedText,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: tokens.cardBorder),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: tokens.cardBorder),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: tokens.cardBorder.withValues(alpha: 0.6)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: tokens.accent, width: 1.8),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: tokens.accent, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide(color: tokens.expense),
       ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: tokens.accent,
+      unselectedLabelColor: tokens.mutedText,
+      labelStyle: manrope(size: 14, weight: FontWeight.w800),
+      unselectedLabelStyle: manrope(size: 14, weight: FontWeight.w600),
+      indicatorColor: tokens.accent,
+      indicatorSize: TabBarIndicatorSize.label,
+      dividerColor: tokens.cardBorder,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: tokens.navBackground,
       elevation: 0,
-      height: 72,
+      height: 74,
+      indicatorShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
       indicatorColor: dark
-          ? tokens.accent.withValues(alpha: 0.22)
-          : tokens.chipFill,
+          ? tokens.accent.withValues(alpha: 0.28)
+          : tokens.accent.withValues(alpha: 0.14),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return manrope(
@@ -553,7 +591,9 @@ ThemeData buildTheme(
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: tokens.cardSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      elevation: dark ? 8 : 4,
+      shadowColor: dark ? const Color(0x88000000) : const Color(0x220A1D38),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       titleTextStyle: manrope(
         size: 20,
         weight: FontWeight.w800,
@@ -561,10 +601,12 @@ ThemeData buildTheme(
       ),
       contentTextStyle: manrope(
         size: 15,
-        weight: FontWeight.w500,
+        weight: FontWeight.w600,
         color: tokens.mutedText,
         height: 1.45,
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: tokens.text,

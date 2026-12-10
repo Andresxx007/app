@@ -34,6 +34,41 @@ void main() {
     expect(r.person, 'maria');
   });
 
+  test('fié 25 en la tienda de doña Rosa', () {
+    final r = p('fié 25 en la tienda de doña Rosa');
+    expect(r.kind, EntryKind.tabCharge);
+    expect(r.amountCents, 2500);
+    expect(r.person, 'tienda de dona rosa');
+  });
+
+  test('fié 100 ayer', () {
+    final r = p('fié 100 ayer');
+    expect(r.kind, EntryKind.tabCharge);
+    expect(r.amountCents, 10000);
+    expect(r.daysAgo, 1);
+  });
+
+  test('cargué 100 de gasolina', () {
+    final r = p('cargué 100 de gasolina');
+    expect(r.kind, EntryKind.fuelFill);
+    expect(r.amountCents, 10000);
+    expect(r.what, 'gasolina');
+  });
+
+  test('cargue 80 de gnv', () {
+    final r = p('cargue 80 de gnv');
+    expect(r.kind, EntryKind.fuelFill);
+    expect(r.amountCents, 8000);
+    expect(r.what, 'gnv');
+  });
+
+  test('cargué diésel 150', () {
+    final r = p('cargué diésel 150');
+    expect(r.kind, EntryKind.fuelFill);
+    expect(r.amountCents, 15000);
+    expect(r.what, 'diesel');
+  });
+
   test('me prestó Juan 500', () {
     final r = p('me prestó Juan 500');
     expect(r.kind, EntryKind.loanBorrowed);

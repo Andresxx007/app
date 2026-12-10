@@ -258,11 +258,15 @@ class InvestmentRepository {
       '''
 SELECT a.currency AS currency,
        a.initial_balance + COALESCE(SUM(
-         CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
-              THEN t.amount ELSE -t.amount END), 0) AS balance
+         CASE
+           WHEN t.kind IN ('income','transfer_in','loan_in','invest_in') THEN t.amount
+           WHEN t.kind = 'tab_charge' THEN 0
+           ELSE -t.amount
+         END), 0) AS balance
 FROM accounts a
 LEFT JOIN transactions t ON t.account_id = a.id
 WHERE a.archived = 0
+  AND (a.bank_code IS NULL OR a.bank_code != 'system_tab')
 GROUP BY a.id
 ''',
       readsFrom: {_db.accounts, _db.transactions},

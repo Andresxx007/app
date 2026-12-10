@@ -4,6 +4,7 @@ import '../../../core/db/database.dart';
 import '../../dolares/fx_ledger_repository.dart';
 import '../../../core/money/bank_templates.dart';
 import '../../../core/money/money.dart';
+import '../../../core/money/tx_kinds.dart';
 
 class DuplicateAccountException implements Exception {
   DuplicateAccountException(this.message);
@@ -14,12 +15,13 @@ class DuplicateAccountException implements Exception {
   String toString() => message;
 }
 
-const _positiveKinds = {'income', 'transfer_in', 'loan_in', 'invest_in'};
+int signedAmount(String kind, int amount) {
+  if (TxKinds.balanceInflows.contains(kind)) return amount;
+  if (kind == TxKinds.tabCharge) return 0;
+  return -amount;
+}
 
-int signedAmount(String kind, int amount) =>
-    _positiveKinds.contains(kind) ? amount : -amount;
-
-bool isIncomeKind(String kind) => _positiveKinds.contains(kind);
+bool isIncomeKind(String kind) => TxKinds.countsAsIncome(kind);
 
 class AccountBalance {
   const AccountBalance({required this.account, required this.balance});
@@ -49,6 +51,12 @@ class FinanceRepository {
 
   Stream<List<Account>> watchAccounts({bool includeArchived = false}) {
     final q = _db.select(_db.accounts);
+    // La cuenta interna de fiados no se elige ni se muestra.
+    q.where(
+      (a) =>
+          a.bankCode.isNull() |
+          a.bankCode.equals(AppDatabase.systemTabBankCode).not(),
+    );
     if (!includeArchived) {
       q.where((a) => a.archived.equals(false));
     }
@@ -236,8 +244,7 @@ class FinanceRepository {
         .customSelect(
           '''
 SELECT a.initial_balance + COALESCE(SUM(
-  CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
-       THEN t.amount ELSE -t.amount END), 0) AS balance
+  ${TxKinds.balanceSignSql}), 0) AS balance
 FROM accounts a
 LEFT JOIN transactions t ON t.account_id = a.id
 WHERE a.id = ?
@@ -249,17 +256,44 @@ WHERE a.id = ?
     return row.read<int>('balance');
   }
 
+  /// Impide gastar más de lo que hay en la cuenta (centavos).
+  Future<void> ensureSufficientBalance({
+    required int accountId,
+    required int amountCents,
+  }) async {
+    if (amountCents <= 0) {
+      throw ArgumentError('El monto debe ser mayor a 0');
+    }
+    final account = await getAccount(accountId);
+    if (account == null || account.archived) {
+      throw StateError('Elige una cuenta válida');
+    }
+    final bal = await balanceOf(account);
+    if (bal <= 0) {
+      throw StateError(
+        'La cuenta «${account.name}» no tiene saldo. Elige otra.',
+      );
+    }
+    if (bal < amountCents) {
+      throw StateError(
+        'En «${account.name}» solo tienes '
+        '${Money.format(bal, account.currency)}. '
+        'Baja el monto o elige otra cuenta.',
+      );
+    }
+  }
+
   Stream<List<AccountBalance>> watchAccountBalances() {
     return _db
         .customSelect(
           '''
 SELECT a.*,
        a.initial_balance + COALESCE(SUM(
-         CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
-              THEN t.amount ELSE -t.amount END), 0) AS balance
+         ${TxKinds.balanceSignSql}), 0) AS balance
 FROM accounts a
 LEFT JOIN transactions t ON t.account_id = a.id
 WHERE a.archived = 0
+  AND (a.bank_code IS NULL OR a.bank_code != '${AppDatabase.systemTabBankCode}')
 GROUP BY a.id
 ORDER BY a.name COLLATE NOCASE
 ''',
@@ -277,6 +311,9 @@ ORDER BY a.name COLLATE NOCASE
         });
   }
 
+  /// Totales del mes: suma SQL de **todas** las cuentas (salvo que se pase
+  /// [spaceId]). Solo `income` / `expense` / `tab_charge`. Transferencias,
+  /// préstamos, inversiones y `tab_pay` no entran (evita dobles conteos).
   Future<MonthSummary> monthSummary(
     DateTime month,
     int rateE4, {
@@ -291,7 +328,7 @@ SELECT a.currency AS currency, t.kind AS kind, SUM(t.amount) AS total
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 WHERE t.date >= ? AND t.date < ?
-  AND t.kind IN ('income', 'expense')
+  AND ${TxKinds.incomeOrExpenseSql}
   ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY a.currency, t.kind
 ''',
@@ -309,13 +346,13 @@ GROUP BY a.currency, t.kind
       final cur = r.read<String>('currency');
       final kind = r.read<String>('kind');
       final total = r.read<int>('total');
-      if (kind == 'income') {
+      if (TxKinds.countsAsIncome(kind)) {
         if (cur == 'USD') {
           incomeUsd += total;
         } else {
           incomeBob += total;
         }
-      } else if (kind == 'expense') {
+      } else if (TxKinds.countsAsExpense(kind)) {
         if (cur == 'USD') {
           expenseUsd += total;
         } else {

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'group_events.dart';
+import 'group_file_cipher.dart';
 
 /// Formato del paquete intercambiable (2.0).
 ///
@@ -13,10 +14,14 @@ import 'group_events.dart';
 /// <json>
 /// ```
 ///
+/// Archivo compartido (.btg), cifrado AES-GCM con la clave del código:
+/// ```
+/// BITACORA_GROUP_AES1\n
+/// <blob AES-256-GCM>
+/// ```
+///
 /// El JSON trae: groupUuid, fromMemberUuid, exportedAt, events[].
-/// La integridad se comprueba con HMAC-SHA256 del JSON (campo `mac`), usando
-/// la clave derivada del código de invitación. El cifrado AES del archivo lo
-/// hace el canal nativo (igual que los recibos); aquí solo va el payload.
+/// Integridad: HMAC-SHA256 (`mac`) + GCM. Se aceptan paquetes viejos en claro.
 class GroupPackage {
   const GroupPackage({
     required this.groupUuid,
@@ -31,11 +36,11 @@ class GroupPackage {
   final List<GroupEvent> events;
 
   static const magic = 'BITACORA_GROUP_V1';
+  static const aesMagic = 'BITACORA_GROUP_AES1';
 
   /// Deriva 32 bytes de clave a partir del código de invitación (SHA-256).
   /// No es un KDF lento a propósito: el código es corto y se pasa en persona;
-  /// el archivo además va cifrado en el teléfono con AES del Keystore local
-  /// al guardarlo. Para el intercambio, la clave es el código.
+  /// con esa clave se cifra el .btg (AES-GCM nativo) para el intercambio.
   static Uint8List keyFromInvite(String inviteCode) {
     final normalized = inviteCode.replaceAll(RegExp(r'\s+'), '').toUpperCase();
     final digest = sha256.convert(utf8.encode('bitacora-group-v1|$normalized'));
@@ -56,6 +61,19 @@ class GroupPackage {
     body['mac'] = mac;
     final json = jsonEncode(body);
     return Uint8List.fromList(utf8.encode('$magic\n$json'));
+  }
+
+  /// Serializa, firma y cifra para compartir por archivo.
+  Future<Uint8List> encodeFile(
+    String inviteCode, {
+    GroupFileCipher cipher = const NativeGroupFileCipher(),
+  }) async {
+    final plain = encodePlain(inviteCode);
+    final blob = await cipher.encrypt(keyFromInvite(inviteCode), plain);
+    return Uint8List.fromList([
+      ...utf8.encode('$aesMagic\n'),
+      ...blob,
+    ]);
   }
 
   static GroupPackage decodePlain(Uint8List bytes, String inviteCode) {
@@ -98,6 +116,35 @@ class GroupPackage {
       exportedAt: when.toUtc(),
       events: events,
     );
+  }
+
+  /// Abre un .btg cifrado (o un paquete viejo en claro).
+  static Future<GroupPackage> decodeFile(
+    Uint8List bytes,
+    String inviteCode, {
+    GroupFileCipher cipher = const NativeGroupFileCipher(),
+  }) async {
+    final aesPrefix = utf8.encode('$aesMagic\n');
+    final isAes = bytes.length > aesPrefix.length &&
+        _startsWith(bytes, aesPrefix);
+    if (!isAes) {
+      return decodePlain(bytes, inviteCode);
+    }
+    final blob = Uint8List.sublistView(bytes, aesPrefix.length);
+    try {
+      final plain = await cipher.decrypt(keyFromInvite(inviteCode), blob);
+      return decodePlain(plain, inviteCode);
+    } on GroupFileException catch (e) {
+      throw FormatException(e.message);
+    }
+  }
+
+  static bool _startsWith(Uint8List bytes, List<int> prefix) {
+    if (bytes.length < prefix.length) return false;
+    for (var i = 0; i < prefix.length; i++) {
+      if (bytes[i] != prefix[i]) return false;
+    }
+    return true;
   }
 
   static String _mac(String inviteCode, Map<String, Object?> body) {

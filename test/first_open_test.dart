@@ -228,7 +228,7 @@ void main() {
     });
   });
 
-  testWidgets('acciones rápidas: Pasanaku y Recurrentes, sin Reportes ni Más',
+  testWidgets('acciones rápidas: Pasanaku y Mi plata, sin Recurrentes ni Reportes',
       (tester) async {
     await pump(tester, simple(const ResumenScreen()));
     final grid = find.ancestor(
@@ -241,10 +241,9 @@ void main() {
       'Ingreso',
       'Transferir',
       'Cuentas',
-      'Compras',
+      'Mi plata',
       'Invertir',
       'Pasanaku',
-      'Recurrentes',
     ]) {
       expect(
         find.descendant(of: grid, matching: find.text(label)),
@@ -252,6 +251,10 @@ void main() {
         reason: label,
       );
     }
+    expect(
+      find.descendant(of: grid, matching: find.text('Recurrentes')),
+      findsNothing,
+    );
     expect(find.descendant(of: grid, matching: find.text('Reportes')), findsNothing);
     expect(find.descendant(of: grid, matching: find.text('Más')), findsNothing);
     await unmount(tester);

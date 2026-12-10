@@ -12,6 +12,7 @@ import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import bo.jose.bitacora.capture.CaptureChannel
 import bo.jose.bitacora.capture.CaptureDiagnostics
+import bo.jose.bitacora.groups.GroupPackageChannel
 import bo.jose.bitacora.receipts.ReceiptChannel
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -50,6 +51,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         CaptureChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
         ReceiptChannel.register(flutterEngine.dartExecutor.binaryMessenger)
+        GroupPackageChannel.register(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

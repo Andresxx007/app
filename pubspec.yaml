@@ -1,7 +1,7 @@
 name: bitacora
 description: "Bitácora — finanzas, agenda y notas personales (offline)."
 publish_to: 'none'
-version: 1.10.4+35
+version: 2.0.8+47
 
 environment:
   sdk: ^3.10.0
@@ -61,6 +61,14 @@ flutter:
     - assets/brand/logo.jpg
     - assets/illustrations/empty_investments.jpg
     - assets/illustrations/empty_charts.jpg
+    - assets/illustrations/empty_listas.jpg
+    - assets/illustrations/empty_fiados.jpg
+    - assets/illustrations/empty_hoy.jpg
+    - assets/illustrations/empty_notas.jpg
+    - assets/illustrations/garaje_car.jpg
+    - assets/illustrations/garaje_suv.jpg
+    - assets/illustrations/garaje_pickup.jpg
+    - assets/illustrations/garaje_hatch.jpg
   fonts:
     - family: Manrope
       fonts:

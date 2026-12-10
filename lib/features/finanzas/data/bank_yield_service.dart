@@ -141,6 +141,51 @@ class BankYieldService {
     await _prefs.setString(_key(p.accountId), _fmt(p.periodEnd));
   }
 
+  /// Corrige con el interés real del banco: registra ese monto, avanza la
+  /// marca y actualiza la tasa de la cuenta a la efectiva.
+  Future<int> correctWithActual({
+    required YieldProposal p,
+    required int actualNetCents,
+    required Account account,
+  }) async {
+    if (!_isStillPending(p) || actualNetCents < 0) return 0;
+    final end = p.periodEnd;
+    if (actualNetCents > 0) {
+      await _repo.addTransaction(
+        accountId: p.accountId,
+        kind: 'income',
+        amount: actualNetCents,
+        date: DateTime(end.year, end.month, end.day, 23, 59),
+        note: 'Interés',
+        fxKind: 'yield',
+      );
+    }
+    await _prefs.setString(_key(p.accountId), _fmt(end));
+
+    // Capital aproximado: interés propuesto / fórmula inversa con la tasa vieja.
+    final capital = p.rateBps > 0 && p.days > 0
+        ? (p.grossCents * 10000 * 360) ~/ (p.rateBps * p.days)
+        : 0;
+    final effective = BankYield.effectiveAnnualBps(
+      capitalCents: capital > 0 ? capital : 1,
+      interestCents: actualNetCents,
+      days: p.days,
+    );
+    if (effective > 0) {
+      await _repo.patchAccount(
+        id: account.id,
+        yieldRateBps: effective,
+      );
+      await _prefs.setInt(_effectiveKey(p.accountId), effective);
+    }
+    return effective;
+  }
+
+  int? storedEffectiveBps(int accountId) =>
+      _prefs.getInt(_effectiveKey(accountId));
+
+  static String _effectiveKey(int id) => 'bank_yield_effective_bps_$id';
+
   bool _isStillPending(YieldProposal p) {
     final through = _parse(_prefs.getString(_key(p.accountId)));
     if (through == null) return false;

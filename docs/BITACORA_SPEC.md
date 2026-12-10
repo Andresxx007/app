@@ -91,6 +91,9 @@ alwaysApply: true
 | **1.7** | Dinero con sentido | Libro de dólares/USDT; metas con ritmo y «apartar»; recibo por foto; espacios | 9 |
 | **1.8** | Compartir | Cobrar y dividir por WhatsApp; pasanaku (solo si lo validaste) | 10 |
 | **2.0** | Experimental | Grupos por archivo (casa/pareja sin servidor) | 11 |
+| **1.11** | Libreta | Listas de compra + fiados (gasto al fiar) | 12 |
+| **1.12** | Garaje (1) | Vehículos, combustible (gasolina/diésel/GNV), consumo | 13 |
+| **1.13** | Garaje (2) | Mantenimiento y documentos con avisos | 14 |
 
 «Completa» es relativo: ninguna app lo está nunca. Mi definición de **«lista para usar a diario»** es haber cerrado de la 1.4 a la 1.7.
 

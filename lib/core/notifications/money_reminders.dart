@@ -137,11 +137,83 @@ class MoneyCloseDay {
   final int movementsToday;
 }
 
+/// Fiado con saldo cuyo día de cierre cae en la ventana de avisos.
+class MoneyTabClosing {
+  const MoneyTabClosing({
+    required this.id,
+    required this.name,
+    required this.closingDay,
+    required this.balanceCents,
+    required this.currency,
+  });
+
+  final int id;
+  final String name;
+  final DateTime closingDay;
+  final int balanceCents;
+  final String currency;
+}
+
+/// Documento del auto con vencimiento (1.13).
+class MoneyVehicleDoc {
+  const MoneyVehicleDoc({
+    required this.id,
+    required this.label,
+    required this.vehicleName,
+    required this.dueDay,
+    required this.remindDays,
+  });
+
+  final int id;
+  final String label;
+  final String vehicleName;
+  final DateTime dueDay;
+  final List<int> remindDays;
+}
+
+/// Servicio del plan de mantenimiento próximo (1.13).
+class MoneyServiceDue {
+  const MoneyServiceDue({
+    required this.taskId,
+    required this.taskName,
+    required this.vehicleName,
+    required this.fireDay,
+    this.kmLeft,
+  });
+
+  final int taskId;
+  final String taskName;
+  final String vehicleName;
+  final DateTime fireDay;
+  final int? kmLeft;
+}
+
+/// Plazo fijo (DPF) por vencer.
+class MoneyTermDeposit {
+  const MoneyTermDeposit({
+    required this.id,
+    required this.name,
+    required this.matureDay,
+    required this.payoutCents,
+    required this.currency,
+  });
+
+  final int id;
+  final String name;
+  final DateTime matureDay;
+  final int payoutCents;
+  final String currency;
+}
+
 class MoneyPlanInput {
   const MoneyPlanInput({
     this.loans = const [],
     this.rules = const [],
     this.pasanaku = const [],
+    this.tabs = const [],
+    this.vehicleDocs = const [],
+    this.services = const [],
+    this.termDeposits = const [],
     this.fxFireAt,
     this.closeDay,
   });
@@ -149,6 +221,10 @@ class MoneyPlanInput {
   final List<MoneyLoanInfo> loans;
   final List<MoneyRuleInfo> rules;
   final List<MoneyPasanakuRound> pasanaku;
+  final List<MoneyTabClosing> tabs;
+  final List<MoneyVehicleDoc> vehicleDocs;
+  final List<MoneyServiceDue> services;
+  final List<MoneyTermDeposit> termDeposits;
 
   /// Cuándo avisar del cambio viejo (ver [nextFxNoticeAt]); nulo = no avisar.
   final DateTime? fxFireAt;
@@ -259,6 +335,83 @@ List<MoneyReminder> moneyCandidates(MoneyPlanInput input, DateTime now) {
         priority: MoneyPriority.expectedIncome,
       ));
     }
+  }
+
+  for (final t in input.tabs) {
+    if (t.balanceCents <= 0) continue;
+    final due = _day(t.closingDay);
+    final dayBefore = DateTime(due.year, due.month, due.day - 1);
+    final amount = moneyText(t.balanceCents, t.currency);
+    final name = _name(t.name);
+    add(MoneyReminder(
+      key: 'tab:${t.id}:${_ymd(due)}:due-1d',
+      fireAt: _at(dayBefore, moneyReminderHour),
+      title: 'Mañana cierras en $name: debes $amount',
+      priority: MoneyPriority.dueTomorrow,
+    ));
+    add(MoneyReminder(
+      key: 'tab:${t.id}:${_ymd(due)}:due-0d',
+      fireAt: _at(due, moneyReminderHour),
+      title: 'Hoy cierras en $name: debes $amount',
+      priority: MoneyPriority.dueToday,
+    ));
+  }
+
+  for (final d in input.vehicleDocs) {
+    final due = _day(d.dueDay);
+    final label = d.label;
+    final car = d.vehicleName.trim();
+    for (final daysBefore in d.remindDays) {
+      final fireDay =
+          DateTime(due.year, due.month, due.day - daysBefore);
+      final title = daysBefore == 0
+          ? '$label de $car vence hoy'
+          : daysBefore == 1
+              ? '$label de $car vence mañana'
+              : '$label de $car vence en $daysBefore días';
+      add(MoneyReminder(
+        key: 'vdoc:${d.id}:${_ymd(due)}:${daysBefore}d',
+        fireAt: _at(fireDay, moneyReminderHour),
+        title: title,
+        priority: daysBefore <= 1
+            ? MoneyPriority.dueToday
+            : MoneyPriority.dueTomorrow,
+      ));
+    }
+  }
+
+  for (final s in input.services) {
+    final day = _day(s.fireDay);
+    final km = s.kmLeft;
+    final body = km == null
+        ? null
+        : (km <= 0 ? 'Ya tocó por kilometraje' : 'Faltan $km km');
+    add(MoneyReminder(
+      key: 'svc:${s.taskId}:${_ymd(day)}',
+      fireAt: _at(day, moneyReminderHour),
+      title: '${s.taskName}: toca en ${s.vehicleName}',
+      body: body,
+      priority: MoneyPriority.dueTomorrow,
+    ));
+  }
+
+  for (final t in input.termDeposits) {
+    final due = _day(t.matureDay);
+    final dayBefore7 = DateTime(due.year, due.month, due.day - 7);
+    final amount = moneyText(t.payoutCents, t.currency);
+    final name = t.name.trim().isEmpty ? 'Plazo fijo' : t.name.trim();
+    add(MoneyReminder(
+      key: 'dpf:${t.id}:${_ymd(due)}:7d',
+      fireAt: _at(dayBefore7, moneyReminderHour),
+      title: 'Vence en 7 días: $name. Recibirás ≈ $amount',
+      priority: MoneyPriority.dueTomorrow,
+    ));
+    add(MoneyReminder(
+      key: 'dpf:${t.id}:${_ymd(due)}:0d',
+      fireAt: _at(due, moneyReminderHour),
+      title: 'Hoy vence $name. Recibirás ≈ $amount',
+      priority: MoneyPriority.dueToday,
+    ));
   }
 
   final fx = input.fxFireAt;

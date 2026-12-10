@@ -155,6 +155,7 @@ void main() {
         (q) => MovementQuery(text: q, from: DateTime(2026, 11, 20)),
         (q) => MovementQuery(text: q, to: DateTime(2026, 11, 3)),
         (q) => MovementQuery(text: q, spaceId: 2),
+        (q) => MovementQuery(text: q, categoryId: 1),
       ];
 
       var checked = 0;
@@ -172,6 +173,7 @@ void main() {
                     to: mq.to,
                     kindFilter: mq.kindFilter,
                     accountId: mq.accountId,
+                    categoryId: mq.categoryId,
                   ))
                 t.id,
           ];

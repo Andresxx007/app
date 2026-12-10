@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../app/theme.dart';
 import '../../core/providers.dart';
+import '../../shared/motion.dart';
 import '../../shared/widgets/safe_bottom.dart';
+import '../../shared/widgets/soft_ui.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -20,6 +23,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   var _obscure = true;
   var _busy = false;
   var _bioReady = false;
+  var _shake = 0;
   Timer? _tick;
 
   @override
@@ -72,7 +76,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           username: _user.text,
           password: _pass.text,
         );
-    if (mounted) setState(() => _busy = false);
+    if (!mounted) return;
+    final failed = ref.read(authControllerProvider).failMessage != null;
+    setState(() {
+      _busy = false;
+      if (failed) _shake++;
+    });
   }
 
   @override
@@ -82,6 +91,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final name = auth.displayName ?? 'de nuevo';
     final size = MediaQuery.sizeOf(context);
     final tokens = context.tokens;
+    final reduce = AppMotion.reduced(context);
     final fieldStyle = TextStyle(
       color: tokens.text,
       fontFamily: 'Manrope',
@@ -92,283 +102,212 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       fontFamily: 'Manrope',
       fontWeight: FontWeight.w500,
     );
-    final labelStyle = TextStyle(
-      fontFamily: 'Manrope',
-      fontWeight: FontWeight.w700,
-      color: tokens.text,
-    );
 
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.navyDeep,
-                  AppColors.navy,
-                  AppColors.royal,
-                  AppColors.tealDark,
-                ],
-                stops: [0.0, 0.35, 0.72, 1.0],
+    Widget form = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Bienvenido/a',
+          style: TextStyle(
+            fontFamily: 'Manrope',
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            color: tokens.text,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Hola, $name. Entra para seguir tu día.',
+          style: TextStyle(
+            fontFamily: 'Manrope',
+            color: tokens.mutedText,
+            fontWeight: FontWeight.w600,
+            fontSize: 14.5,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 22),
+        TextField(
+          controller: _user,
+          enabled: wait == null && !_busy,
+          textInputAction: TextInputAction.next,
+          style: fieldStyle,
+          cursorColor: tokens.accent,
+          decoration: InputDecoration(
+            hintText: 'Usuario',
+            hintStyle: hintStyle,
+            prefixIcon: Icon(
+              Icons.person_outline_rounded,
+              color: tokens.accent,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _pass,
+          obscureText: _obscure,
+          enabled: wait == null && !_busy,
+          onSubmitted: (_) => _submit(),
+          style: fieldStyle,
+          cursorColor: tokens.accent,
+          decoration: InputDecoration(
+            hintText: 'Contraseña',
+            hintStyle: hintStyle,
+            prefixIcon: Icon(
+              Icons.lock_outline_rounded,
+              color: tokens.accent,
+            ),
+            suffixIcon: IconButton(
+              onPressed: () => setState(() => _obscure = !_obscure),
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: tokens.mutedText,
               ),
             ),
           ),
-          Positioned(
-            top: -80,
-            right: -60,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.heroText.withValues(alpha: 0.06),
-              ),
+        ),
+        if (wait != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Espera $wait s para volver a intentar',
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              color: tokens.expense,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          Positioned(
-            bottom: size.height * 0.28,
-            left: -40,
-            child: Container(
-              width: 160,
-              height: 160,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.cyan.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                22,
-                28,
-                22,
-                safeBottom(context, extra: 24),
-              ),
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.navyDeep.withValues(alpha: 0.5),
-                            blurRadius: 16,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          'assets/brand/logo.jpg',
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      'Bitácora',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
-                        color: AppColors.heroText,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                  ],
-                )
-                    .animate()
-                    .fadeIn(duration: 500.ms)
-                    .slideX(begin: -0.06, end: 0),
-                const SizedBox(height: 10),
-                Text(
-                  'Tu dinero y tu tiempo, en un solo lugar',
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    color: AppColors.heroMuted,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ).animate().fadeIn(delay: 120.ms),
-                SizedBox(height: size.height < 700 ? 28 : 44),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
-                  decoration: BoxDecoration(
-                    color: tokens.cardSurface,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: tokens.cardBorder),
-                    boxShadow: tokens.cardShadows,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Bienvenido/a',
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: tokens.text,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Hola, $name',
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          color: tokens.mutedText,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      Text('Usuario', style: labelStyle),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _user,
-                        enabled: wait == null && !_busy,
-                        textInputAction: TextInputAction.next,
-                        style: fieldStyle,
-                        cursorColor: tokens.accent,
-                        decoration: InputDecoration(
-                          hintText: 'Tu usuario',
-                          hintStyle: hintStyle,
-                          prefixIcon: Icon(
-                            Icons.person_outline_rounded,
-                            color: tokens.accent,
-                          ),
-                          filled: true,
-                          fillColor: tokens.chipFill,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text('Contraseña', style: labelStyle),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _pass,
-                        obscureText: _obscure,
-                        enabled: wait == null && !_busy,
-                        onSubmitted: (_) => _submit(),
-                        style: fieldStyle,
-                        cursorColor: tokens.accent,
-                        decoration: InputDecoration(
-                          hintText: 'Ingresa tu contraseña',
-                          hintStyle: hintStyle,
-                          prefixIcon: Icon(
-                            Icons.lock_outline_rounded,
-                            color: tokens.accent,
-                          ),
-                          filled: true,
-                          fillColor: tokens.chipFill,
-                          suffixIcon: IconButton(
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              color: tokens.mutedText,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (wait != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          'Espera $wait s para volver a intentar',
-                          style: TextStyle(
-                            fontFamily: 'Manrope',
-                            color: tokens.expense,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ] else if (auth.failMessage != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          auth.failMessage!,
-                          style: TextStyle(
-                            fontFamily: 'Manrope',
-                            color: tokens.expense,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 22),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 54,
-                              child: FilledButton(
-                                onPressed:
-                                    (_busy || wait != null) ? null : _submit,
-                                child: _busy
-                                    ? SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: tokens.onAccent,
-                                        ),
-                                      )
-                                    : const Text('Ingresar'),
-                              ),
-                            ),
-                          ),
-                          if (_bioReady) ...[
-                            const SizedBox(width: 12),
-                            Material(
-                              color: tokens.chipFill,
-                              borderRadius: BorderRadius.circular(16),
-                              child: InkWell(
-                                onTap: _busy || wait != null ? null : _tryBio,
-                                borderRadius: BorderRadius.circular(16),
-                                child: SizedBox(
-                                  width: 54,
-                                  height: 54,
-                                  child: Icon(
-                                    Icons.fingerprint_rounded,
-                                    color: tokens.accent,
-                                    size: 28,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Center(
-                        child: Text(
-                          'Tus datos solo viven en este dispositivo',
-                          style: TextStyle(
-                            fontFamily: 'Manrope',
-                            color: tokens.mutedText,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-                    .animate()
-                    .fadeIn(delay: 160.ms, duration: 500.ms)
-                    .slideY(begin: 0.08, end: 0, curve: Curves.easeOutCubic),
-              ],
+        ] else if (auth.failMessage != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            auth.failMessage!,
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              color: tokens.expense,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
+        const SizedBox(height: 22),
+        SoftPrimaryButton(
+          label: 'Ingresar',
+          busy: _busy,
+          icon: Icons.arrow_forward_rounded,
+          onPressed: (_busy || wait != null) ? null : _submit,
+        ),
+        if (_bioReady) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 52,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _busy || wait != null ? null : _tryBio,
+              icon: const Icon(Icons.fingerprint_rounded),
+              label: const Text('Usar huella o rostro'),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (!reduce && _shake > 0) {
+      form = form
+          .animate(key: ValueKey(_shake))
+          .shake(hz: 4, duration: 420.ms, curve: Curves.easeOut);
+    }
+
+    return Scaffold(
+      body: SoftAmbientBackground(
+        expand: true,
+        colors: tokens.heroGradient.length >= 3
+            ? tokens.heroGradient
+            : [
+                ...tokens.heroGradient,
+                AppColors.tealDark,
+              ],
+        child: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              size.height < 700 ? 24.0 : 40.0,
+              20,
+              safeBottom(context, extra: 20),
+            ),
+            children: [
+              Row(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navyDeep.withValues(alpha: 0.35),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/brand/logo.jpg',
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Bitácora',
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      color: AppColors.heroText,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ],
+              )
+                  .animate()
+                  .fadeIn(duration: 480.ms)
+                  .slideX(begin: -0.05, end: 0),
+              const SizedBox(height: 16),
+              const Text(
+                'Tu dinero y tu tiempo,\nen un solo lugar.',
+                style: TextStyle(
+                  fontFamily: 'Manrope',
+                  color: AppColors.heroText,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 26,
+                  height: 1.25,
+                  letterSpacing: -0.3,
+                ),
+              ).animate().fadeIn(delay: 80.ms),
+              SizedBox(height: size.height < 700 ? 32 : 48),
+              Container(
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+                decoration: BoxDecoration(
+                  color: tokens.cardSurface,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: tokens.cardBorder),
+                  boxShadow: tokens.cardShadows,
+                ),
+                child: form,
+              )
+                  .animate()
+                  .fadeIn(delay: 140.ms, duration: 500.ms)
+                  .slideY(
+                    begin: 0.06,
+                    end: 0,
+                    curve: Curves.easeOutCubic,
+                  ),
+            ],
+          ),
+        ),
       ),
     );
   }

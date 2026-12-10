@@ -29,3 +29,8 @@ final currentMonthBudgetsProvider = StreamProvider<List<BudgetProgress>>((ref) {
 final plannedPurchasesProvider = StreamProvider<List<PurchaseView>>((ref) {
   return ref.watch(budgetPurchaseRepositoryProvider).watchPurchases();
 });
+
+/// Chanchitos / alcancías (no son compras planificadas).
+final piggyPocketsProvider = StreamProvider<List<PurchaseView>>((ref) {
+  return ref.watch(budgetPurchaseRepositoryProvider).watchPiggies();
+});

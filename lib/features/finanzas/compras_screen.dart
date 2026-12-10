@@ -5,12 +5,14 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
+import '../../shared/friendly_error.dart';
 import '../../shared/widgets/amount_field.dart';
 import 'budget_providers.dart';
 import 'data/budget_purchase_repository.dart';
 import 'providers.dart';
-import '../../shared/friendly_error.dart';
 
+/// Compras que quieres hacer: precio objetivo, aportes y «ya la compré».
+/// No es el chanchito (eso vive en Mi plata → Ahorros).
 class ComprasScreen extends ConsumerWidget {
   const ComprasScreen({super.key});
 
@@ -24,7 +26,7 @@ class ComprasScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _newPurchase(context, ref),
         icon: const Icon(Icons.add_shopping_cart_rounded),
-        label: const Text('Meta'),
+        label: const Text('Compra'),
       ),
       body: purchases.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -37,23 +39,25 @@ class ComprasScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.savings_outlined,
+                    Icon(Icons.shopping_bag_outlined,
                         size: 56,
                         color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 12),
                     Text(
-                      'Metas de ahorro / compras',
+                      'Compras que quieres hacer',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Ej. celular, laptop. Ahorras poco a poco y ves el progreso. Actúan como sobres de meta.',
+                      'Ej. celular, laptop. Vas apartando para el precio y '
+                      'marcas cuando ya la compraste.\n'
+                      'Para una alcancía (viaje, emergencia) usa Mi plata → Ahorros.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: () => _newPurchase(context, ref),
-                      child: const Text('Nueva meta'),
+                      child: const Text('Nueva compra'),
                     ),
                   ],
                 ),
@@ -70,9 +74,6 @@ class ComprasScreen extends ConsumerWidget {
                 dark: dark,
                 onSave: () => _addSavings(context, ref, v),
                 onBought: () => _markBought(context, ref, v),
-                onReserve: (on) => ref
-                    .read(budgetPurchaseRepositoryProvider)
-                    .setReserved(v.purchase.id, on),
               ).animate().fadeIn(delay: (40 * i).ms);
             },
           );
@@ -104,7 +105,7 @@ class ComprasScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Nueva compra / meta',
+                  Text('Nueva compra',
                       style: Theme.of(ctx).textTheme.titleLarge),
                   const SizedBox(height: 12),
                   TextField(
@@ -352,7 +353,11 @@ class ComprasScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyError(e, fallback: 'No se pudo marcar la compra.'))),
+          SnackBar(
+            content: Text(
+              friendlyError(e, fallback: 'No se pudo marcar la compra.'),
+            ),
+          ),
         );
       }
     }
@@ -365,21 +370,18 @@ class _PurchaseCard extends StatelessWidget {
     required this.dark,
     required this.onSave,
     required this.onBought,
-    required this.onReserve,
   });
 
   final PurchaseView view;
   final bool dark;
   final VoidCallback onSave;
   final VoidCallback onBought;
-  final ValueChanged<bool> onReserve;
 
   @override
   Widget build(BuildContext context) {
     final p = view.purchase;
     final t = context.tokens;
     final due = p.targetDate?.toLocal();
-    final canReserve = p.currency == 'BOB';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -436,30 +438,6 @@ class _PurchaseCard extends StatelessWidget {
                 style: TextStyle(color: t.mutedText),
               ),
             ],
-            const SizedBox(height: 4),
-            if (canReserve) ...[
-              SwitchListTile.adaptive(
-                key: const ValueKey('goal-reserve'),
-                contentPadding: EdgeInsets.zero,
-                value: p.reserved,
-                onChanged: onReserve,
-                title: const Text('Apartar'),
-                subtitle: Text(
-                  p.reserved && view.reservedCents > 0
-                      ? 'Apartado: ${Money.format(view.reservedCents, p.currency)}. '
-                          'Apartar no mueve tu dinero: solo lo descuenta de lo que puedes gastar.'
-                      : 'Apartar no mueve tu dinero: solo lo descuenta de lo que puedes gastar.',
-                  style: TextStyle(color: t.mutedText),
-                ),
-              ),
-            ] else
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  'Apartar solo funciona con metas en bolivianos.',
-                  style: TextStyle(color: t.mutedText),
-                ),
-              ),
             Wrap(
               children: [
                 TextButton(onPressed: onSave, child: const Text('Ahorrar')),

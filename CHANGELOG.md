@@ -5,6 +5,53 @@ y los informes por versión en `docs/INFORME_*.md`. Nada de lo marcado aquí se
 probó todavía en el Poco X8 Pro salvo que lo diga: la lista de pruebas está en
 `docs/PRUEBAS_MANUALES.md`.
 
+## 2.0.1+40 — Personalizar y pantallas más claras
+
+- **Personalizar**: vista previa en vivo, más colores (Lago, Altiplano) y
+  tamaño de letra Normal / Cómodo / Grande.
+- **Vacíos** de Libreta y Garaje con ilustración y mensaje claro.
+- **Mi cuenta**: logo en el encabezado. Ajuste menor del botón día/noche.
+
+## 2.0.0+39 — Grupos: paquete cifrado AES
+
+- **Paquete .btg cifrado** con AES-256-GCM (clave del código de invitación):
+  al exportar/compartir ya no va el JSON en claro.
+- **Importar / unirse** abren paquetes cifrados; los paquetes viejos en claro
+  siguen funcionando.
+- Experimental: intercambio por archivo (WhatsApp), sin servidor.
+
+## 1.13.0+38 — Garaje: mantenimiento y documentos
+
+- **Plan de mantenimiento** por vehículo (aceite, frenos, etc.; editable).
+- **Registrar servicio**: costo, km, taller; gasto en «Mantenimiento del auto».
+- **Documentos**: SOAT, inspección, impuesto, licencia… con vencimiento.
+- **Renovar**: nueva fecha y, si pagaste, gasto en «Documentos del auto».
+- **Hoy**: «Vence esta semana»; avisos de dinero con tope diario.
+
+## 1.12.0+37 — Garaje: vehículos y combustible
+
+- **Mi cuenta → Garaje**: agrega tu auto o moto (gasolina, diésel o GNV).
+- **Cargar combustible**: monto, litros/m³, kilometraje, tanque lleno y cuenta;
+  queda como gasto en «Combustible» y suma al rendimiento cuando hay dos
+  tanques llenos.
+- **Dictado**: «cargué 100 de gasolina» abre el formulario de carga.
+- **Resumen** y **Módulos**: acceso rápido a Garaje; puedes esconderlo.
+- **Libreta**: anotar y editar ítems de la lista más simple (tocar el lápiz o
+  mantener pulsado).
+
+## 1.11.0+36 — Libreta: listas y fiados
+
+- **Mi cuenta → Libreta**: listas de compra (casillas, precios opcionales,
+  plantillas, compartir) y fiados con tiendas o personas.
+- **El gasto cuenta al fiar**, no al pagar: anotas el cargo y el mes lo refleja;
+  cuando pagas, baja el saldo de tu cuenta sin duplicar el gasto.
+- **Terminé la compra**: registra si la pagaste o te la fiaron.
+- **Hoy**: aviso «Fiados por cerrar» el día anterior y el día de cierre.
+- **Dictado**: «fié 25 en la tienda de doña Rosa» abre la confirmación del cargo.
+- **Resumen**: fila «Fiado pendiente» y acceso rápido a Libreta.
+- **Avisos**: «Mañana/Hoy cierras en …» dentro del tope diario de 3.
+- **Mi cuenta → Módulos**: puedes esconder Libreta (sin pantallas ni avisos).
+
 ## 1.10.4+35 — Tarjetas con color de banco y Personalizar
 
 - **Resumen**: cada cuenta en el carrusel de saldos usa el mismo diseño y

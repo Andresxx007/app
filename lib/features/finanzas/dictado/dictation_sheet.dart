@@ -4,13 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/db/database.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/quick_entry_parser.dart';
 import '../../../core/security/lock_timeout.dart';
+import '../../../shared/friendly_error.dart';
 import '../../../shared/widgets/amount_field.dart';
 import '../../../shared/widgets/safe_bottom.dart';
 import '../../notas/notes_providers.dart';
 import '../../notas/voice_service.dart';
+import '../../cuenta/module_settings.dart';
+import '../../garaje/garaje_providers.dart';
+import '../../libreta/libreta_providers.dart';
 import '../data/finance_repository.dart';
 import '../providers.dart';
 import 'dictation_logic.dart';
@@ -34,6 +39,16 @@ Future<void> startMoneyDictation(BuildContext context) async {
   final loan = LoanPrefill.fromEntry(entry);
   if (loan != null) {
     context.push('/prestamos/nuevo', extra: loan);
+    return;
+  }
+  final tab = TabChargePrefill.fromEntry(entry);
+  if (tab != null) {
+    await showTabChargeCard(context, prefill: tab, transcript: text);
+    return;
+  }
+  final fuel = FuelFillPrefill.fromEntry(entry);
+  if (fuel != null) {
+    await openFuelFillFromDictation(context, prefill: fuel);
     return;
   }
   if (!entry.isComplete && !entry.ambiguousAmount) {
@@ -71,6 +86,232 @@ Future<void> showDictationCard(
     showDragHandle: true,
     builder: (_) => DictationCard(entry: entry, transcript: transcript),
   );
+}
+
+Future<void> showTabChargeCard(
+  BuildContext context, {
+  required TabChargePrefill prefill,
+  required String transcript,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => TabChargeCard(prefill: prefill, transcript: transcript),
+  );
+}
+
+/// Abre la carga de combustible (o el Garaje si aún no hay vehículo).
+Future<void> openFuelFillFromDictation(
+  BuildContext context, {
+  required FuelFillPrefill prefill,
+}) async {
+  final container = ProviderScope.containerOf(context);
+  final garajeOn = await ModuleSettings.isGarajeEnabled();
+  if (!context.mounted) return;
+  if (!garajeOn) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Activa Garaje en Módulos para anotar combustible')),
+    );
+    return;
+  }
+  final vehicles =
+      await container.read(garajeRepositoryProvider).watchVehicles().first;
+  if (!context.mounted) return;
+  if (vehicles.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Primero agrega un vehículo en Garaje')),
+    );
+    context.push('/cuenta/garaje');
+    return;
+  }
+  Vehicle? pick;
+  for (final v in vehicles) {
+    if (v.fuelType == prefill.fuelType) {
+      pick = v;
+      break;
+    }
+  }
+  pick ??= vehicles.first;
+  context.push(
+    '/cuenta/garaje/${pick.id}/carga',
+    extra: prefill.amountCents,
+  );
+}
+
+/// Confirma un cargo de fiado dictado («fié 25 en doña Rosa»).
+class TabChargeCard extends ConsumerStatefulWidget {
+  const TabChargeCard({
+    super.key,
+    required this.prefill,
+    required this.transcript,
+  });
+  final TabChargePrefill prefill;
+  final String transcript;
+
+  @override
+  ConsumerState<TabChargeCard> createState() => _TabChargeCardState();
+}
+
+class _TabChargeCardState extends ConsumerState<TabChargeCard> {
+  late final TextEditingController _amount;
+  late final TextEditingController _note;
+  int? _tabId;
+  var _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.prefill.amountCents;
+    _amount = TextEditingController(
+      text: c == null ? '' : centsToField(c),
+    );
+    _note = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final tabId = _tabId;
+    if (tabId == null) {
+      setState(() => _error = 'Elige el fiado.');
+      return;
+    }
+    int cents;
+    try {
+      cents = Money.parse(_amount.text);
+    } on FormatException {
+      setState(() => _error = 'Revisa el monto.');
+      return;
+    }
+    if (cents <= 0) {
+      setState(() => _error = 'El monto debe ser mayor a 0.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(libretaRepositoryProvider).addCharge(
+            tabId: tabId,
+            amountCents: cents,
+            description: _note.text,
+            date: dictationDate(DateTime.now(), widget.prefill.daysAgo),
+          );
+      ref.invalidate(tabBalanceProvider(tabId));
+      ref.invalidate(fiadoPendingProvider);
+      ref.invalidate(tabsClosingSoonProvider);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Fiado anotado')),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'No se pudo guardar. Inténtalo de nuevo.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final bottom =
+        MediaQuery.viewInsetsOf(context).bottom + safeBottom(context);
+    final tabs = ref.watch(openTabsProvider);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 16),
+      child: tabs.when(
+        loading: () => const SizedBox(
+          height: 160,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (_, _) => const Text(loadErrorText),
+        data: (list) {
+          final matched = matchTabByHint(
+            widget.prefill.storeHint,
+            [for (final t in list) (t.id, t.name)],
+          );
+          final tabId = _tabId ?? matched ?? (list.isEmpty ? null : list.first.id);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Anotar fiado',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '«${widget.transcript}»',
+                style: TextStyle(color: tokens.mutedText, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              if (list.isEmpty)
+                Text(
+                  'Primero crea un fiado en Libreta.',
+                  style: TextStyle(color: tokens.mutedText),
+                )
+              else
+                DropdownButtonFormField<int>(
+                  key: ValueKey('dict-tab-$tabId'),
+                  initialValue: tabId,
+                  decoration: const InputDecoration(labelText: 'Fiado'),
+                  items: [
+                    for (final t in list)
+                      DropdownMenuItem(value: t.id, child: Text(t.name)),
+                  ],
+                  onChanged: (v) => setState(() => _tabId = v),
+                ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _amount,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Monto (Bs)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _note,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Concepto (opcional)',
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: TextStyle(color: tokens.expense)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving || list.isEmpty
+                    ? null
+                    : () {
+                        _tabId = tabId;
+                        _save();
+                      },
+                child: Text(_saving ? 'Guardando…' : 'Guardar'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _ListenSheet extends ConsumerStatefulWidget {

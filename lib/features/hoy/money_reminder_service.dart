@@ -6,10 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/db/database.dart';
 import '../../core/money/fx_service.dart';
+import '../../core/money/month_plan_math.dart';
 import '../../core/notifications/money_reminders.dart';
 import '../../core/notifications/notification_service.dart';
+import '../cuenta/module_settings.dart';
 import '../finanzas/data/budget_purchase_repository.dart';
 import '../finanzas/data/loan_repository.dart';
+import '../garaje/garaje_repository.dart';
+import '../libreta/libreta_repository.dart';
 import 'close_day_settings.dart';
 
 /// Programa los avisos de dinero en el teléfono y lleva la cuenta diaria.
@@ -205,11 +209,15 @@ class MoneyReminderService {
       '''
 SELECT COALESCE(SUM(balance), 0) AS total FROM (
   SELECT a.initial_balance + COALESCE(SUM(
-    CASE WHEN t.kind IN ('income','transfer_in','loan_in','invest_in')
-         THEN t.amount ELSE -t.amount END), 0) AS balance
+    CASE
+      WHEN t.kind IN ('income','transfer_in','loan_in','invest_in') THEN t.amount
+      WHEN t.kind = 'tab_charge' THEN 0
+      ELSE -t.amount
+    END), 0) AS balance
   FROM accounts a
   LEFT JOIN transactions t ON t.account_id = a.id
   WHERE a.archived = 0 AND a.currency = 'USD'
+    AND (a.bank_code IS NULL OR a.bank_code != 'system_tab')
   GROUP BY a.id
 ) WHERE balance > 0
 ''',
@@ -247,12 +255,139 @@ SELECT COALESCE(SUM(balance), 0) AS total FROM (
     );
   }
 
+  Future<List<MoneyTabClosing>> _tabs(DateTime now) async {
+    if (!await ModuleSettings.isLibretaEnabled()) return const [];
+    final today = DateTime(now.year, now.month, now.day);
+    final horizon = DateTime(today.year, today.month, today.day + moneyPlanDays);
+    final repo = LibretaRepository(_db);
+    final tabs = await (_db.select(_db.openTabs)
+          ..where(
+            (t) => t.archived.equals(false) & t.direction.equals('owe'),
+          ))
+        .get();
+    final out = <MoneyTabClosing>[];
+    for (final t in tabs) {
+      final bal = await repo.tabBalanceCents(t.id);
+      if (bal <= 0) continue;
+      // Cierre de este mes y del siguiente (por si estamos cerca de fin de mes).
+      for (final monthOffset in const [0, 1]) {
+        final probe = DateTime(today.year, today.month + monthOffset, 1);
+        final last = DateTime(probe.year, probe.month + 1, 0).day;
+        final day = t.closingDay == 0 ? last : t.closingDay.clamp(1, last);
+        final close = DateTime(probe.year, probe.month, day);
+        if (!close.isBefore(today) && close.isBefore(horizon)) {
+          out.add(
+            MoneyTabClosing(
+              id: t.id,
+              name: t.name,
+              closingDay: close,
+              balanceCents: bal,
+              currency: t.currency,
+            ),
+          );
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  Future<List<MoneyVehicleDoc>> _vehicleDocs(DateTime now) async {
+    if (!await ModuleSettings.isGarajeEnabled()) return const [];
+    final repo = GarajeRepository(_db);
+    final docs = await repo.allOpenDocuments();
+    final out = <MoneyVehicleDoc>[];
+    for (final d in docs) {
+      final v = await repo.getVehicle(d.vehicleId);
+      if (v == null || v.archived) continue;
+      final label = (d.title != null && d.title!.trim().isNotEmpty)
+          ? d.title!.trim()
+          : documentKindLabel(d.kind);
+      out.add(
+        MoneyVehicleDoc(
+          id: d.id,
+          label: label,
+          vehicleName: v.name,
+          dueDay: d.dueDate.toLocal(),
+          remindDays: GarajeRepository.parseRemindDays(d.remindDays),
+        ),
+      );
+    }
+    return out;
+  }
+
+  Future<List<MoneyServiceDue>> _services(DateTime now) async {
+    if (!await ModuleSettings.isGarajeEnabled()) return const [];
+    final repo = GarajeRepository(_db);
+    final vehicles = await repo.watchVehicles().first;
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <MoneyServiceDue>[];
+    for (final v in vehicles) {
+      final tasks = await repo.watchTasks(v.id).first;
+      if (tasks.isEmpty) continue;
+      final odo = await repo.currentOdometerKm(v.id);
+      final pace = await repo.kmPerDay(v.id);
+      final dues = repo.taskDueInfos(tasks, odo, kmPerDay: pace, now: today);
+      for (final d in dues) {
+        // Aviso si faltan ≤500 km o ≤14 días, o ya venció.
+        final kmSoon = d.kmLeft != null && d.kmLeft! <= 500;
+        final daySoon = d.daysLeft != null && d.daysLeft! <= 14;
+        if (!d.overdue && !kmSoon && !daySoon) continue;
+        final fire = d.overdue || (d.daysLeft != null && d.daysLeft! <= 0)
+            ? today
+            : (d.daysLeft != null && d.daysLeft! <= 1
+                ? today
+                : DateTime(today.year, today.month, today.day + 1));
+        out.add(
+          MoneyServiceDue(
+            taskId: d.task.id,
+            taskName: d.task.name,
+            vehicleName: v.name,
+            fireDay: fire,
+            kmLeft: d.kmLeft,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  Future<List<MoneyTermDeposit>> _termDeposits(DateTime now) async {
+    final rows = await (_db.select(_db.termDeposits)
+          ..where((t) => t.status.equals('active')))
+        .get();
+    final out = <MoneyTermDeposit>[];
+    for (final t in rows) {
+      final start = t.startDate.toLocal();
+      final mature = DateTime(start.year, start.month, start.day + t.days);
+      final interest = termDepositInterestCents(
+        capitalCents: t.capitalCents,
+        rateBps: t.rateBps,
+        days: t.days,
+      );
+      out.add(
+        MoneyTermDeposit(
+          id: t.id,
+          name: t.name,
+          matureDay: mature,
+          payoutCents: t.capitalCents + interest,
+          currency: t.currency,
+        ),
+      );
+    }
+    return out;
+  }
+
   Future<MoneyPlanInput> loadInput(SharedPreferences p, DateTime now) async {
     final close = CloseDaySettings.read(p);
     return MoneyPlanInput(
       loans: await _loans(now),
       rules: await _rules(),
       pasanaku: await _pasanaku(now),
+      tabs: await _tabs(now),
+      vehicleDocs: await _vehicleDocs(now),
+      services: await _services(now),
+      termDeposits: await _termDeposits(now),
       fxFireAt: await _fxFireAt(p, now),
       closeDay: close.enabled
           ? MoneyCloseDay(

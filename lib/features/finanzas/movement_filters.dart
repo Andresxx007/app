@@ -1,12 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
-import '../../app/theme.dart';
 import '../../core/db/database.dart';
 import '../../core/money/money.dart';
-import '../../shared/widgets/money_text.dart';
-import '../recibos/receipts_field.dart';
-import 'data/finance_repository.dart';
 
 /// Filtro compartido: nombre, monto y rango de fechas.
 bool movementMatches({
@@ -17,8 +10,10 @@ bool movementMatches({
   DateTime? to,
   String? kindFilter,
   int? accountId,
+  int? categoryId,
 }) {
   if (accountId != null && tx.accountId != accountId) return false;
+  if (categoryId != null && tx.categoryId != categoryId) return false;
   if (kindFilter != null) {
     if (kindFilter == 'transfer') {
       if (tx.kind != 'transfer_in' && tx.kind != 'transfer_out') return false;
@@ -80,94 +75,9 @@ String movementKindLabel(String kind) => switch (kind) {
       'loan_out' => 'Préstamo entregado',
       'invest_in' => 'Venta de inversión',
       'invest_out' => 'Inversión',
+      'tab_charge' => 'Fiado',
+      'tab_pay' => 'Pago de fiado',
       _ => kind,
     };
 
 bool movementIsYield(Transaction tx) => tx.fxKind == 'yield';
-
-Future<void> showMovementDetail(
-  BuildContext context, {
-  required Transaction tx,
-  required String accountName,
-  required String currency,
-}) {
-  final tokens = context.tokens;
-  final when = DateFormat("EEEE d 'de' MMMM y · HH:mm", 'es_BO')
-      .format(tx.date.toLocal());
-  final title = (tx.note?.trim().isNotEmpty ?? false)
-      ? tx.note!.trim()
-      : movementKindLabel(tx.kind);
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(
-                movementKindLabel(tx.kind),
-                style: TextStyle(
-                  color: tokens.accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 16),
-              MoneyText(
-                tx.amount,
-                currency: currency,
-                signed: true,
-                income: isIncomeKind(tx.kind),
-                style: Theme.of(ctx).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 16),
-              _line(ctx, 'Cuenta', accountName),
-              _line(ctx, 'Fecha', when),
-              if (tx.note != null &&
-                  tx.note!.trim().isNotEmpty &&
-                  tx.note!.trim() != title)
-                _line(ctx, 'Nota', tx.note!.trim()),
-              ReceiptsStrip(transactionId: tx.id),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
-
-Widget _line(BuildContext context, String label, String value) {
-  final tokens = context.tokens;
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: tokens.mutedText,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: TextStyle(
-              color: tokens.text,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}

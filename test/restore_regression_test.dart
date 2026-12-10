@@ -24,7 +24,11 @@ void main() {
 
   setUp(() async => work = await Directory.systemTemp.createTemp('restaura'));
   tearDown(() async {
-    if (await work.exists()) await work.delete(recursive: true);
+    try {
+      if (await work.exists()) await work.delete(recursive: true);
+    } on PathAccessException {
+      // Windows a veces deja el .sqlite bloqueado un instante tras cerrar.
+    }
   });
 
   /// Deja la base [raw] como archivo, como queda tras restaurar un respaldo.
@@ -77,13 +81,19 @@ void main() {
       final version = await db.customSelect('PRAGMA user_version').getSingle();
       expect(version.read<int>('user_version'), AppDatabase.currentSchemaVersion);
 
-      // Nada se perdió.
+      // Nada se perdió (las categorías de Garaje 1.12 se agregan al migrar).
       final after = <String, int>{
         for (final t in before.keys)
           t: (await db.customSelect('SELECT COUNT(*) AS c FROM $t').getSingle())
               .read<int>('c'),
       };
-      expect(after, before);
+      for (final e in before.entries) {
+        if (e.key == 'categories') {
+          expect(after[e.key]!, greaterThanOrEqualTo(e.value));
+        } else {
+          expect(after[e.key], e.value, reason: e.key);
+        }
+      }
       expect(before.keys, containsAll(['accounts', 'transactions']));
       final txs = await db.select(db.transactions).get();
       const inKinds = {'income', 'transfer_in', 'loan_in', 'invest_in'};

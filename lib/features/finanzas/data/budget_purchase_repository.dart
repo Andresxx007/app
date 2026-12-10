@@ -88,7 +88,7 @@ SELECT t.category_id AS category_id, a.currency AS currency,
        COALESCE(SUM(t.amount), 0) AS spent
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
-WHERE t.kind = 'expense'
+WHERE t.kind IN ('expense', 'tab_charge')
   AND t.date >= ? AND t.date < ?
   AND t.category_id IS NOT NULL
   ${spaceId == null ? '' : 'AND t.space_id = ?'}
@@ -165,12 +165,15 @@ GROUP BY t.category_id, a.currency
     return (_db.delete(_db.budgets)..where((b) => b.id.equals(id))).go();
   }
 
-  Stream<List<PurchaseView>> watchPurchases({bool includeBought = false}) {
-    return (_db.select(
-      _db.plannedPurchases,
-    )..orderBy([(p) => OrderingTerm.asc(p.targetDate)])).watch().asyncMap((
-      list,
-    ) async {
+  Stream<List<PurchaseView>> watchPurchases({
+    bool includeBought = false,
+    String kind = plannedKindPurchase,
+  }) {
+    return (_db.select(_db.plannedPurchases)
+          ..where((p) => p.kind.equals(kind))
+          ..orderBy([(p) => OrderingTerm.asc(p.targetDate)]))
+        .watch()
+        .asyncMap((list) async {
       final filtered = includeBought
           ? list
           : list.where((p) => p.status == 'planned').toList();
@@ -179,26 +182,29 @@ GROUP BY t.category_id, a.currency
       for (final p in filtered) {
         final contribs = await contributionsOf(p.id);
         final real = contribs
-            .where((c) => c.transactionId != null)
+            .where((c) => c.transactionId != null && c.amount > 0)
             .fold<int>(0, (s, c) => s + c.amount);
+        final phraseContribs = [
+          for (final c in contribs)
+            if (c.amount > 0) (date: c.date.toLocal(), cents: c.amount),
+        ];
         out.add(
           PurchaseView(
             p,
-            contributionCount: contribs.length,
-            reservedCents: p.reserved && p.status == 'planned'
+            contributionCount: phraseContribs.length,
+            reservedCents: p.kind == plannedKindPiggy &&
+                    p.reserved &&
+                    p.status == 'planned'
                 ? goalReservedCents(
                     savedCents: p.savedSoFar,
                     takenFromAccountsCents: real,
                   )
                 : 0,
-            phrase: p.status == 'planned'
+            phrase: p.status == 'planned' && p.targetPrice > 0
                 ? goalPhrase(
                     targetCents: p.targetPrice,
                     savedCents: p.savedSoFar,
-                    contributions: [
-                      for (final c in contribs)
-                        (date: c.date.toLocal(), cents: c.amount),
-                    ],
+                    contributions: phraseContribs,
                     now: now,
                   )
                 : null,
@@ -209,6 +215,9 @@ GROUP BY t.category_id, a.currency
     });
   }
 
+  Stream<List<PurchaseView>> watchPiggies() =>
+      watchPurchases(kind: plannedKindPiggy);
+
   Future<List<GoalContribution>> contributionsOf(int purchaseId) {
     return (_db.select(_db.goalContributions)
           ..where((c) => c.purchaseId.equals(purchaseId))
@@ -216,21 +225,23 @@ GROUP BY t.category_id, a.currency
         .get();
   }
 
-  /// La meta que antes se cumple con el ritmo actual (hasta 5 años), para la
-  /// frase de «Hoy». Nulo si ninguna tiene aportes.
+  /// El chanchito que antes se llena con el ritmo actual (hasta 5 años), para
+  /// la frase de «Hoy». Nulo si ninguno tiene aportes ni objetivo.
   Future<({String name, DateTime date})?> soonestGoal(DateTime now) async {
     final goals = await (_db.select(_db.plannedPurchases)
-          ..where((p) => p.status.equals('planned')))
+          ..where((p) => p.status.equals('planned'))
+          ..where((p) => p.kind.equals(plannedKindPiggy)))
         .get();
     ({String name, DateTime date})? best;
     for (final g in goals) {
-      if (g.targetPrice - g.savedSoFar <= 0) continue;
+      if (g.targetPrice <= 0 || g.targetPrice - g.savedSoFar <= 0) continue;
       final contribs = await contributionsOf(g.id);
       final date = projectGoalDate(
         targetCents: g.targetPrice,
         savedCents: g.savedSoFar,
         contributions: [
-          for (final c in contribs) (date: c.date.toLocal(), cents: c.amount),
+          for (final c in contribs)
+            if (c.amount > 0) (date: c.date.toLocal(), cents: c.amount),
         ],
         now: now,
       );
@@ -244,26 +255,33 @@ GROUP BY t.category_id, a.currency
     return best;
   }
 
-  /// «Apartar»: reserva virtual. No crea movimientos ni toca ningún saldo.
-  Future<void> setReserved(int purchaseId, bool reserved) {
-    return (_db.update(_db.plannedPurchases)
-          ..where((p) => p.id.equals(purchaseId)))
+  /// «Apartar»: reserva virtual del chanchito. No mueve dinero.
+  Future<void> setReserved(int purchaseId, bool reserved) async {
+    final p = await (_db.select(_db.plannedPurchases)
+          ..where((x) => x.id.equals(purchaseId)))
+        .getSingle();
+    if (p.kind != plannedKindPiggy) {
+      throw StateError('Apartar solo aplica a chanchitos');
+    }
+    await (_db.update(_db.plannedPurchases)
+          ..where((x) => x.id.equals(purchaseId)))
         .write(PlannedPurchasesCompanion(reserved: Value(reserved)));
   }
 
   /// Total apartado en bolivianos para restar de «Hoy puedes gastar». Solo
-  /// metas en Bs: el presupuesto del mes es en Bs.
+  /// chanchitos en Bs: el presupuesto del mes es en Bs.
   Future<int> reservedForGoalsCents() async {
     final goals = await (_db.select(_db.plannedPurchases)
           ..where((p) => p.reserved.equals(true))
           ..where((p) => p.status.equals('planned'))
+          ..where((p) => p.kind.equals(plannedKindPiggy))
           ..where((p) => p.currency.equals('BOB')))
         .get();
     var total = 0;
     for (final g in goals) {
       final contribs = await contributionsOf(g.id);
       final real = contribs
-          .where((c) => c.transactionId != null)
+          .where((c) => c.transactionId != null && c.amount > 0)
           .fold<int>(0, (s, c) => s + c.amount);
       total += goalReservedCents(
         savedCents: g.savedSoFar,
@@ -279,24 +297,32 @@ GROUP BY t.category_id, a.currency
     required int targetPrice,
     int savedSoFar = 0,
     DateTime? targetDate,
+    String kind = plannedKindPurchase,
   }) async {
+    if (kind != plannedKindPurchase && kind != plannedKindPiggy) {
+      throw ArgumentError('kind inválido');
+    }
+    if (kind == plannedKindPurchase && targetPrice <= 0) {
+      throw ArgumentError('La compra necesita un precio objetivo');
+    }
     final id = await _db
         .into(_db.plannedPurchases)
         .insert(
           PlannedPurchasesCompanion.insert(
             name: name,
             currency: currency,
-            targetPrice: targetPrice,
-            savedSoFar: Value(savedSoFar),
+            targetPrice: targetPrice < 0 ? 0 : targetPrice,
+            savedSoFar: Value(savedSoFar < 0 ? 0 : savedSoFar),
             targetDate: Value(targetDate?.toUtc()),
+            kind: Value(kind),
           ),
         );
-    if (targetDate != null) {
+    if (kind == plannedKindPurchase && targetDate != null) {
       await _db
           .into(_db.events)
           .insert(
             EventsCompanion.insert(
-              title: 'Meta: $name',
+              title: 'Compra: $name',
               type: 'task',
               start: DateTime(
                 targetDate.year,
@@ -311,7 +337,6 @@ GROUP BY t.category_id, a.currency
               notes: const Value('Compra planificada'),
             ),
           );
-      // Reprogramar avisos si hay servicio
       if (_notifications != null) {
         final events =
             await (_db.select(_db.events)
@@ -324,6 +349,22 @@ GROUP BY t.category_id, a.currency
       }
     }
     return id;
+  }
+
+  /// Alcancía: cuenta cuánto le metes. Objetivo y fecha son opcionales.
+  Future<int> createPiggy({
+    required String name,
+    String currency = 'BOB',
+    int targetCents = 0,
+    DateTime? targetDate,
+  }) {
+    return createPurchase(
+      name: name,
+      currency: currency,
+      targetPrice: targetCents < 0 ? 0 : targetCents,
+      targetDate: targetDate,
+      kind: plannedKindPiggy,
+    );
   }
 
   Future<void> addSavings({
@@ -347,6 +388,9 @@ GROUP BY t.category_id, a.currency
 
       int? txId;
       if (accountId != null) {
+        final note = p.kind == plannedKindPiggy
+            ? 'Depósito al chanchito ${p.name}'
+            : 'Ahorro para ${p.name}';
         txId = await _db
             .into(_db.transactions)
             .insert(
@@ -355,7 +399,7 @@ GROUP BY t.category_id, a.currency
                 kind: 'expense',
                 amount: amount,
                 date: when,
-                note: Value('Ahorro para ${p.name}'),
+                note: Value(note),
               ),
             );
       }
@@ -372,6 +416,40 @@ GROUP BY t.category_id, a.currency
     });
   }
 
+  /// Sacar plata del chanchito (sin sermón). Queda en el historial.
+  Future<void> withdrawPiggy({
+    required int purchaseId,
+    required int amount,
+    DateTime? date,
+  }) {
+    if (amount <= 0) {
+      throw ArgumentError('El retiro debe ser mayor a cero');
+    }
+    return _db.transaction(() async {
+      final when = (date ?? DateTime.now()).toUtc();
+      final p = await (_db.select(
+        _db.plannedPurchases,
+      )..where((x) => x.id.equals(purchaseId))).getSingle();
+      if (p.kind != plannedKindPiggy) {
+        throw StateError('Solo se puede retirar de un chanchito');
+      }
+      if (amount > p.savedSoFar) {
+        throw ArgumentError('No hay tanto en la alcancía');
+      }
+      final next = p.savedSoFar - amount;
+      await (_db.update(_db.plannedPurchases)
+            ..where((x) => x.id.equals(purchaseId)))
+          .write(PlannedPurchasesCompanion(savedSoFar: Value(next)));
+      await _db.into(_db.goalContributions).insert(
+            GoalContributionsCompanion.insert(
+              purchaseId: purchaseId,
+              amount: -amount,
+              date: when,
+            ),
+          );
+    });
+  }
+
   Future<void> markBought({
     required int purchaseId,
     required int actualPrice,
@@ -381,6 +459,9 @@ GROUP BY t.category_id, a.currency
       final p = await (_db.select(
         _db.plannedPurchases,
       )..where((x) => x.id.equals(purchaseId))).getSingle();
+      if (p.kind != plannedKindPurchase) {
+        throw StateError('Eso es un chanchito, no una compra');
+      }
       await (_db.update(_db.plannedPurchases)
             ..where((x) => x.id.equals(purchaseId)))
           .write(const PlannedPurchasesCompanion(status: Value('bought')));

@@ -35,6 +35,8 @@ void main() {
         currency: 'USD',
         targetPrice: 50000,
       );
+      // Un chanchito no debe aparecer en Compras.
+      await repo.createPiggy(name: 'Emergencia', targetCents: 500000);
     });
     await tester.pumpWidget(
       ProviderScope(
@@ -59,28 +61,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
 
-    // Frase de ritmo solo en la meta con aportes.
+    expect(find.text('Moto'), findsOneWidget);
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.text('Emergencia'), findsNothing);
     expect(find.byKey(const ValueKey('goal-phrase')), findsOneWidget);
-    // «Apartar» solo en la meta en bolivianos; la de dólares lo explica.
-    expect(find.byKey(const ValueKey('goal-reserve')), findsOneWidget);
-    expect(
-      find.text('Apartar solo funciona con metas en bolivianos.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Apartar no mueve tu dinero'), findsOneWidget);
-
-    await tester.ensureVisible(find.byKey(const ValueKey('goal-reserve')));
-    await tester.tap(find.byKey(const ValueKey('goal-reserve')));
-    await tester.runAsync(
-      () => Future.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-    final p = await tester.runAsync(
-      () => (db.select(
-        db.plannedPurchases,
-      )..where((x) => x.name.equals('Moto'))).getSingle(),
-    );
-    expect(p!.reserved, isTrue);
+    expect(find.text('Ya la compré'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('goal-reserve')), findsNothing);
+    expect(find.byKey(const ValueKey('piggy-reserve')), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
@@ -88,10 +75,10 @@ void main() {
     await db.close();
   }
 
-  testWidgets('Metas claro, letra al 160 %', (tester) => run(tester));
+  testWidgets('Compras claro, letra al 160 %', (tester) => run(tester));
 
   testWidgets(
-    'Metas oscuro, letra al 160 %',
+    'Compras oscuro, letra al 160 %',
     (tester) => run(tester, brightness: Brightness.dark),
   );
 }

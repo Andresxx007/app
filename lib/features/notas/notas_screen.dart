@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
+import '../../shared/friendly_error.dart';
+import '../../shared/widgets/friendly_empty.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/section_search_bar.dart';
+import '../../shared/widgets/surface_card.dart';
 import 'data/notes_repository.dart';
 import 'notes_providers.dart';
-import '../../shared/friendly_error.dart';
 
 class NotasScreen extends ConsumerStatefulWidget {
   const NotasScreen({super.key});
@@ -30,7 +32,6 @@ class _NotasScreenState extends ConsumerState<NotasScreen> {
   @override
   Widget build(BuildContext context) {
     final notes = ref.watch(notesProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final q = _query.text.trim().toLowerCase();
 
     return Scaffold(
@@ -103,7 +104,6 @@ class _NotasScreenState extends ConsumerState<NotasScreen> {
               final view = filtered[i - 2];
               return _NoteCard(
                 view: view,
-                dark: dark,
                 onTap: () async {
                   await context.push('/notas/dictar?id=${view.note.id}');
                   ref.invalidate(notesProvider);
@@ -134,60 +134,24 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: context.tokens.chipFill,
-                border: Border.all(
-                  color: context.tokens.accent.withValues(alpha: 0.45),
-                  width: 2,
-                ),
-              ),
-              child: Icon(
-                Icons.graphic_eq_rounded,
-                size: 56,
-                color: context.tokens.accent,
-              ),
-            ).animate().fadeIn().scale(begin: const Offset(0.9, 0.9)),
-            const SizedBox(height: 22),
-            Text(
-              'Tu dictáfono personal',
-              style: TextStyle(
-                fontFamily: 'Manrope',
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: context.tokens.text,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const Text(
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FriendlyEmpty(
+          title: 'Tu dictáfono personal',
+          message:
               'Habla o escribe. Al guardar, la nota aparece aquí al instante.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 22),
-            FilledButton.icon(
-              onPressed: onDictate,
-              icon: const Icon(Icons.mic_rounded),
-              label: const Text('Abrir dictáfono'),
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: onWrite,
-              icon: const Icon(Icons.edit_note_rounded),
-              label: const Text('Escribir nota'),
-            ),
-          ],
+          asset: 'assets/illustrations/empty_notas.jpg',
+          icon: Icons.mic_none_rounded,
+          actionLabel: 'Abrir dictáfono',
+          onAction: onDictate,
         ),
-      ),
+        TextButton.icon(
+          onPressed: onWrite,
+          icon: const Icon(Icons.edit_note_rounded),
+          label: const Text('Escribir nota'),
+        ),
+      ],
     );
   }
 }
@@ -195,13 +159,11 @@ class _Empty extends StatelessWidget {
 class _NoteCard extends StatelessWidget {
   const _NoteCard({
     required this.view,
-    required this.dark,
     required this.onTap,
     required this.onDelete,
   });
 
   final NoteView view;
-  final bool dark;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -213,119 +175,109 @@ class _NoteCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        elevation: 0,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              color: context.tokens.cardSurface,
-              border: Border.all(color: context.tokens.cardBorder),
-              boxShadow: context.tokens.cardShadows,
+      child: SurfaceCard(
+        padding: const EdgeInsets.fromLTRB(14, 14, 4, 12),
+        onTap: onTap,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconBadge(
+              icon: view.hasReminder
+                  ? Icons.alarm_rounded
+                  : Icons.notes_rounded,
+              size: 44,
+              iconSize: 22,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 4,
-                  height: 52,
-                  margin: const EdgeInsets.only(right: 12, top: 2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(99),
-                    color: context.tokens.accent,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    view.note.body,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 16,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: context.tokens.text,
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        view.note.body,
-                        maxLines: 5,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 16,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                          color: context.tokens.text,
-                        ),
+                        when,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(when,
-                              style: Theme.of(context).textTheme.bodySmall),
-                          if (view.hasReminder && reminder != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
+                      if (view.hasReminder && reminder != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.tokens.chipFill,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.alarm_rounded,
+                                size: 14,
+                                color: context.tokens.accent,
                               ),
-                              decoration: BoxDecoration(
-                                color: context.tokens.chipFill,
-                                borderRadius: BorderRadius.circular(99),
+                              const SizedBox(width: 4),
+                              Text(
+                                DateFormat('d MMM · HH:mm', 'es_BO')
+                                    .format(reminder.start.toLocal()),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.tokens.accent,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.alarm_rounded,
-                                      size: 14, color: context.tokens.accent),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    DateFormat('d MMM · HH:mm', 'es_BO')
-                                        .format(reminder.start.toLocal()),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: context.tokens.accent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Eliminar',
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('¿Eliminar nota?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancelar'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Eliminar'),
                       ),
                     ],
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Eliminar',
-                  onPressed: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('¿Eliminar nota?'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancelar'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('Eliminar'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (ok == true) onDelete();
-                  },
-                  icon: Icon(
-                    Icons.delete_outline_rounded,
-                    color: context.tokens.mutedText,
-                  ),
-                ),
-              ],
+                );
+                if (ok == true) onDelete();
+              },
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: context.tokens.mutedText,
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

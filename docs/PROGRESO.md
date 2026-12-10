@@ -106,5 +106,51 @@ cifrado y el otro lo importa; la fusión ignora eventos ya vistos.
 | 2.0-0 Plan | hecho | Este documento |
 | 2.0-1 Migración 10→11 + eventos/saldos/paquete | hecho | Tablas ShareGroups/Members/Events; `group_ledger` + `group_package` (MAC con código); repositorio; pruebas migration_10_to_11, group_ledger, share_group_repository. Clave de invitación aún no en Keystore ni UI. |
 | 2.0-2 UI: lista, crear, detalle, exportar/importar | hecho | Mi cuenta → Grupos; crear con código (Keystore); unirse con paquete+código; detalle con saldos, publicar gasto, exportar/importar .btg (MAC con código; AES del archivo aún pendiente). 664 pruebas. |
-| 2.0-3 Cifrado AES del archivo (canal nativo) + compartir | pendiente | Mismo patrón que recibos; sin dependencias nuevas. |
-| 2.0-4 Unirse con código + pruebas manuales + APK | pendiente | Probar intercambio real entre 2 teléfonos. |
+| 2.0-3 Cifrado AES del archivo (canal nativo) + compartir | hecho | `GroupPackageChannel` + `encodeFile`/`decodeFile` (AES-GCM con clave del código); compat plain. Sin dependencias nuevas. |
+| 2.0-4 Unirse con código + pruebas manuales + APK | hecho (código) | UI unirse + AES. 688 pruebas. `dist/bitacora-2.0.0+39-arm64-v8a.apk` (versionCode **2039**). SHA256 FF83BB23…76B7BC. **Falta probar intercambio real entre 2 teléfonos.** |
+
+---
+
+# Corrida 1.11 — Libreta (rama `feature/1.11`, desde `feature/2.0`)
+
+Diseño aprobado (`docs/BITACORA_LIBRETA_Y_GARAJE.md`). Esquema **12**. Orden de
+versiones: 1.11 Libreta → 1.12/1.13 Garaje (gasolina, diésel, GNV) → 2.0 sigue en
+esquema 11 con AES pendiente. Combustible bicombustible queda para después.
+
+## Plan
+| Paso | Estado | Notas |
+|---|---|---|
+| 1.11-0 Docs + rama | hecho | Orden 1.11→1.13, esquemas 12–14; SPEC_1_11; `feature/1.11` desde 2.0 |
+| 1.11-1 Migración 11→12 | hecho | ShoppingLists, ListItems (`label`), OpenTabs, TabEntries; migration_11_to_12_test |
+| 1.11-2 Contabilidad fiado | hecho | `tab_charge` + cuenta `system_tab`; `tab_pay`; prueba día 5/30 (gasto 100, no 200) |
+| 1.11-3 Repos + pantallas | hecho | Listas, Terminé la compra, Fiados (cargo/pago/cuadrar/tope/cierre), Mi cuenta, Hoy, dictado «fié…» |
+| 1.11-4 Analyze + test + versión | hecho | analyze limpio; 670 pruebas en verde; `1.11.0+36`. |
+| 1.11-5 Integración en toda la app | hecho | Resumen (fiado pendiente + acceso rápido), avisos de cierre, Hoy/narrador, Mi cuenta → Módulos, CSV `tab_*`. 673 pruebas. APK arm64 con `--split-per-abi`: `dist/bitacora-1.11.0+36-arm64-v8a.apk` (versionCode **2036**, no el APK sin split que salió con code 36 y no instalaba encima). SHA256 2455C8CE…008DDE. **Sin probar en el Poco.** Garaje = 1.12 (gasolina/diésel/GNV). |
+
+---
+
+# Corrida 1.12 — Garaje parte 1 (desde `feature/1.11`)
+
+Esquema **13**. Combustibles: gasolina, diésel, GNV. Mantenimiento/documentos = 1.13.
+
+## Plan
+| Paso | Estado | Notas |
+|---|---|---|
+| 1.12-0 Docs + esquema 13 | hecho | SPEC_1_12; Vehicles, FuelFills, OdometerReadings; categorías Combustible/Mantenimiento/Documentos |
+| 1.12-1 Repo + pantallas | hecho | Alta vehículo, detalle, carga (gasto + km); Mi cuenta, Módulos, Resumen |
+| 1.12-2 Dictado + Libreta UX | hecho | «cargué… gasolina/diésel/GNV»; listas con anotar/editar/borrar |
+| 1.12-3 Analyze + test + APK | hecho | analyze limpio; 680 pruebas. `dist/bitacora-1.12.0+37-arm64-v8a.apk` (versionCode **2037**). SHA256 F3C85050…722E6. **Sin probar en el Poco.** |
+
+---
+
+# Corrida 1.13 — Garaje parte 2
+
+Esquema **14**. Mantenimiento + documentos + avisos.
+
+## Plan
+| Paso | Estado | Notas |
+|---|---|---|
+| 1.13-0 SPEC + esquema 14 | hecho | MaintenanceTasks, ServiceRecords, VehicleDocuments |
+| 1.13-1 Repo + pantallas | hecho | Plan, servicio, documentos, renovar |
+| 1.13-2 Hoy + avisos | hecho | «Vence esta semana»; money reminders docs/servicios |
+| 1.13-3 Analyze + test + APK | hecho | analyze limpio; 685 pruebas. `dist/bitacora-1.13.0+38-arm64-v8a.apk` (versionCode **2038**). SHA256 0938DD6D…5442A. **Sin probar en el Poco.** |

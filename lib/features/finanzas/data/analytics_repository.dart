@@ -61,7 +61,7 @@ SELECT t.category_id AS category_id,
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 LEFT JOIN categories c ON c.id = t.category_id
-WHERE t.kind = 'expense'
+WHERE t.kind IN ('expense', 'tab_charge')
   AND t.date >= ? AND t.date < ?
   ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY t.category_id, c.name
@@ -108,7 +108,7 @@ SELECT t.kind AS kind, COALESCE(SUM($bob), 0) AS total_bob
 FROM transactions t
 INNER JOIN accounts a ON a.id = t.account_id
 WHERE t.date >= ? AND t.date < ?
-  AND t.kind IN ('income', 'expense')
+  AND t.kind IN ('income', 'expense', 'tab_charge')
   ${spaceId == null ? '' : 'AND t.space_id = ?'}
 GROUP BY t.kind
 ''',
@@ -127,9 +127,9 @@ GROUP BY t.kind
         final kind = r.read<String>('kind');
         final total = r.read<int>('total_bob');
         if (kind == 'income') {
-          income = total;
+          income += total;
         } else {
-          expense = total;
+          expense += total; // expense + tab_charge
         }
       }
       result.add(MonthFlow(month: m, incomeBob: income, expenseBob: expense));

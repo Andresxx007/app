@@ -6,13 +6,14 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
+import '../../shared/friendly_error.dart';
+import '../../shared/widgets/friendly_empty.dart';
 import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/section_search_bar.dart';
 import 'data/loan_repository.dart';
 import 'loan_providers.dart';
 import 'providers.dart';
-import '../../shared/friendly_error.dart';
 
 class PrestamosScreen extends ConsumerStatefulWidget {
   const PrestamosScreen({super.key});
@@ -404,32 +405,15 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.handshake_rounded,
-              size: 56,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Sin préstamos abiertos',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Registra a quién le prestaste (o de quién pediste) y cuánto. Aquí verás el avance.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            FilledButton(onPressed: onAdd, child: const Text('Nuevo préstamo')),
-          ],
-        ),
-      ),
+    return FriendlyEmpty(
+      title: 'Sin préstamos abiertos',
+      message:
+          'Registra a quién le prestaste (o de quién pediste) y cuánto. '
+          'Aquí verás el avance.',
+      icon: Icons.handshake_rounded,
+      asset: 'assets/illustrations/empty_investments.jpg',
+      actionLabel: 'Nuevo préstamo',
+      onAction: onAdd,
     );
   }
 }

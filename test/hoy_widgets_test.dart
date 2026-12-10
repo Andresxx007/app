@@ -8,6 +8,7 @@ import 'package:bitacora/features/finanzas/data/finance_repository.dart';
 import 'package:bitacora/features/finanzas/data/recurring_repository.dart';
 import 'package:bitacora/features/finanzas/recurrentes/recurrente_form_screen.dart';
 import 'package:bitacora/features/finanzas/recurrentes/recurrentes_screen.dart';
+import 'package:bitacora/features/cuenta/module_settings.dart';
 import 'package:bitacora/features/hoy/hoy_card.dart';
 import 'package:bitacora/features/hoy/hoy_screen.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -17,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Abre las pantallas nuevas de la 1.5a de verdad (base en memoria) y comprueba
 /// que se dibujan, con letra grande y sin desbordes.
@@ -27,6 +29,7 @@ void main() {
   late int cash;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     db = AppDatabase(NativeDatabase.memory());
     cash = await db.into(db.accounts).insert(
           AccountsCompanion.insert(
@@ -60,7 +63,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          libretaModuleEnabledProvider.overrideWith((ref) async => true),
+        ],
         child: MaterialApp.router(
           routerConfig: router,
           theme: buildTheme(brightness),
@@ -288,7 +294,11 @@ void main() {
 
   testWidgets('Hoy vacío: solo el mensaje, sin secciones', (tester) async {
     await pumpScreen(tester, const HoyScreen());
-    expect(find.text('No tienes nada pendiente para hoy.'), findsOneWidget);
+    expect(find.text('Día tranquilo'), findsOneWidget);
+    expect(
+      find.textContaining('No tienes nada pendiente para hoy'),
+      findsOneWidget,
+    );
     expect(find.text('Agenda'), findsNothing);
     expect(find.text('Dinero que vence'), findsNothing);
     expect(find.text('Presupuesto de noviembre'), findsNothing);
@@ -322,7 +332,7 @@ void main() {
 
   testWidgets('Tarjeta Hoy: vacía y con un pago esperando', (tester) async {
     await pumpScreen(tester, const Scaffold(body: HoyCard()));
-    expect(find.text('No tienes nada pendiente para hoy.'), findsOneWidget);
+    expect(find.text('Día tranquilo. Nada pendiente.'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await unmount(tester);
   });

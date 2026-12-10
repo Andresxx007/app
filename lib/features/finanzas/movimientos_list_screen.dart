@@ -23,6 +23,7 @@ import '../recibos/receipt_providers.dart';
 import 'data/finance_repository.dart';
 import 'data/movement_query.dart';
 import 'loan_providers.dart';
+import 'movement_detail_sheet.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
 
@@ -166,7 +167,14 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
       for (final s in ref.read(allSpacesProvider).asData?.value ?? <Space>[])
         s.id: s.name,
     };
-    const outKinds = {'expense', 'transfer_out', 'loan_out', 'invest_out'};
+    const outKinds = {
+      'expense',
+      'transfer_out',
+      'loan_out',
+      'invest_out',
+      'tab_charge',
+      'tab_pay',
+    };
     final rows = [
       for (final t in list.reversed)
         CsvMovement(
@@ -206,8 +214,7 @@ class _MovimientosListScreenState extends ConsumerState<MovimientosListScreen> {
     }
   }
 
-  bool _canEdit(Transaction t) =>
-      !movementIsYield(t) && (t.kind == 'income' || t.kind == 'expense');
+  bool _canEdit(Transaction t) => movementCanEdit(t);
 
   Future<void> _pickDate({required bool from}) async {
     final now = DateTime.now();

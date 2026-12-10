@@ -67,17 +67,26 @@ class ActionTile extends StatelessWidget {
     return PressScale(
       child: Material(
         color: tokens.cardSurface,
-        borderRadius: BorderRadius.circular(18),
+        elevation: 0,
+        shadowColor: tokens.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           child: Container(
             width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 64),
+            constraints: const BoxConstraints(minHeight: 68),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: tokens.cardBorder),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: tokens.cardBorder.withValues(alpha: 0.85)),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.text.withValues(alpha: 0.04),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -85,7 +94,7 @@ class ActionTile extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: tint.withValues(alpha: 0.14),
+                    color: tint.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(icon, color: tint, size: 26),

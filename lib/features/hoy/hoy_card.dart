@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/money/money.dart';
+import '../../shared/widgets/surface_card.dart';
 import 'hoy_providers.dart';
 import 'hoy_repository.dart';
 
@@ -57,52 +58,43 @@ class HoyCard extends ConsumerWidget {
     return Semantics(
       button: true,
       label: 'Hoy. Toca para ver el detalle.',
-      child: Container(
-        decoration: BoxDecoration(
-          color: tokens.cardSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: tokens.cardBorder),
-          boxShadow: tokens.cardShadows,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () => context.push('/hoy'),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-              child: Row(
+      child: SurfaceCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        onTap: () => context.push('/hoy'),
+        child: Row(
+          children: [
+            IconBadge(
+              icon: Icons.today_rounded,
+              color: lines.isEmpty ? tokens.income : tokens.accent,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.today_rounded, color: tokens.accent),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hoy',
-                          style: theme.textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 4),
-                        if (data == null)
-                          Text('…', style: theme.textTheme.bodyMedium)
-                        else if (lines.isEmpty)
-                          Text(
-                            'No tienes nada pendiente para hoy.',
-                            style: theme.textTheme.bodyMedium,
-                          )
-                        else
-                          for (final l in lines.take(3))
-                            Text(l, style: theme.textTheme.bodyMedium),
-                      ],
-                    ),
+                  Text(
+                    'Hoy',
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: tokens.mutedText),
+                  const SizedBox(height: 4),
+                  if (data == null)
+                    Text('…', style: theme.textTheme.bodyMedium)
+                  else if (lines.isEmpty)
+                    Text(
+                      'Día tranquilo. Nada pendiente.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: tokens.mutedText,
+                      ),
+                    )
+                  else
+                    for (final l in lines.take(3))
+                      Text(l, style: theme.textTheme.bodyMedium),
                 ],
               ),
             ),
-          ),
+            Icon(Icons.chevron_right_rounded, color: tokens.mutedText),
+          ],
         ),
       ),
     );

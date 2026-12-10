@@ -4,12 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/quick_actions_provider.dart';
 import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
-import '../espacios/space_filter_bar.dart';
 import '../espacios/space_providers.dart';
-import '../../core/backup/backup_policy.dart';
-import '../../core/backup/backup_providers.dart';
 import '../../core/db/database.dart';
 import '../../core/money/bank_templates.dart';
 import '../../core/money/fx_service.dart';
@@ -18,12 +16,13 @@ import '../../core/providers.dart';
 import '../../shared/widgets/action_tile.dart';
 import '../../shared/widgets/bank_card.dart';
 import '../../shared/widgets/money_text.dart';
+import '../cuenta/module_settings.dart';
 import '../hoy/hoy_card.dart';
 import 'data/finance_repository.dart';
 import 'data/movement_query.dart';
 import 'dictado/dictation_sheet.dart';
 import 'fx_prompt.dart';
-import 'movement_filters.dart';
+import 'movement_detail_sheet.dart';
 import 'providers.dart';
 import '../../shared/friendly_error.dart';
 
@@ -41,9 +40,12 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
   String _moveQuery = '';
   DateTime? _moveFrom;
   DateTime? _moveTo;
+  int? _moveSpaceId;
+  int? _moveCategoryId;
 
-  /// Movimientos que se piden a la base cuando hay búsqueda o fechas.
+  /// Página de movimientos con filtro; sin filtro se piden solo los últimos 8.
   static const _movePageSize = 50;
+  static const _movePreview = 8;
   int _moveLimit = _movePageSize;
 
   /// Cambia el filtro y vuelve a la primera página.
@@ -59,6 +61,13 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     _page.dispose();
     super.dispose();
   }
+
+  bool get _moveFiltering =>
+      _moveQuery.trim().isNotEmpty ||
+      _moveFrom != null ||
+      _moveTo != null ||
+      _moveSpaceId != null ||
+      _moveCategoryId != null;
 
   /// Sin tipo de cambio guardado y con cuentas en dólares, lo pedimos una vez.
   void _maybePromptFx(
@@ -80,31 +89,28 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider);
-    final filtering = _moveQuery.trim().isNotEmpty ||
-        _moveFrom != null ||
-        _moveTo != null;
-    // Con búsqueda o fechas, la base devuelve solo lo que coincide (por
-    // páginas); sin filtro, los últimos movimientos de siempre.
-    var moveHasMore = false;
-    final AsyncValue<List<Transaction>> recent;
-    if (filtering) {
-      final page = ref.watch(
-        movementPageProvider((
-          query: MovementQuery(
-            spaceId: ref.watch(activeSpaceProvider),
-            text: _moveQuery,
-            from: _moveFrom,
-            to: _moveTo,
-          ),
-          limit: _moveLimit,
-        )),
-      );
-      moveHasMore = page.value?.hasMore ?? false;
-      recent = page.whenData((p) => p.rows);
-    } else {
-      recent = ref.watch(recentTransactionsProvider);
-    }
+    final filtering = _moveFiltering;
+    // Siempre desde SQL, sin filtro de espacio global: todos los movimientos
+    // (todas las cuentas/espacios/categorías) salvo lo que elijas aquí.
+    final moveLimit = filtering ? _moveLimit : _movePreview;
+    final page = ref.watch(
+      movementPageProvider((
+        query: MovementQuery(
+          spaceId: _moveSpaceId,
+          categoryId: _moveCategoryId,
+          text: _moveQuery,
+          from: _moveFrom,
+          to: _moveTo,
+        ),
+        limit: moveLimit,
+      )),
+    );
+    final moveHasMore = filtering && (page.value?.hasMore ?? false);
+    final recent = page.whenData((p) => p.rows);
     final month = ref.watch(monthSummaryProvider);
+    final spaces = ref.watch(spacesProvider).asData?.value ?? const <Space>[];
+    final categories =
+        ref.watch(allCategoriesProvider).asData?.value ?? const <Category>[];
     final rates = ref.watch(fxRatesProvider);
     final prefs = ref.watch(financePrefsProvider);
     final displayName = ref.watch(
@@ -115,7 +121,6 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     final tokens = context.tokens;
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
     _maybePromptFx(rates, accounts);
-    final backup = ref.watch(backupStatusProvider).asData?.value;
     final usdBalances = accounts.asData?.value
             .where((b) => b.account.currency == 'USD' && b.balance != 0)
             .isNotEmpty ??
@@ -151,11 +156,27 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                   children: [
                     // —— Encabezado ——
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            'Hola, $name',
-                            style: Theme.of(context).textTheme.headlineMedium,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Hola, $name',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Tu dinero, en un vistazo',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: tokens.mutedText),
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(
@@ -167,44 +188,15 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                           onPressed: () => startMoneyDictation(context),
                           icon: const Icon(Icons.mic_none_rounded),
                         ),
-                        IconButton(
-                          tooltip: 'Buscar',
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size(44, 44),
-                          ),
-                          onPressed: () =>
-                              context.push('/buscar?scope=finanzas'),
-                          icon: const Icon(Icons.search_rounded),
-                        ),
                         const ThemeToggleButton(),
-                        IconButton(
-                          tooltip: 'Mi cuenta',
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size(44, 44),
-                          ),
-                          onPressed: () => context.go('/mi-cuenta'),
-                          icon: const Icon(Icons.settings_outlined),
-                        ),
                       ],
                     )
                         .animate()
                         .fadeIn(duration: 280.ms)
                         .slideY(begin: -0.06, end: 0, curve: Curves.easeOutCubic),
                     const SizedBox(height: 12),
-                    const SpaceFilterBar(),
 
-                    // —— Avisos: respaldo y tipo de cambio ——
-                    if (backup != null &&
-                        backup.level != BackupBannerLevel.none) ...[
-                      _InfoStrip(
-                        warning: backup.level == BackupBannerLevel.warning,
-                        icon: Icons.backup_outlined,
-                        text: 'Hace ${backup.days ?? 0} días que no respaldas.',
-                        actionLabel: 'Respaldar ahora',
-                        onAction: () => _backupNow(backup.hasCode),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                    // —— Aviso: tipo de cambio ——
                     if (staleDays != null) ...[
                       _InfoStrip(
                         warning: true,
@@ -337,7 +329,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                       const SizedBox(height: 12),
                     ],
 
-                    // —— Ingresos / gastos ——
+                    // —— Ingresos / gastos (todas las cuentas, todos los espacios) ——
                     month.when(
                       loading: () => const SizedBox.shrink(),
                       error: (e, st) => const SizedBox.shrink(),
@@ -346,36 +338,13 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                           data: (r) => r.activeE4(prefs.fxKind),
                           orElse: () => 0,
                         );
-                        final income =
-                            m.incomeBob + Money.usdToBob(m.incomeUsd, rateE4);
-                        final expense =
-                            m.expenseBob + Money.usdToBob(m.expenseUsd, rateE4);
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: _StatTile(
-                                label: 'Ingresos del mes',
-                                value: hide
-                                    ? '••••'
-                                    : Money.formatSigned(
-                                        income, 'BOB',
-                                        income: true),
-                                positive: true,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _StatTile(
-                                label: 'Gastos del mes',
-                                value: hide
-                                    ? '••••'
-                                    : Money.formatSigned(
-                                        expense, 'BOB',
-                                        income: false),
-                                positive: false,
-                              ),
-                            ),
-                          ],
+                        return _MonthFlowRow(
+                          hide: hide,
+                          incomeBob: m.incomeBob,
+                          expenseBob: m.expenseBob,
+                          incomeUsd: m.incomeUsd,
+                          expenseUsd: m.expenseUsd,
+                          rateE4: rateE4,
                         )
                             .animate()
                             .fadeIn(delay: 100.ms)
@@ -391,16 +360,25 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                     ),
                     const SizedBox(height: 8),
                     _QuickGrid(
+                      enabled: ref.watch(quickActionsProvider),
                       onExpense: () =>
                           context.push('/movimientos/nuevo?kind=expense'),
                       onIncome: () =>
                           context.push('/movimientos/nuevo?kind=income'),
                       onTransfer: () => context.push('/transferir'),
                       onCards: () => context.push('/cuentas'),
-                      onPurchases: () => context.push('/compras'),
+                      onPurchases: () => context.push('/mi-plata'),
                       onInvest: () => context.push('/inversiones'),
                       onPasanaku: () => context.push('/cuenta/pasanaku'),
-                      onRecurring: () => context.push('/recurrentes'),
+                      onLibreta:
+                          (ref.watch(libretaModuleEnabledProvider).value ??
+                                  true)
+                              ? () => context.push('/cuenta/libreta')
+                              : null,
+                      onGaraje:
+                          (ref.watch(garajeModuleEnabledProvider).value ?? true)
+                              ? () => context.push('/cuenta/garaje')
+                              : null,
                     )
                         .animate()
                         .fadeIn(delay: 140.ms)
@@ -425,6 +403,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 8,
                       children: [
                         InputChip(
                           label: Text(
@@ -450,6 +429,43 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                               ? null
                               : () => _setMoveFilter(() => _moveTo = null),
                         ),
+                        if (spaces.length > 1)
+                          InputChip(
+                            label: Text(
+                              _moveSpaceId == null
+                                  ? 'Espacio'
+                                  : spaces
+                                      .where((s) => s.id == _moveSpaceId)
+                                      .map((s) => s.name)
+                                      .firstOrNull ??
+                                      'Espacio',
+                            ),
+                            selected: _moveSpaceId != null,
+                            onPressed: () => _pickMoveSpace(spaces),
+                            onDeleted: _moveSpaceId == null
+                                ? null
+                                : () =>
+                                    _setMoveFilter(() => _moveSpaceId = null),
+                          ),
+                        if (categories.isNotEmpty)
+                          InputChip(
+                            label: Text(
+                              _moveCategoryId == null
+                                  ? 'Categoría'
+                                  : categories
+                                      .where((c) => c.id == _moveCategoryId)
+                                      .map((c) => c.name)
+                                      .firstOrNull ??
+                                      'Categoría',
+                            ),
+                            selected: _moveCategoryId != null,
+                            onPressed: () => _pickMoveCategory(categories),
+                            onDeleted: _moveCategoryId == null
+                                ? null
+                                : () => _setMoveFilter(
+                                      () => _moveCategoryId = null,
+                                    ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -466,15 +482,13 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                               in accounts.asData?.value ?? <AccountBalance>[])
                             b.account.id: b.account,
                         };
-                        // Con filtro, la base ya entregó solo lo que coincide.
-                        final shown = filtering ? txs : txs.take(8).toList();
-                        if (shown.isEmpty && !filtering) {
+                        if (txs.isEmpty && !filtering) {
                           return _EmptyMoves(
                             onAdd: () => context
                                 .push('/movimientos/nuevo?kind=expense'),
                           );
                         }
-                        if (shown.isEmpty) {
+                        if (txs.isEmpty) {
                           return Text(
                             'Ningún movimiento con ese filtro.',
                             style: TextStyle(color: tokens.mutedText),
@@ -482,18 +496,19 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                         }
                         return Column(
                           children: [
-                            for (var i = 0; i < shown.length; i++)
+                            for (var i = 0; i < txs.length; i++)
                               _TxRow(
-                                tx: shown[i],
-                                account: accMap[shown[i].accountId],
+                                tx: txs[i],
+                                account: accMap[txs[i].accountId],
                                 hide: hide,
                                 onTap: () => showMovementDetail(
                                   context,
-                                  tx: shown[i],
+                                  tx: txs[i],
                                   accountName:
-                                      accMap[shown[i].accountId]?.name ?? 'Cuenta',
+                                      accMap[txs[i].accountId]?.name ??
+                                          'Cuenta',
                                   currency:
-                                      accMap[shown[i].accountId]?.currency ??
+                                      accMap[txs[i].accountId]?.currency ??
                                           'BOB',
                                 ),
                               )
@@ -503,7 +518,7 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
                                     duration: 280.ms,
                                   )
                                   .slideY(begin: 0.04, end: 0),
-                            if (filtering && moveHasMore)
+                            if (moveHasMore)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: TextButton(
@@ -528,26 +543,6 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
     );
   }
 
-  Future<void> _backupNow(bool hasCode) async {
-    if (!hasCode) {
-      context.push('/ajustes/respaldo');
-      return;
-    }
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final res = await ref.read(backupCoordinatorProvider).backupNowShare();
-      if (res != null && res.completed) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Respaldo listo. Guárdalo en un lugar privado.')),
-        );
-      }
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('No se pudo respaldar. Inténtalo de nuevo.')),
-      );
-    }
-  }
-
   Future<void> _pickMoveDate({required bool from}) async {
     final now = DateTime.now();
     final initial = (from ? _moveFrom : _moveTo) ?? now;
@@ -570,6 +565,64 @@ class _ResumenScreenState extends ConsumerState<ResumenScreen> {
         if (_moveFrom != null && _moveFrom!.isAfter(day)) _moveFrom = day;
       }
     });
+  }
+
+  Future<void> _pickMoveSpace(List<Space> spaces) async {
+    final chosen = await showModalBottomSheet<int?>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: const Text('Todos los espacios'),
+                selected: _moveSpaceId == null,
+                onTap: () => Navigator.pop(ctx, -1),
+              ),
+              for (final s in spaces)
+                ListTile(
+                  title: Text(s.name),
+                  selected: _moveSpaceId == s.id,
+                  onTap: () => Navigator.pop(ctx, s.id),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) return;
+    _setMoveFilter(() => _moveSpaceId = chosen < 0 ? null : chosen);
+  }
+
+  Future<void> _pickMoveCategory(List<Category> categories) async {
+    final chosen = await showModalBottomSheet<int?>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                title: const Text('Todas las categorías'),
+                selected: _moveCategoryId == null,
+                onTap: () => Navigator.pop(ctx, -1),
+              ),
+              for (final c in categories)
+                ListTile(
+                  title: Text(c.name),
+                  selected: _moveCategoryId == c.id,
+                  onTap: () => Navigator.pop(ctx, c.id),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) return;
+    _setMoveFilter(() => _moveCategoryId = chosen < 0 ? null : chosen);
   }
 
   /// Total de todas las cuentas en Bs. Los dólares se convierten solo si hay
@@ -1035,6 +1088,7 @@ class _EmptyMoves extends StatelessWidget {
 
 class _QuickGrid extends StatelessWidget {
   const _QuickGrid({
+    required this.enabled,
     required this.onExpense,
     required this.onIncome,
     required this.onTransfer,
@@ -1042,9 +1096,11 @@ class _QuickGrid extends StatelessWidget {
     required this.onPurchases,
     required this.onInvest,
     required this.onPasanaku,
-    required this.onRecurring,
+    this.onLibreta,
+    this.onGaraje,
   });
 
+  final Set<QuickActionId> enabled;
   final VoidCallback onExpense;
   final VoidCallback onIncome;
   final VoidCallback onTransfer;
@@ -1052,23 +1108,61 @@ class _QuickGrid extends StatelessWidget {
   final VoidCallback onPurchases;
   final VoidCallback onInvest;
   final VoidCallback onPasanaku;
-  final VoidCallback onRecurring;
+  final VoidCallback? onLibreta;
+  final VoidCallback? onGaraje;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final items = <(IconData, String, VoidCallback, Color)>[
-      (Icons.south_west_rounded, 'Gasto', onExpense, tokens.expense),
-      (Icons.north_east_rounded, 'Ingreso', onIncome, tokens.income),
-      (Icons.swap_horiz_rounded, 'Transferir', onTransfer, tokens.accent),
-      (Icons.credit_card_rounded, 'Cuentas', onCards, tokens.accent),
-      (Icons.savings_outlined, 'Compras', onPurchases, tokens.accent),
-      (Icons.show_chart_rounded, 'Invertir', onInvest, tokens.accent),
-      (Icons.groups_outlined, 'Pasanaku', onPasanaku, tokens.accent),
-      (Icons.event_repeat_rounded, 'Recurrentes', onRecurring, tokens.accent),
+    final catalog = <(QuickActionId, IconData, String, VoidCallback?, Color)>[
+      (QuickActionId.expense, Icons.south_west_rounded, 'Gasto', onExpense,
+          tokens.expense),
+      (QuickActionId.income, Icons.north_east_rounded, 'Ingreso', onIncome,
+          tokens.income),
+      (QuickActionId.transfer, Icons.swap_horiz_rounded, 'Transferir',
+          onTransfer, tokens.accent),
+      (QuickActionId.accounts, Icons.credit_card_rounded, 'Cuentas', onCards,
+          tokens.accent),
+      (
+        QuickActionId.miPlata,
+        Icons.account_balance_wallet_rounded,
+        'Mi plata',
+        onPurchases,
+        tokens.accent,
+      ),
+      (QuickActionId.invest, Icons.show_chart_rounded, 'Invertir', onInvest,
+          tokens.accent),
+      (QuickActionId.pasanaku, Icons.groups_outlined, 'Pasanaku', onPasanaku,
+          tokens.accent),
+      if (onLibreta != null)
+        (
+          QuickActionId.libreta,
+          Icons.menu_book_rounded,
+          'Libreta',
+          onLibreta,
+          tokens.accent,
+        ),
+      if (onGaraje != null)
+        (
+          QuickActionId.garaje,
+          Icons.local_gas_station_rounded,
+          'Garaje',
+          onGaraje,
+          tokens.accent,
+        ),
     ];
+    final items = [
+      for (final it in catalog)
+        if (enabled.contains(it.$1) && it.$4 != null) it,
+    ];
+    if (items.isEmpty) {
+      return Text(
+        'No hay acciones rápidas. Activalas en Mi cuenta → Personalizar.',
+        style: TextStyle(color: tokens.mutedText, fontWeight: FontWeight.w600),
+      );
+    }
     return GridView.count(
-      crossAxisCount: 4,
+      crossAxisCount: items.length < 4 ? items.length.clamp(2, 4) : 4,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
@@ -1080,7 +1174,7 @@ class _QuickGrid extends StatelessWidget {
             color: tokens.cardSurface,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
-              onTap: it.$3,
+              onTap: it.$4,
               borderRadius: BorderRadius.circular(16),
               child: Ink(
                 decoration: BoxDecoration(
@@ -1101,13 +1195,13 @@ class _QuickGrid extends StatelessWidget {
                           color: tokens.chipFill,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(it.$1, color: it.$4, size: 20),
+                        child: Icon(it.$2, color: it.$5, size: 20),
                       ),
                       const SizedBox(height: 8),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          it.$2,
+                          it.$3,
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           style: TextStyle(
@@ -1128,41 +1222,164 @@ class _QuickGrid extends StatelessWidget {
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
+/// Ingresos y gastos del mes: todas las cuentas; USD se suma en Bs solo con
+/// tipo de cambio (si no hay, el USD va aparte para no inventar cifras).
+class _MonthFlowRow extends StatelessWidget {
+  const _MonthFlowRow({
+    required this.hide,
+    required this.incomeBob,
+    required this.expenseBob,
+    required this.incomeUsd,
+    required this.expenseUsd,
+    required this.rateE4,
+  });
+
+  final bool hide;
+  final int incomeBob;
+  final int expenseBob;
+  final int incomeUsd;
+  final int expenseUsd;
+  final int rateE4;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _MonthFlowCard(
+            label: 'Ingresos del mes',
+            icon: Icons.north_east_rounded,
+            positive: true,
+            hide: hide,
+            bob: incomeBob,
+            usd: incomeUsd,
+            rateE4: rateE4,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _MonthFlowCard(
+            label: 'Gastos del mes',
+            icon: Icons.south_west_rounded,
+            positive: false,
+            hide: hide,
+            bob: expenseBob,
+            usd: expenseUsd,
+            rateE4: rateE4,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MonthFlowCard extends StatelessWidget {
+  const _MonthFlowCard({
     required this.label,
-    required this.value,
+    required this.icon,
     required this.positive,
+    required this.hide,
+    required this.bob,
+    required this.usd,
+    required this.rateE4,
   });
 
   final String label;
-  final String value;
+  final IconData icon;
   final bool positive;
+  final bool hide;
+  final int bob;
+  final int usd;
+  final int rateE4;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final color = positive ? tokens.income : tokens.expense;
+    final tint = color.withValues(alpha: 0.10);
+    final canConvert = rateE4 > 0 && usd != 0;
+    final mainCents = bob + (canConvert ? Money.usdToBob(usd, rateE4) : 0);
+    final mainText = hide
+        ? '••••'
+        : Money.formatSigned(mainCents, 'BOB', income: positive);
+    final String? usdLine;
+    if (hide || usd == 0) {
+      usdLine = null;
+    } else if (canConvert) {
+      usdLine = Money.formatSigned(usd, 'USD', income: positive);
+    } else {
+      usdLine = '${Money.formatSigned(usd, 'USD', income: positive)} sin cambio';
+    }
+
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       decoration: BoxDecoration(
         color: tokens.cardSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: tokens.cardBorder),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
         boxShadow: tokens.cardShadows,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [tint, tokens.cardSurface],
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 6),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 18, color: color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: tokens.mutedText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Text(
-            value,
+            mainText,
             style: TextStyle(
               fontWeight: FontWeight.w800,
               color: color,
-              fontSize: 18,
+              fontSize: 20,
+              height: 1.1,
             ).tabular,
+          ),
+          if (usdLine != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              usdLine,
+              style: TextStyle(
+                color: tokens.mutedText,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ).tabular,
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            'Todas las cuentas',
+            style: TextStyle(
+              color: tokens.mutedText.withValues(alpha: 0.9),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -1228,6 +1445,8 @@ class _TxRow extends StatelessWidget {
             'loan_out' => 'Préstamo entregado',
             'invest_in' => 'Venta inversión',
             'invest_out' => 'Inversión',
+            'tab_charge' => 'Fiado',
+            'tab_pay' => 'Pago de fiado',
             _ => tx.kind,
           };
     final when = DateFormat('d MMM, HH:mm', 'es_BO').format(tx.date.toLocal());

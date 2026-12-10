@@ -346,3 +346,62 @@ class LoanPrefill {
     );
   }
 }
+
+/// «fié 25 en doña Rosa»: cargo de fiado a confirmar.
+class TabChargePrefill {
+  const TabChargePrefill({
+    this.storeHint,
+    this.amountCents,
+    this.currency = 'BOB',
+    this.daysAgo = 0,
+  });
+  final String? storeHint;
+  final int? amountCents;
+  final String currency;
+  final int daysAgo;
+
+  static TabChargePrefill? fromEntry(ParsedEntry e) {
+    if (e.kind != EntryKind.tabCharge) return null;
+    return TabChargePrefill(
+      storeHint: e.person == null ? null : dictationConcept(e.person),
+      amountCents: e.amountCents,
+      currency: e.currency,
+      daysAgo: e.daysAgo,
+    );
+  }
+}
+
+/// «cargué 100 de gasolina»: abre el formulario de carga.
+class FuelFillPrefill {
+  const FuelFillPrefill({
+    this.amountCents,
+    this.fuelType = 'gasolina',
+  });
+  final int? amountCents;
+
+  /// gasolina | diesel | gnv
+  final String fuelType;
+
+  static FuelFillPrefill? fromEntry(ParsedEntry e) {
+    if (e.kind != EntryKind.fuelFill) return null;
+    final ft = e.what;
+    return FuelFillPrefill(
+      amountCents: e.amountCents,
+      fuelType: ft == 'diesel' || ft == 'gnv' ? ft! : 'gasolina',
+    );
+  }
+}
+
+/// Elige el fiado cuyo nombre contiene la pista (sin tildes).
+int? matchTabByHint(String? hint, List<(int, String)> tabs) {
+  if (hint == null || hint.trim().isEmpty || tabs.isEmpty) return null;
+  final h = QuickEntryParser.plain(hint);
+  for (final (id, name) in tabs) {
+    if (QuickEntryParser.plain(name) == h) return id;
+  }
+  for (final (id, name) in tabs) {
+    final n = QuickEntryParser.plain(name);
+    if (n.contains(h) || h.contains(n)) return id;
+  }
+  return null;
+}

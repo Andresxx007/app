@@ -9,6 +9,7 @@ import '../movement_filters.dart';
 class MovementQuery {
   const MovementQuery({
     this.spaceId,
+    this.categoryId,
     this.text = '',
     this.kindFilter,
     this.accountId,
@@ -17,6 +18,7 @@ class MovementQuery {
   });
 
   final int? spaceId;
+  final int? categoryId;
   final String text;
 
   /// null = todos; `transfer` y `loan` agrupan entrada y salida.
@@ -29,6 +31,7 @@ class MovementQuery {
   bool operator ==(Object other) =>
       other is MovementQuery &&
       other.spaceId == spaceId &&
+      other.categoryId == categoryId &&
       other.text == text &&
       other.kindFilter == kindFilter &&
       other.accountId == accountId &&
@@ -36,8 +39,15 @@ class MovementQuery {
       other.to == to;
 
   @override
-  int get hashCode =>
-      Object.hash(spaceId, text, kindFilter, accountId, from, to);
+  int get hashCode => Object.hash(
+        spaceId,
+        categoryId,
+        text,
+        kindFilter,
+        accountId,
+        from,
+        to,
+      );
 }
 
 class MovementPage {
@@ -109,6 +119,9 @@ class MovementSearch {
     final w = _Where();
     if (q.spaceId != null) {
       w.and('t.space_id = ?', [Variable<int>(q.spaceId!)]);
+    }
+    if (q.categoryId != null) {
+      w.and('t.category_id = ?', [Variable<int>(q.categoryId!)]);
     }
     if (q.accountId != null) {
       w.and('t.account_id = ?', [Variable<int>(q.accountId!)]);
@@ -220,7 +233,7 @@ class MovementSearch {
         .customSelect(
           'SELECT a.currency AS cur, COUNT(*) AS n, '
           "COALESCE(SUM(CASE WHEN t.kind = 'income' THEN t.amount END), 0) AS inc, "
-          "COALESCE(SUM(CASE WHEN t.kind = 'expense' THEN t.amount END), 0) AS exp "
+          "COALESCE(SUM(CASE WHEN t.kind IN ('expense','tab_charge') THEN t.amount END), 0) AS exp "
           'FROM transactions t JOIN accounts a ON a.id = t.account_id '
           'WHERE ${w.text} GROUP BY a.currency',
           variables: w.vars,

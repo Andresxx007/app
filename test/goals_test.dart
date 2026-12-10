@@ -36,6 +36,9 @@ void main() {
   tearDown(() => db.close());
 
   Future<int> goal({String name = 'Moto', int target = 100000}) =>
+      repo.createPiggy(name: name, currency: 'BOB', targetCents: target);
+
+  Future<int> purchase({String name = 'Celular', int target = 100000}) =>
       repo.createPurchase(name: name, currency: 'BOB', targetPrice: target);
 
   test('cada aporte queda en GoalContributions con su fecha', () async {
@@ -69,7 +72,7 @@ void main() {
 
   test('sin aportes no hay frase; con aportes la hay', () async {
     final id = await goal();
-    var v = (await repo.watchPurchases().first).single;
+    var v = (await repo.watchPiggies().first).single;
     expect(v.phrase, isNull);
 
     await repo.addSavings(
@@ -77,8 +80,31 @@ void main() {
       amount: 10000,
       date: DateTime.now().subtract(const Duration(days: 3)),
     );
-    v = (await repo.watchPurchases().first).single;
+    v = (await repo.watchPiggies().first).single;
     expect(v.phrase, startsWith('A este ritmo llegas en '));
+  });
+
+  test('chanchito y compra planificada no se mezclan', () async {
+    await goal(name: 'Emergencia');
+    await purchase(name: 'Celular');
+    expect((await repo.watchPiggies().first).map((e) => e.purchase.name), [
+      'Emergencia',
+    ]);
+    expect((await repo.watchPurchases().first).map((e) => e.purchase.name), [
+      'Celular',
+    ]);
+  });
+
+  test('sacar del chanchito baja el saldo y queda en el historial', () async {
+    final id = await goal();
+    await repo.addSavings(purchaseId: id, amount: 50000);
+    await repo.withdrawPiggy(purchaseId: id, amount: 20000);
+    final p = await (db.select(db.plannedPurchases)
+          ..where((x) => x.id.equals(id)))
+        .getSingle();
+    expect(p.savedSoFar, 30000);
+    final c = await repo.contributionsOf(id);
+    expect(c.map((e) => e.amount), [50000, -20000]);
   });
 
   test('«Apartar» no crea movimientos ni cambia saldos', () async {
@@ -105,18 +131,24 @@ void main() {
     expect(await repo.reservedForGoalsCents(), 30000);
   });
 
-  test('metas en dólares y metas compradas no se apartan', () async {
-    final usd = await repo.createPurchase(
-      name: 'Laptop',
+  test('chanchito en dólares no resta de Hoy; compra no se aparta', () async {
+    final usd = await repo.createPiggy(
+      name: 'Viaje',
       currency: 'USD',
-      targetPrice: 100000,
-      savedSoFar: 20000,
+      targetCents: 100000,
     );
+    await repo.addSavings(purchaseId: usd, amount: 20000);
     await repo.setReserved(usd, true);
-    final bought = await goal(name: 'Bici');
-    await repo.addSavings(purchaseId: bought, amount: 7000);
-    await repo.setReserved(bought, true);
-    await repo.markBought(purchaseId: bought, actualPrice: 0);
+    expect(await repo.reservedForGoalsCents(), 0);
+
+    final phone = await purchase();
+    expect(() => repo.setReserved(phone, true), throwsStateError);
+
+    final closed = await goal(name: 'Bici');
+    await repo.addSavings(purchaseId: closed, amount: 7000);
+    await repo.setReserved(closed, true);
+    await (db.update(db.plannedPurchases)..where((p) => p.id.equals(closed)))
+        .write(const PlannedPurchasesCompanion(status: Value('bought')));
     expect(await repo.reservedForGoalsCents(), 0);
   });
 

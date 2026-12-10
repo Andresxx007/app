@@ -64,7 +64,7 @@ class _GrupoJoinScreenState extends ConsumerState<GrupoJoinScreen> {
     setState(() => _busy = true);
     try {
       final invite = _code.text;
-      final pkg = GroupPackage.decodePlain(bytes, invite);
+      final pkg = await GroupPackage.decodeFile(bytes, invite);
       final result = await ref.read(shareGroupRepositoryProvider).joinFromPackage(
             package: pkg,
             inviteCode: invite,

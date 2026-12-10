@@ -69,6 +69,13 @@ void main() {
     expect(matchDictationCategory('cine', cats), isNull);
   });
 
+  test('matchTabByHint encuentra el fiado', () {
+    const tabs = [(1, 'Doña Rosa'), (2, 'Carnicería'), (3, 'Mecánico')];
+    expect(matchTabByHint('tienda de doña Rosa', tabs), 1);
+    expect(matchTabByHint('carniceria', tabs), 2);
+    expect(matchTabByHint('nada', tabs), isNull);
+  });
+
   group('categoría por lo que se dijo', () {
     const base = [
       (1, 'Alimentación'),

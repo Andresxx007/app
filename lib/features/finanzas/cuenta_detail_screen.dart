@@ -14,6 +14,7 @@ import '../../shared/widgets/safe_bottom.dart';
 import 'data/finance_repository.dart';
 import 'data/movement_query.dart';
 import 'interes_card.dart';
+import 'movement_detail_sheet.dart';
 import 'movement_filters.dart';
 import 'providers.dart';
 import '../../shared/friendly_error.dart';

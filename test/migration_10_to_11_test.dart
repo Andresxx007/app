@@ -70,9 +70,9 @@ void main() {
     final db = AppDatabase(NativeDatabase.opened(raw));
     addTearDown(db.close);
 
-    expect(AppDatabase.currentSchemaVersion, 11);
+    expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(11));
     final ver = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(ver.read<int>('user_version'), 11);
+    expect(ver.read<int>('user_version'), AppDatabase.currentSchemaVersion);
 
     final txs = await db.select(db.transactions).get();
     expect(txs, hasLength(1));

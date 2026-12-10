@@ -17,6 +17,7 @@ import '../features/agenda/agenda_providers.dart';
 import '../features/hoy/close_day_settings.dart';
 import '../features/hoy/hoy_providers.dart';
 import 'accent_provider.dart';
+import 'comfort_provider.dart';
 import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -104,9 +105,6 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           _leftAt = DateTime.now();
           _leftForExternal = ExternalActivity.active;
         }
-        if (state == AppLifecycleState.paused) {
-          ref.read(captureIngestorProvider).stop();
-        }
         if (state == AppLifecycleState.paused &&
             !_leftForExternal &&
             LockTimeout.current == LockTimeout.immediately) {
@@ -125,7 +123,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
         }
         _runAutoBackup();
         _refreshMoneyReminders();
-        _startCapture();
+        _ensureCaptureOff();
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         break;
@@ -165,6 +163,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           s.phase == AuthPhase.unlocked);
 
   bool _permissionsAsked = false;
+  bool _captureTurnedOff = false;
 
   /// Primer arranque: diálogos de permisos del sistema (una sola vez).
   Future<void> _maybeAskPermissions() async {
@@ -183,11 +182,16 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     CloseDaySettings.recordUsage(DateTime.now());
   }
 
-  /// Captura automática: procesa la cola con la base abierta.
-  void _startCapture() {
-    final auth = ref.read(authControllerProvider);
-    if (auth.phase != AuthPhase.unlocked) return;
-    ref.read(captureIngestorProvider).start();
+  /// La captura de notificaciones bancarias quedó fuera: se apaga si estaba on.
+  Future<void> _ensureCaptureOff() async {
+    if (_captureTurnedOff) return;
+    _captureTurnedOff = true;
+    try {
+      ref.read(captureIngestorProvider).stop();
+      await ref.read(captureChannelProvider).setEnabled(false);
+    } catch (_) {
+      // Sin canal nativo (pruebas): no pasa nada.
+    }
   }
 
   /// Respaldo automático si toca (solo con la base abierta).
@@ -213,7 +217,7 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
           _runAutoBackup();
           ref.read(moneyReminderSyncProvider).start();
           CloseDaySettings.recordUsage(DateTime.now());
-          _startCapture();
+          _ensureCaptureOff();
         });
       }
       final pending = _pendingRoute;
@@ -231,20 +235,33 @@ class _BitacoraAppState extends ConsumerState<BitacoraApp>
     });
 
     final themeMode = ref.watch(themeModeProvider);
-    final accent = ref.watch(accentProvider);
+    final dayAccent = ref.watch(dayAccentProvider);
+    final nightAccent = ref.watch(nightAccentProvider);
+    final comfort = ref.watch(comfortProvider);
     return MaterialApp.router(
       title: 'Bitácora',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light, accent: accent),
-      darkTheme: buildTheme(Brightness.dark, accent: accent),
+      theme: buildTheme(Brightness.light, accent: dayAccent),
+      darkTheme: buildTheme(Brightness.dark, accent: nightAccent),
       themeMode: themeMode,
       locale: appLocale,
       supportedLocales: appSupportedLocales,
       localizationsDelegates: appLocalizationsDelegates,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: systemOverlay(Theme.of(context)),
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final scaled = media.copyWith(
+          textScaler: TextScaler.linear(
+            media.textScaler.scale(1) * comfort.scale,
+          ),
+        );
+        return MediaQuery(
+          data: scaled,
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: systemOverlay(Theme.of(context)),
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
       routerConfig: router,
     );
   }

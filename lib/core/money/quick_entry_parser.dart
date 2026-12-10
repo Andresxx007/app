@@ -1,7 +1,14 @@
 import 'money.dart';
 
 /// Tipo de movimiento que se entendió en una frase dictada.
-enum EntryKind { expense, income, loanLent, loanBorrowed }
+enum EntryKind {
+  expense,
+  income,
+  loanLent,
+  loanBorrowed,
+  tabCharge,
+  fuelFill,
+}
 
 /// Lo que se entendió de una frase. Nunca se guarda sin que el usuario lo vea
 /// y lo confirme en la tarjeta.
@@ -73,6 +80,21 @@ class QuickEntryParser {
   );
   static final _borrowed =
       RegExp(r'\bme prest(?:o|aron)\s+(?:a\s+)?([a-z]+)?');
+  /// «fié 25 en la tienda de doña Rosa» (tras plain: fie…).
+  static final _tabCharge = RegExp(
+    r'\bfie(?:ron)?\b',
+  );
+  /// «cargué 100 de gasolina» / «cargue diésel 80».
+  static final _fuelFill = RegExp(
+    r'\bcargue\b',
+  );
+  static final _fuelType = RegExp(
+    r'\b(gasolina|diesel|diesels?|gnv|gas)\b',
+  );
+  static final _tabWhere = RegExp(
+    r'\ben\s+(?:(?:el|la|los|las|un|una)\s+)?(.+?)'
+    r'(?=\s+(?:con|ayer|anteayer|hoy|a las)\b|$)',
+  );
   static final _income = RegExp(
     r'\b(cobre|gane|me pagaron|me pago|me depositaron|me deposito|recibi|vendi|ingreso|me transfirieron)\b',
   );
@@ -93,10 +115,11 @@ class QuickEntryParser {
     'gaste', 'gasto', 'gastos', 'gastamos', 'pague', 'pagamos', 'pago',
     'compre', 'compramos', 'cobre', 'gane', 'recibi', 'vendi', 'ingreso',
     'ingresos', 'ingresaron', 'me', 'pagaron', 'depositaron', 'deposito',
-    'transfirieron', 'un', 'una', 'el', 'la', 'los', 'las', 'de', 'del', 'en',
-    'por', 'para', 'bs', 'boliviano', 'bolivianos', 'dolar', 'dolares', 'usd',
-    'hoy', 'ayer', 'anteayer', 'a', 'mi', 'mis', 'mil', 'y', 'que', 'fue',
-    'fueron', 'es', 'son', 'con', 'desde',
+    'transfirieron',     'fie', 'fieron', 'cargue', 'un', 'una', 'el', 'la', 'los', 'las',
+    'de', 'del', 'en', 'por', 'para', 'bs', 'boliviano', 'bolivianos', 'dolar',
+    'dolares', 'usd', 'hoy', 'ayer', 'anteayer', 'a', 'mi', 'mis', 'mil', 'y',
+    'que', 'fue', 'fueron', 'es', 'son', 'con', 'desde',
+    'gasolina', 'diesel', 'gnv', 'gas',
   };
 
   static final _withAccount = RegExp(
@@ -166,9 +189,25 @@ class QuickEntryParser {
 
     var kind = EntryKind.expense;
     String? person;
+    String? what;
     final lent = _lent.firstMatch(t);
     final borrowed = _borrowed.firstMatch(t);
-    if (lent != null) {
+    final tab = _tabCharge.firstMatch(t);
+    final fuel = _fuelFill.firstMatch(t);
+    if (fuel != null && _fuelType.hasMatch(t)) {
+      kind = EntryKind.fuelFill;
+      final ft = _fuelType.firstMatch(t)?.group(1);
+      what = switch (ft) {
+        'diesel' || 'diesels' => 'diesel',
+        'gnv' || 'gas' => 'gnv',
+        _ => 'gasolina',
+      };
+    } else if (tab != null) {
+      kind = EntryKind.tabCharge;
+      final where = _tabWhere.firstMatch(t);
+      person = where?.group(1)?.trim();
+      if (person != null && person.isEmpty) person = null;
+    } else if (lent != null) {
       kind = EntryKind.loanLent;
       person = lent.group(1);
     } else if (borrowed != null) {
@@ -180,7 +219,6 @@ class QuickEntryParser {
       kind = EntryKind.income;
     }
 
-    String? what;
     if (kind == EntryKind.expense || kind == EntryKind.income) {
       final w = _what.firstMatch(rest);
       final candidate = w?.group(1)?.trim();

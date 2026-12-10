@@ -122,7 +122,7 @@ class _GrupoDetailScreenState extends ConsumerState<GrupoDetailScreen> {
             groupId: widget.groupId,
             fromMemberUuid: self,
           );
-      final bytes = pkg.encodePlain(invite);
+      final bytes = await pkg.encodeFile(invite);
       final dir = await getTemporaryDirectory();
       final file = File(
         p.join(dir.path, 'bitacora-grupo-${DateTime.now().millisecondsSinceEpoch}.btg'),
@@ -172,7 +172,7 @@ class _GrupoDetailScreenState extends ConsumerState<GrupoDetailScreen> {
     final data = file?.bytes;
     if (data == null || data.isEmpty) return;
     try {
-      final pkg = GroupPackage.decodePlain(Uint8List.fromList(data), invite);
+      final pkg = await GroupPackage.decodeFile(Uint8List.fromList(data), invite);
       final group = await ref.read(shareGroupRepositoryProvider).getById(widget.groupId);
       if (group == null || pkg.groupUuid != group.uuid) {
         throw StateError('Ese paquete es de otro grupo.');

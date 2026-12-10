@@ -167,6 +167,8 @@ class SearchRepository {
         'loan_out' => 'Préstamo saliente',
         'invest_in' => 'Venta inversión',
         'invest_out' => 'Inversión',
+        'tab_charge' => 'Fiado',
+        'tab_pay' => 'Pago de fiado',
         _ => kind,
       };
 }

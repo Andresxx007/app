@@ -87,6 +87,49 @@ void main() {
     });
   });
 
+  group('cierre de fiado', () {
+    test('un día antes y el día del cierre', () {
+      final plan = buildMoneyPlan(
+        MoneyPlanInput(
+          tabs: [
+            MoneyTabClosing(
+              id: 9,
+              name: 'doña Rosa',
+              closingDay: DateTime(2026, 11, 27),
+              balanceCents: 42050,
+              currency: 'BOB',
+            ),
+          ],
+        ),
+        _morning,
+      );
+      expect(plan.map((r) => r.key), [
+        'tab:9:2026-11-27:due-1d',
+        'tab:9:2026-11-27:due-0d',
+      ]);
+      expect(plan[0].title, 'Mañana cierras en Doña Rosa: debes 420,50 Bs');
+      expect(plan[1].title, 'Hoy cierras en Doña Rosa: debes 420,50 Bs');
+    });
+
+    test('sin saldo no avisa', () {
+      final plan = buildMoneyPlan(
+        MoneyPlanInput(
+          tabs: [
+            MoneyTabClosing(
+              id: 1,
+              name: 'Tienda',
+              closingDay: DateTime(2026, 11, 27),
+              balanceCents: 0,
+              currency: 'BOB',
+            ),
+          ],
+        ),
+        _morning,
+      );
+      expect(plan, isEmpty);
+    });
+  });
+
   group('recurrentes e ingresos', () {
     test('recurrente: el día anterior; la clave incluye la fecha', () {
       final plan = buildMoneyPlan(

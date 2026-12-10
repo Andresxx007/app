@@ -11,20 +11,26 @@ import '../features/ajustes/acerca_screen.dart';
 import '../features/ajustes/privacidad_screen.dart';
 import '../features/ajustes/respaldo_screen.dart';
 import '../features/ajustes/salud_alarmas_screen.dart';
-import '../features/captura/captura_diagnostico_screen.dart';
-import '../features/captura/captura_screen.dart';
 import '../features/cuenta/categorias_screen.dart';
+import '../features/cuenta/modulos_screen.dart';
 import '../features/cuenta/personalizar_screen.dart';
 import '../features/grupos/grupo_detail_screen.dart';
 import '../features/grupos/grupo_join_screen.dart';
 import '../features/grupos/grupos_list_screen.dart';
 import '../features/dolares/dolares_screen.dart';
 import '../features/espacios/espacios_screen.dart';
-import '../features/captura/por_confirmar_screen.dart';
 import '../features/pasanaku/pasanaku_detail_screen.dart';
 import '../features/pasanaku/pasanaku_form_screen.dart';
 import '../features/pasanaku/pasanaku_list_screen.dart';
 import '../features/cuenta/mi_cuenta_screen.dart';
+import '../features/garaje/document_form_screen.dart';
+import '../features/garaje/fuel_fill_screen.dart';
+import '../features/garaje/garaje_list_screen.dart';
+import '../features/garaje/service_form_screen.dart';
+import '../features/garaje/vehicle_detail_screen.dart';
+import '../features/libreta/fiado_detail_screen.dart';
+import '../features/libreta/libreta_screen.dart';
+import '../features/libreta/lista_detail_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/finanzas/compras_screen.dart';
 import '../features/finanzas/cuenta_detail_screen.dart';
@@ -50,6 +56,7 @@ import '../features/finanzas/transfer_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/hoy/cierre_screen.dart';
 import '../features/hoy/hoy_screen.dart';
+import '../features/mi_plata/mi_plata_screen.dart';
 import '../features/lock/db_error_screen.dart';
 import '../features/lock/login_screen.dart';
 import '../features/lock/recovery_code_screen.dart';
@@ -153,18 +160,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/ajustes/salud-alarmas',
         builder: (context, state) => const SaludAlarmasScreen(),
-      ),
-      GoRoute(
-        path: '/ajustes/captura',
-        builder: (context, state) => const CapturaScreen(),
-      ),
-      GoRoute(
-        path: '/por-confirmar',
-        builder: (context, state) => const PorConfirmarScreen(),
-      ),
-      GoRoute(
-        path: '/ajustes/captura/diagnostico',
-        builder: (context, state) => const CapturaDiagnosticoScreen(),
       ),
       GoRoute(
         path: '/ajustes/respaldo',
@@ -289,6 +284,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DolaresScreen(),
       ),
       GoRoute(
+        path: '/mi-plata',
+        builder: (context, state) {
+          final tab = state.uri.queryParameters['tab'];
+          final initial = tab == 'ahorros' ? 1 : 0;
+          return MiPlataScreen(initialTab: initial);
+        },
+      ),
+      GoRoute(
         path: '/cuenta/espacios',
         builder: (context, state) => const EspaciosScreen(),
       ),
@@ -315,6 +318,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const PersonalizarScreen(),
       ),
       GoRoute(
+        path: '/cuenta/modulos',
+        builder: (context, state) => const ModulosScreen(),
+      ),
+      GoRoute(
         path: '/cuenta/grupos',
         builder: (context, state) => const GruposListScreen(),
       ),
@@ -327,6 +334,89 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => GrupoDetailScreen(
           groupId: int.parse(state.pathParameters['id']!),
         ),
+      ),
+      GoRoute(
+        path: '/cuenta/libreta',
+        builder: (context, state) => const LibretaScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/libreta/lista/:id',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          return ListaDetailScreen(listId: id);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/libreta/lista/:id/terminar',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          return TerminarListaScreen(listId: id);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/libreta/fiado/:id',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          return FiadoDetailScreen(tabId: id);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/garaje',
+        builder: (context, state) => const GarajeListScreen(),
+      ),
+      GoRoute(
+        path: '/cuenta/garaje/:id',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          return VehicleDetailScreen(vehicleId: id);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/garaje/:id/carga',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          final extra = state.extra;
+          int? prefill;
+          if (extra is int) {
+            prefill = extra;
+          } else if (extra is Map && extra['prefillCents'] is int) {
+            prefill = extra['prefillCents'] as int;
+          }
+          return FuelFillScreen(vehicleId: id, prefillCents: prefill);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/garaje/:id/servicio',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          final taskRaw = state.uri.queryParameters['task'];
+          final taskId = taskRaw == null ? null : int.tryParse(taskRaw);
+          return ServiceFormScreen(vehicleId: id, taskId: taskId);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/garaje/:id/documento',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          return DocumentFormScreen(vehicleId: id);
+        },
+      ),
+      GoRoute(
+        path: '/cuenta/garaje/:id/documento/:docId',
+        builder: (context, state) {
+          final id = _routeId(state);
+          if (id == null) return _badId();
+          final docId = int.tryParse(state.pathParameters['docId'] ?? '');
+          if (docId == null) return _badId();
+          return DocumentFormScreen(vehicleId: id, documentId: docId);
+        },
       ),
       GoRoute(
         path: '/compras',
